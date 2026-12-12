@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101611">
+    <title>RPCS Song Library</title>
+    <link rel="stylesheet" href="/static/app.css">
+    <script src="/static/app.js" defer></script>
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="library-panel" aria-label="Song library">
+        <header class="brand">
+          <div class="brand-mark" aria-hidden="true">R</div>
+          <div>
+            <p class="eyebrow">Raspberry Pi Concert System</p>
+            <h1>Song library</h1>
+          </div>
+        </header>
+
+        <div class="library-actions">
+          <label class="search-box">
+            <span class="visually-hidden">Search songs</span>
+            <span aria-hidden="true">⌕</span>
+            <input id="search" type="search" placeholder="Find a song" autocomplete="off">
+          </label>
+          <button id="new-song" class="button button-primary" type="button">＋ <span>New song</span></button>
+        </div>
+
+        <div class="library-heading">
+          <span>Your songs</span>
+          <span id="song-count" class="count-pill">0</span>
+        </div>
+        <p id="library-message" class="library-message" role="status">Loading songs…</p>
+        <ul id="song-list" class="song-list" aria-label="Songs"></ul>
+
+        <footer class="library-footer">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span>Local song library</span>
+        </footer>
+      </aside>
+
+      <main class="workspace">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">ChordPro editor</p>
+            <h2 id="workspace-title">Choose a song or create one</h2>
+          </div>
+          <div class="topbar-actions">
+            <span id="save-status" class="save-status" role="status"></span>
+            <button id="save-song" class="button button-primary" type="button" disabled>Save song</button>
+          </div>
+        </header>
+
+        <div class="editor-layout">
+          <section class="editor-panel" aria-labelledby="editor-heading">
+            <div class="section-heading">
+              <div>
+                <h3 id="editor-heading">Song source</h3>
+                <p>Paste or edit the song’s ChordPro text.</p>
+              </div>
+              <button id="preview-song" class="button button-quiet" type="button" disabled>Preview chart</button>
+            </div>
+            <label for="chordpro" class="visually-hidden">ChordPro song text</label>
+            <textarea id="chordpro" spellcheck="false" placeholder="{title: Song name}
+{artist: Artist}
+{key: C}
+
+[C]Add lyrics with [G]chords in brackets…" disabled></textarea>
+            <div class="editor-help">
+              <span>Metadata goes in braces, like <code>{title: Song name}</code>.</span>
+              <span>Chords go in brackets, like <code>[Am]</code>.</span>
+            </div>
+            <div id="validation-message" class="validation-message" role="status"></div>
+          </section>
+
+          <section class="preview-panel" aria-labelledby="preview-heading">
+            <div class="section-heading preview-heading">
+              <div>
+                <h3 id="preview-heading">Chart preview</h3>
+                <p>What the musician screens will render.</p>
+              </div>
+              <div id="song-meta" class="meta-chips" aria-label="Song metadata"></div>
+            </div>
+            <article id="chart-preview" class="chart-preview" aria-live="polite">
+              <div class="empty-preview">
+                <span class="music-symbol" aria-hidden="true">♫</span>
+                <p>Your chart preview will appear here.</p>
+                <span>Start a new song or choose one from the library.</span>
+              </div>
+            </article>
+          </section>
+        </div>
+      </main>
+    </div>
+  </body>
+</html>

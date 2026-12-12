@@ -49,6 +49,18 @@ The add-song flow should accept pasted ChordPro text, let the user preview the r
 - Real-time updates over a persistent local connection, with a normal refresh/reconnect path if that connection drops.
 - Prefer Raspberry Pi Zero 2 W for new slaves; the original Zero W can render simple charts but has less processing headroom.
 
+## Run the first song-library version
+
+The app uses Python's standard library and does not need internet access or third-party packages.
+
+```bash
+python3 app.py
+```
+
+Open `http://<master-pi-address>:8000` from a device on the same trusted Wi-Fi network. The server stores ChordPro files in `data/songs/`; `data/` is excluded from Git so song files are not pushed with the application code. Set `RPCS_HOST`, `RPCS_PORT`, or `RPCS_DATA_DIR` to override the defaults.
+
+This first version has no login or pairing yet. Run it only on a trusted private network until musician profiles and screen pairing are implemented.
+
 ## Privacy boundary
 
 Notes are private to the musician profile in the app's display and delivery logic: a screen token is bound to one profile, and the server returns only that profile's notes to that screen. This is privacy within the band's local system, not end-to-end encryption or protection from someone with physical/admin access to the master. The system is intended for a trusted, isolated band network; it is not an internet-hosted multi-tenant service. The master should require a local admin PIN before editing shared songs, set lists, or profiles. A musician should be able to edit only their own notes from their assigned screen.
