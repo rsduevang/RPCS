@@ -42,13 +42,13 @@ button { color: inherit; }
 .song-list { display: grid; gap: 4px; padding: 0; margin: 4px 0 16px; list-style: none; }
 .song-list:empty + .library-footer { margin-top: auto; }
 .song-item { min-width: 0; }
-.song-button { display: flex; width: 100%; gap: 10px; align-items: center; padding: 10px; border: 1px solid transparent; border-radius: 8px; background: transparent; text-align: left; cursor: pointer; }
+.song-button { display: flex; width: 100%; min-width: 0; gap: 10px; align-items: center; padding: 10px; border: 1px solid transparent; border-radius: 8px; background: transparent; text-align: left; cursor: pointer; }
 .song-button:hover { background: var(--panel-raised); }
 .song-button[aria-current="true"] { border-color: #3a5036; background: #202c20; }
 .song-icon { display: grid; place-items: center; flex: 0 0 31px; height: 31px; border-radius: 8px; background: #253126; color: var(--green); font-size: 15px; }
-.song-copy { min-width: 0; }
-.song-title { overflow: hidden; color: var(--text); font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.song-subtitle { overflow: hidden; margin-top: 3px; color: var(--quiet); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.song-copy { flex: 1; min-width: 0; }
+.song-title { display: block; overflow: hidden; color: var(--text); font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.song-subtitle { display: block; overflow: hidden; margin-top: 3px; color: var(--quiet); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
 .library-footer { display: flex; align-items: center; gap: 8px; margin-top: auto; padding: 15px 6px 2px; border-top: 1px solid var(--line); color: var(--quiet); font-size: 10px; }
 .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 10px #b7ee7666; }
 .workspace { min-width: 0; padding: 32px clamp(22px, 4vw, 58px) 48px; }
@@ -92,7 +92,7 @@ code { color: #d3eeae; font-family: "DM Mono", Consolas, monospace; font-size: .
   #chordpro, .chart-preview { min-height: 330px; }
 }
 
-@media (max-width: 650px) {
+@media (max-width: 760px) {
   .app-shell { display: flex; flex-direction: column; }
   .library-panel { min-height: auto; padding: 16px; border-right: 0; border-bottom: 1px solid var(--line); }
   .brand { padding-bottom: 14px; }
