@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101114">
+    <title>RPCS Musician Screen</title>
+    <link rel="stylesheet" href="/static/screen.css">
+    <script src="/static/screen.js" defer></script>
+  </head>
+  <body>
+    <header class="screen-toolbar">
+      <div>
+        <p class="eyebrow">RPCS · Musician screen</p>
+        <span id="screen-identity" class="screen-identity">Local screen</span>
+      </div>
+      <div class="toolbar-right">
+        <span id="app-version" class="version-badge">v0.1.0-dev</span>
+        <button id="open-changelog" type="button">What’s new</button>
+        <span id="connection-status" class="connection-status">Connecting…</span>
+      </div>
+    </header>
+    <main>
+      <article id="screen-chart" class="chart-preview">
+        <div class="empty-preview">Waiting for the master to select a song…</div>
+      </article>
+    </main>
+    <dialog id="changelog-dialog">
+      <header><h2>RPCS release history</h2><button id="close-changelog" type="button">Close</button></header>
+      <p id="changelog-version"></p>
+      <div id="changelog-entries">Loading…</div>
+    </dialog>
+  </body>
+</html>

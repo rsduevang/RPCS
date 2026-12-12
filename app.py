@@ -18,6 +18,7 @@ DATA_DIR = Path(os.environ.get("RPCS_DATA_DIR", ROOT / "data"))
 SONGS_DIR = DATA_DIR / "songs"
 VERSION_FILE = ROOT / "VERSION"
 CHANGELOG_FILE = ROOT / "CHANGELOG.md"
+STATE_FILE = DATA_DIR / "state.json"
 MAX_SONG_BYTES = 256 * 1024
 MAX_MIDI_BYTES = 16 * 1024 * 1024
 ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{0,79}$")
@@ -27,6 +28,8 @@ METADATA_PATTERN = re.compile(
 STATIC_FILES = {
     "/static/app.css": ("app.css", "text/css; charset=utf-8"),
     "/static/app.js": ("app.js", "text/javascript; charset=utf-8"),
+    "/static/screen.css": ("screen.css", "text/css; charset=utf-8"),
+    "/static/screen.js": ("screen.js", "text/javascript; charset=utf-8"),
 }
 
 
@@ -368,6 +371,48 @@ def changelog() -> dict[str, object]:
     return {"version": app_version(), "entries": entries}
 
 
+def load_state() -> dict[str, object]:
+    try:
+        value = json.loads(STATE_FILE.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        value = {}
+    if not isinstance(value, dict):
+        value = {}
+    setlists = value.get("setlists", [])
+    return {
+        "setlists": [item for item in setlists if isinstance(item, dict)] if isinstance(setlists, list) else [],
+        "active_setlist_id": value.get("active_setlist_id"),
+        "current_song_id": value.get("current_song_id"),
+        "revision": int(value.get("revision", 0)) if str(value.get("revision", 0)).isdigit() else 0,
+    }
+
+
+def save_state(state: dict[str, object]) -> None:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    temp_name = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", newline="\n", dir=DATA_DIR, prefix=".state-", suffix=".tmp", delete=False) as temp_file:
+            temp_name = temp_file.name
+            json.dump(state, temp_file, ensure_ascii=False, indent=2)
+            temp_file.write("\n")
+        os.replace(temp_name, STATE_FILE)
+    finally:
+        if temp_name and os.path.exists(temp_name):
+            os.unlink(temp_name)
+
+
+def live_state() -> dict[str, object]:
+    state = load_state()
+    song = None
+    song_id = state.get("current_song_id")
+    if isinstance(song_id, str):
+        result = read_song(song_id)
+        if result is not None:
+            text, metadata = result
+            song = {"id": song_id, "text": text, **metadata}
+    return {**state, "song": song, "version": app_version()}
+
+
 class RPCSHandler(BaseHTTPRequestHandler):
     server_version = f"RPCS/{app_version()}"
 
@@ -404,6 +449,9 @@ class RPCSHandler(BaseHTTPRequestHandler):
         if path == "/api/changelog":
             self.send_json(200, changelog())
             return
+        if path in ("/api/live", "/api/setlists"):
+            self.send_json(200, live_state())
+            return
         if path == "/api/songs":
             self.send_json(200, {"songs": list_songs()})
             return
@@ -421,6 +469,9 @@ class RPCSHandler(BaseHTTPRequestHandler):
             return
         if path in ("/", "/index.html"):
             self.serve_static(WEB_DIR / "index.html", "text/html; charset=utf-8")
+            return
+        if path == "/screen" or path.startswith("/screen/"):
+            self.serve_static(WEB_DIR / "screen.html", "text/html; charset=utf-8")
             return
         if path in STATIC_FILES:
             filename, content_type = STATIC_FILES[path]
@@ -456,6 +507,93 @@ class RPCSHandler(BaseHTTPRequestHandler):
                 self.send_json(400, {"error": str(exc)})
                 return
             self.send_json(200, {"text": chart, "info": info})
+            return
+        if request.path == "/api/setlists":
+            try:
+                payload = self.read_json()
+                name = str(payload.get("name", "")).strip()
+                if not name or len(name) > 80:
+                    raise SongError("Enter a set-list name (up to 80 characters).")
+                state = load_state()
+                setlists = state["setlists"]
+                slug = song_id_for_title(name)
+                used = {item.get("id") for item in setlists}
+                setlist_id = slug
+                suffix = 2
+                while setlist_id in used:
+                    setlist_id = f"{slug}-{suffix}"
+                    suffix += 1
+                setlists.append({"id": setlist_id, "name": name, "song_ids": []})
+                state["active_setlist_id"] = setlist_id
+                state["current_song_id"] = None
+                state["revision"] = int(state["revision"]) + 1
+                save_state(state)
+            except SongError as exc:
+                self.send_json(400, {"error": str(exc)})
+                return
+            self.send_json(201, live_state())
+            return
+        if request.path == "/api/live":
+            try:
+                payload = self.read_json()
+                state = load_state()
+                setlists = state["setlists"]
+                action = payload.get("action")
+                active = next((item for item in setlists if item.get("id") == state.get("active_setlist_id")), None)
+                if action == "activate-setlist":
+                    active = next((item for item in setlists if item.get("id") == payload.get("setlist_id")), None)
+                    if active is None:
+                        raise SongError("Set list not found.")
+                    state["active_setlist_id"] = active["id"]
+                    state["current_song_id"] = (active.get("song_ids") or [None])[0]
+                elif action == "select-song":
+                    song_id = payload.get("song_id")
+                    if not isinstance(song_id, str) or read_song(song_id) is None:
+                        raise SongError("Song not found.")
+                    if active is None or song_id not in active.get("song_ids", []):
+                        raise SongError("That song is not in the active set list.")
+                    state["current_song_id"] = song_id
+                elif action in ("next", "previous"):
+                    song_ids = active.get("song_ids", []) if active else []
+                    if not song_ids:
+                        raise SongError("Create a set list and add songs first.")
+                    try:
+                        index = song_ids.index(state.get("current_song_id"))
+                    except ValueError:
+                        index = -1 if action == "next" else 0
+                    state["current_song_id"] = song_ids[(index + (1 if action == "next" else -1)) % len(song_ids)]
+                elif action == "add-song":
+                    song_id = payload.get("song_id")
+                    if active is None:
+                        raise SongError("Create or choose a set list first.")
+                    if not isinstance(song_id, str) or read_song(song_id) is None:
+                        raise SongError("Choose a saved song first.")
+                    if song_id not in active["song_ids"]:
+                        active["song_ids"].append(song_id)
+                    if not state.get("current_song_id"):
+                        state["current_song_id"] = song_id
+                elif action in ("move-up", "move-down", "remove-song"):
+                    song_id = payload.get("song_id")
+                    if active is None or song_id not in active.get("song_ids", []):
+                        raise SongError("Choose a song from the active set list.")
+                    songs_in_set = active["song_ids"]
+                    index = songs_in_set.index(song_id)
+                    if action == "remove-song":
+                        songs_in_set.pop(index)
+                        if state.get("current_song_id") == song_id:
+                            state["current_song_id"] = songs_in_set[min(index, len(songs_in_set) - 1)] if songs_in_set else None
+                    else:
+                        other = index + (-1 if action == "move-up" else 1)
+                        if 0 <= other < len(songs_in_set):
+                            songs_in_set[index], songs_in_set[other] = songs_in_set[other], songs_in_set[index]
+                else:
+                    raise SongError("Unknown live-control action.")
+                state["revision"] = int(state["revision"]) + 1
+                save_state(state)
+            except SongError as exc:
+                self.send_json(400, {"error": str(exc)})
+                return
+            self.send_json(200, live_state())
             return
         if request.path != "/api/songs":
             self.send_json(404, {"error": "Not found."})

@@ -58,6 +58,28 @@
           </div>
         </header>
 
+        <section class="live-control-panel" aria-label="Live set controls">
+          <label class="live-setlist-control">Active set
+            <select id="active-setlist"></select>
+          </label>
+          <button id="new-setlist" class="button button-quiet" type="button">New set</button>
+          <label class="live-song-control">Current set song
+            <select id="live-song-select"></select>
+          </label>
+          <button id="add-open-song" class="button button-quiet" type="button" disabled>Add open song</button>
+          <div class="live-order-actions">
+            <button id="move-song-up" class="button button-quiet" type="button" aria-label="Move song up">↑</button>
+            <button id="move-song-down" class="button button-quiet" type="button" aria-label="Move song down">↓</button>
+            <button id="remove-set-song" class="button button-quiet" type="button">Remove</button>
+          </div>
+          <div class="transport-actions">
+            <button id="previous-song" class="button button-quiet" type="button">← Previous</button>
+            <button id="next-song" class="button button-primary" type="button">Next →</button>
+          </div>
+          <span id="live-status" class="live-status" role="status">No active set</span>
+          <a class="screen-link" href="/screen" target="_blank" rel="noopener">Open musician screen</a>
+        </section>
+
         <div class="editor-layout">
           <section class="editor-panel" aria-labelledby="editor-heading">
             <div class="section-heading">

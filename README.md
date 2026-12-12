@@ -14,6 +14,8 @@ Track feature requests and delivery versions in [GitHub Issues](https://github.c
 - The editor can open a full-screen preview in the same chart layout intended for a slave display.
 - The master can choose Auto, Stage dark, or Bright room lighting for the slave preview; Auto currently falls back to stage-dark until a master sensor is connected.
 - The master page shows the current app version and an offline-readable changelog; the slave-style preview provides the same access.
+- The master can create and reorder set lists, choose the current song, and advance or go back; musician screens follow the active song.
+- Open `/screen/<screen-id>` on each musician display for the live, dark-stage chart view, version, changelog, and local reconnect status.
 - Each musician has a profile (for example, `Bass`, `Drums`, `Lead vocal`) and a screen identity.
 - A musician can save notes for a song under their own profile. Those notes are sent only to that musician's screen; other slaves never receive them.
 - Song charts and set lists live on the master and are backed up as ordinary files.
@@ -52,7 +54,7 @@ MIDI imports accept Standard MIDI format 0 and 1 files up to 16 MB. The chart pr
 
 ## Screen and control model
 
-- `/control`: set-list selection, song selection, previous/next, and song management.
+- `/`: song library/editor and master set-list controls, including previous/next.
 - `/screen/<screen-id>`: fullscreen chart for a registered musician profile, with that profile's notes.
 - Shared song changes are broadcast to all screens. Personal note edits are scoped to one musician profile and delivered only to its registered screen.
 - A screen identity is paired once on each slave (for example, `bass-pi` maps to the `Bass` profile) using a per-screen token, then the display can start directly in fullscreen mode.

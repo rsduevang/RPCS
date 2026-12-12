@@ -5,6 +5,8 @@ All notable RPCS software changes are recorded here. Published versions are also
 ## [Unreleased] - 2026-12-12
 
 ### Added
+- Added persistent set lists with master controls for song selection, ordering, previous/next, and a live musician screen that follows the master locally.
+- Added the installed version and offline changelog to the actual musician screen.
 - Added review-first MIDI and ChordPro file imports. MIDI imports show a readable chord draft, clearly label estimated chords, and keep source track/timing details in a compact disclosure.
 - Added a full-screen preview that shows the selected chart in a slave-style display.
 - Added a searchable song picker with title/artist sorting and A–Z navigation for large libraries.
