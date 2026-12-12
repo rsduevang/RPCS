@@ -2,7 +2,7 @@
 
 A local-first song and set-list system for rehearsals and gigs. One master controls the current song; each musician's screen follows it and can show private, instrument-specific notes.
 
-See [BACKLOG.md](BACKLOG.md) for the feature list, requirements, and implementation phases.
+Track feature requests and delivery versions in [GitHub Issues](https://github.com/rsduevang/RPCS/issues) and [Milestones](https://github.com/rsduevang/RPCS/milestones).
 
 ## First-version behavior
 
