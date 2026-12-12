@@ -51,13 +51,29 @@ The add-song flow should accept pasted ChordPro text, let the user preview the r
 
 ## Run the first song-library version
 
-The app uses Python's standard library and does not need internet access or third-party packages.
+The app uses Python 3.9 or newer's standard library and does not need internet access or third-party packages. On Windows, open PowerShell in the project folder; on macOS or Linux, open a terminal there.
 
 ```bash
+# Windows
+py -3 app.py
+
+# macOS or Linux
 python3 app.py
 ```
 
-Open `http://<master-pi-address>:8000` from a device on the same trusted Wi-Fi network. The server stores ChordPro files in `data/songs/`; `data/` is excluded from Git so song files are not pushed with the application code. Set `RPCS_HOST`, `RPCS_PORT`, or `RPCS_DATA_DIR` to override the defaults.
+For a laptop-only tryout, open `http://127.0.0.1:8000` in your browser. To try it from another device on the same trusted Wi-Fi network, open `http://<laptop-address>:8000` instead. The server stores ChordPro files in `data/songs/`; `data/` is excluded from Git so song files are not pushed with the application code. Set `RPCS_HOST`, `RPCS_PORT`, or `RPCS_DATA_DIR` to override the defaults.
+
+To check the main flow, select **New song**, paste this sample, preview it, and save it:
+
+```text
+{title: Test Song}
+{artist: Test Artist}
+{key: C}
+
+[C]Hello [G]world
+```
+
+Search for “Test Song” in the library, open it again, and confirm the chart is still there. Press `Ctrl+C` in the terminal to stop the server.
 
 This first version has no login or pairing yet. Run it only on a trusted private network until musician profiles and screen pairing are implemented.
 
