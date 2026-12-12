@@ -383,6 +383,7 @@ def load_state() -> dict[str, object]:
         "setlists": [item for item in setlists if isinstance(item, dict)] if isinstance(setlists, list) else [],
         "active_setlist_id": value.get("active_setlist_id"),
         "current_song_id": value.get("current_song_id"),
+        "lighting_mode": value.get("lighting_mode") if value.get("lighting_mode") in ("auto", "stage-dark", "bright-room") else "auto",
         "revision": int(value.get("revision", 0)) if str(value.get("revision", 0)).isdigit() else 0,
     }
 
@@ -401,6 +402,23 @@ def save_state(state: dict[str, object]) -> None:
             os.unlink(temp_name)
 
 
+def ambient_light_lux() -> float | None:
+    configured = os.environ.get("RPCS_LIGHT_SENSOR_PATH")
+    candidates = [Path(configured)] if configured else list(Path("/sys/bus/iio/devices").glob("iio:device*/in_illuminance_input"))
+    for path in candidates:
+        try:
+            value = float(path.read_text(encoding="utf-8").strip())
+            if path.name.endswith("_raw"):
+                scale = path.with_name("in_illuminance_scale")
+                if scale.exists():
+                    value *= float(scale.read_text(encoding="utf-8").strip())
+            if value >= 0:
+                return value
+        except (OSError, ValueError):
+            continue
+    return None
+
+
 def live_state() -> dict[str, object]:
     state = load_state()
     song = None
@@ -410,7 +428,10 @@ def live_state() -> dict[str, object]:
         if result is not None:
             text, metadata = result
             song = {"id": song_id, "text": text, **metadata}
-    return {**state, "song": song, "version": app_version()}
+    lux = ambient_light_lux()
+    threshold = float(os.environ.get("RPCS_BRIGHT_LUX_THRESHOLD", "100"))
+    palette = state["lighting_mode"] if state["lighting_mode"] != "auto" else ("bright-room" if lux is not None and lux >= threshold else "stage-dark")
+    return {**state, "song": song, "version": app_version(), "ambient_lux": lux, "lighting_palette": palette}
 
 
 class RPCSHandler(BaseHTTPRequestHandler):
@@ -540,7 +561,12 @@ class RPCSHandler(BaseHTTPRequestHandler):
                 setlists = state["setlists"]
                 action = payload.get("action")
                 active = next((item for item in setlists if item.get("id") == state.get("active_setlist_id")), None)
-                if action == "activate-setlist":
+                if action == "set-lighting":
+                    mode = payload.get("mode")
+                    if mode not in ("auto", "stage-dark", "bright-room"):
+                        raise SongError("Choose Auto, Stage dark, or Bright room lighting.")
+                    state["lighting_mode"] = mode
+                elif action == "activate-setlist":
                     active = next((item for item in setlists if item.get("id") == payload.get("setlist_id")), None)
                     if active is None:
                         raise SongError("Set list not found.")

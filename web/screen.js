@@ -5,9 +5,35 @@ const changelogDialog = document.querySelector("#changelog-dialog");
 const changelogEntries = document.querySelector("#changelog-entries");
 const changelogVersion = document.querySelector("#changelog-version");
 let lastRevision = -1;
+let currentSongText = "";
+let masterPalette = "stage-dark";
+let screenPreferences = { format: "stacked", lighting: "follow" };
 
 const screenId = decodeURIComponent(location.pathname.split("/").filter(Boolean).slice(1).join("/") || "Local screen");
 document.querySelector("#screen-identity").textContent = screenId;
+const preferenceKey = `rpcs.screen.${screenId}.preferences`;
+try {
+  const saved = JSON.parse(localStorage.getItem(preferenceKey) || "null");
+  if (["stacked", "inline"].includes(saved?.format)) screenPreferences.format = saved.format;
+  if (["follow", "stage-dark", "bright-room"].includes(saved?.lighting)) screenPreferences.lighting = saved.lighting;
+} catch { /* Use stage-friendly defaults when browser storage is unavailable. */ }
+document.querySelector("#screen-format").value = screenPreferences.format;
+document.querySelector("#screen-lighting").value = screenPreferences.lighting;
+
+function saveScreenPreferences() {
+  screenPreferences = {
+    format: document.querySelector("#screen-format").value,
+    lighting: document.querySelector("#screen-lighting").value,
+  };
+  try { localStorage.setItem(preferenceKey, JSON.stringify(screenPreferences)); } catch { /* Keep current in-memory choices. */ }
+  applyScreenPreferences();
+  if (currentSongText) renderChart(currentSongText, screenPreferences.format);
+}
+
+function applyScreenPreferences() {
+  const palette = screenPreferences.lighting === "follow" ? masterPalette : screenPreferences.lighting;
+  chart.dataset.lighting = palette;
+}
 
 function parseMetadata(text) {
   const result = { title: "", artist: "" };
@@ -21,12 +47,12 @@ function parseMetadata(text) {
   return result;
 }
 
-function addChordPair(line, chord, lyric) {
+function addChordPair(line, chord, lyric, format) {
   const pair = document.createElement("span");
-  pair.className = "chart-pair";
+  pair.className = format === "inline" ? "chart-pair inline" : "chart-pair";
   const chordNode = document.createElement("span");
   chordNode.className = "chart-chord";
-  chordNode.textContent = chord;
+  chordNode.textContent = format === "inline" && chord ? `${chord} ` : chord;
   const lyricNode = document.createElement("span");
   lyricNode.className = "chart-lyric";
   lyricNode.textContent = lyric || "\u00a0";
@@ -34,7 +60,7 @@ function addChordPair(line, chord, lyric) {
   line.append(pair);
 }
 
-function lyricLine(raw, chorus) {
+function lyricLine(raw, chorus, format) {
   const line = document.createElement("div");
   line.className = chorus ? "chart-line chorus" : "chart-line";
   const pattern = /\[([^\]]+)\]/g;
@@ -43,16 +69,16 @@ function lyricLine(raw, chorus) {
   let match;
   while ((match = pattern.exec(raw))) {
     const lyric = raw.slice(cursor, match.index);
-    if (lyric || activeChord) addChordPair(line, activeChord, lyric);
+    if (lyric || activeChord) addChordPair(line, activeChord, lyric, format);
     activeChord = match[1].trim();
     cursor = pattern.lastIndex;
   }
   const tail = raw.slice(cursor);
-  if (tail || activeChord || cursor === 0) addChordPair(line, activeChord, tail);
+  if (tail || activeChord || cursor === 0) addChordPair(line, activeChord, tail, format);
   return line;
 }
 
-function renderChart(text) {
+function renderChart(text, format = "stacked") {
   const metadata = parseMetadata(text);
   chart.replaceChildren();
   if (metadata.title) {
@@ -94,7 +120,7 @@ function renderChart(text) {
       continue;
     }
     if (/^\s*\{[^}]*\}\s*$/.test(raw)) continue;
-    chart.append(lyricLine(raw, chorus));
+    chart.append(lyricLine(raw, chorus, format));
   }
 }
 
@@ -106,10 +132,16 @@ async function pollMaster() {
     connectionStatus.dataset.state = "online";
     connectionStatus.textContent = "Connected to master";
     versionBadge.textContent = `v${data.version || "0.1.0-dev"}`;
+    masterPalette = data.lighting_palette || "stage-dark";
+    applyScreenPreferences();
     if (data.revision !== lastRevision) {
       lastRevision = data.revision;
-      if (data.song) renderChart(data.song.text);
+      if (data.song) {
+        currentSongText = data.song.text;
+        renderChart(currentSongText, screenPreferences.format);
+      }
       else {
+        currentSongText = "";
         chart.replaceChildren();
         const empty = document.createElement("div");
         empty.className = "empty-preview";
@@ -160,6 +192,11 @@ document.querySelector("#open-changelog").addEventListener("click", () => {
   loadChangelog();
 });
 document.querySelector("#close-changelog").addEventListener("click", () => changelogDialog.close());
+document.querySelector("#open-settings").addEventListener("click", () => document.querySelector("#settings-dialog").showModal());
+document.querySelector("#close-settings").addEventListener("click", () => document.querySelector("#settings-dialog").close());
+document.querySelector("#screen-format").addEventListener("change", saveScreenPreferences);
+document.querySelector("#screen-lighting").addEventListener("change", saveScreenPreferences);
+applyScreenPreferences();
 pollMaster();
 loadChangelog();
 setInterval(pollMaster, 1000);

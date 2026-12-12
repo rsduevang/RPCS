@@ -17,6 +17,7 @@
       <div class="toolbar-right">
         <span id="app-version" class="version-badge">v0.1.0-dev</span>
         <button id="open-changelog" type="button">What’s new</button>
+        <button id="open-settings" type="button">Display settings</button>
         <span id="connection-status" class="connection-status">Connecting…</span>
       </div>
     </header>
@@ -29,6 +30,23 @@
       <header><h2>RPCS release history</h2><button id="close-changelog" type="button">Close</button></header>
       <p id="changelog-version"></p>
       <div id="changelog-entries">Loading…</div>
+    </dialog>
+    <dialog id="settings-dialog">
+      <header><h2>My display</h2><button id="close-settings" type="button">Done</button></header>
+      <label>Chart format
+        <select id="screen-format">
+          <option value="stacked">Chords above lyrics</option>
+          <option value="inline">Chords inline</option>
+        </select>
+      </label>
+      <label>Lighting
+        <select id="screen-lighting">
+          <option value="follow">Follow master</option>
+          <option value="stage-dark">Stage dark</option>
+          <option value="bright-room">Bright room</option>
+        </select>
+      </label>
+      <p>These preferences stay on this musician screen and override the master only here.</p>
     </dialog>
   </body>
 </html>

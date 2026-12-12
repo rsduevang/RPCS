@@ -12,11 +12,22 @@ button { padding: 7px 10px; border: 1px solid #394150; border-radius: 7px; backg
 .connection-status[data-state="offline"] { color: #e2a577; }
 main { padding: clamp(10px, 2vw, 24px); }
 .chart-preview { width: min(1200px, 100%); min-height: calc(100vh - 94px); margin: 0 auto; padding: clamp(18px, 4vw, 44px); border: 1px solid #2c3038; border-radius: 8px; background: var(--panel); color: #d3d7df; overflow: auto; }
+.chart-preview[data-lighting="bright-room"] { border-color: #d1d7de; background: #f3f0e5; color: #20231d; }
+.chart-preview[data-lighting="bright-room"] .chart-title { color: #192019; }
+.chart-preview[data-lighting="bright-room"] .chart-artist { color: #69717a; }
+.chart-preview[data-lighting="bright-room"] .chart-line { color: #252a22; }
+.chart-preview[data-lighting="bright-room"] .chart-line.chorus { border-left-color: #78a9dc; }
+.chart-preview[data-lighting="bright-room"] .chart-chord { color: #356caa; }
+.chart-preview[data-lighting="bright-room"] .chart-comment { color: #6c819b; }
+.chart-preview[data-lighting="bright-room"] .chart-section-label { background: #e2e7ec; color: #5f6b78; }
 .chart-title { margin: 0 0 6px; color: #f0f2f6; font-family: Georgia, "Times New Roman", serif; font-size: clamp(22px, 4vw, 34px); text-align: center; }
 .chart-artist { margin: 0 0 24px; color: #9ba5b4; font-family: Georgia, "Times New Roman", serif; font-size: 14px; text-align: center; }
 .chart-line { min-height: 1.8em; color: #d4d8e0; font-family: Georgia, "Times New Roman", serif; font-size: clamp(16px, 2vw, 20px); line-height: 1.65; white-space: pre; }
 .chart-line.chorus { padding-left: 12px; border-left: 2px solid #5279ad; }
 .chart-pair { display: inline-grid; grid-template-rows: 1.2em 1.2em; vertical-align: bottom; white-space: pre; }
+.chart-pair.inline { display: inline; white-space: pre-wrap; }
+.chart-pair.inline .chart-chord { display: inline; margin-right: .25em; font-size: .82em; }
+.chart-pair.inline .chart-lyric { display: inline; }
 .chart-chord { min-height: 1.2em; color: #8db8f5; font-size: 12px; font-style: italic; font-weight: 700; line-height: 1.2; }
 .chart-lyric { min-height: 1.2em; line-height: 1.4; }
 .chart-comment { margin: 12px 0 5px; color: #9aacc2; font-size: 12px; font-style: italic; }
@@ -28,4 +39,7 @@ dialog header { display: flex; justify-content: space-between; align-items: cent
 dialog h2 { font-size: 17px; }
 dialog section + section { margin-top: 16px; border-top: 1px solid var(--line); }
 dialog li { margin: 5px 0; color: var(--muted); font-size: 13px; }
+dialog label { display: grid; gap: 7px; margin: 16px 0; color: var(--muted); font-size: 12px; }
+dialog select { min-height: 38px; padding: 0 9px; border: 1px solid #394150; border-radius: 7px; background: #101114; color: var(--text); }
+dialog p { color: var(--muted); font-size: 12px; }
 @media (max-width: 640px) { .screen-toolbar { align-items: flex-start; } .toolbar-right { flex-wrap: wrap; justify-content: flex-end; } .chart-preview { min-height: calc(100vh - 120px); } }

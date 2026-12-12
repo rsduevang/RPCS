@@ -16,6 +16,7 @@ Track feature requests and delivery versions in [GitHub Issues](https://github.c
 - The master page shows the current app version and an offline-readable changelog; the slave-style preview provides the same access.
 - The master can create and reorder set lists, choose the current song, and advance or go back; musician screens follow the active song.
 - Open `/screen/<screen-id>` on each musician display for the live, dark-stage chart view, version, changelog, and local reconnect status.
+- Each musician screen can locally select stacked or inline chords and follow the master's lighting choice or override it for that screen; those preferences persist in that browser.
 - Each musician has a profile (for example, `Bass`, `Drums`, `Lead vocal`) and a screen identity.
 - A musician can save notes for a song under their own profile. Those notes are sent only to that musician's screen; other slaves never receive them.
 - Song charts and set lists live on the master and are backed up as ordinary files.
@@ -41,6 +42,8 @@ The master is the source of truth for the active set and current song. Slaves re
 ## Offline operation and USB updates
 
 The master and slaves must not depend on internet access, cloud services, external DNS, hosted fonts, or third-party web assets to run. The master serves the app and song data locally over its own Wi-Fi access point. Rehearsals and gigs continue to work if the venue has no internet or its internet connection fails.
+
+The master lighting setting supports Auto, Stage dark, and Bright room. Auto reads an IIO ambient-light value from `/sys/bus/iio/devices/iio:device*/in_illuminance_input`, or a custom sensor value file set with `RPCS_LIGHT_SENSOR_PATH`; if neither is readable, it safely uses Stage dark. The bright-room threshold defaults to 100 lux and can be set with `RPCS_BRIGHT_LUX_THRESHOLD`. A musician's per-screen override takes precedence over the master palette.
 
 When the band wants to bring in changes from home, an internet-connected computer can retrieve or prepare a versioned bundle from the band's private source. Copy that bundle to a USB thumb drive and import it on the offline master. Changes made on the master can travel back by exporting a bundle to USB and uploading it from the computer. This transfer workflow is tracked in GitHub issues #16 and #21; it is separate from normal offline operation.
 

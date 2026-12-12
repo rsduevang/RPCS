@@ -34,6 +34,7 @@ const lightingStatus = document.querySelector("#lighting-status");
 const newSongButton = document.querySelector("#new-song");
 const saveButton = document.querySelector("#save-song");
 const saveStatus = document.querySelector("#save-status");
+const WORKSPACE_STORAGE_KEY = "rpcs.masterWorkspace";
 const validationMessage = document.querySelector("#validation-message");
 const workspaceTitle = document.querySelector("#workspace-title");
 const metaChips = document.querySelector("#song-meta");
@@ -192,12 +193,13 @@ async function requestJson(url, options = {}) {
   return result;
 }
 
-async function refreshSongs() {
+async function refreshSongs(restore = false) {
   try {
     const result = await requestJson("/api/songs");
     songs = result.songs;
     renderSongList();
     refreshLiveState();
+    if (restore) restoreWorkspace();
   } catch (error) {
     libraryMessage.hidden = false;
     libraryMessage.textContent = `Could not load the song library: ${error.message}`;
@@ -216,6 +218,7 @@ async function openSong(songId) {
     setEditorEnabled(true);
     renderSongList();
     addOpenSongButton.disabled = false;
+    rememberSavedSong(song.id);
     renderPreview(song.text);
   } catch (error) {
     setSaveStatus(error.message, "error");
@@ -232,7 +235,47 @@ function startNewSong() {
   setEditorEnabled(true);
   renderSongList();
   renderPreview(chordproInput.value);
+  rememberDraft();
   chordproInput.focus();
+}
+
+function rememberSavedSong(songId) {
+  try {
+    localStorage.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify({ type: "song", id: songId }));
+  } catch { /* Local recovery is optional when browser storage is unavailable. */ }
+}
+
+function rememberDraft() {
+  try {
+    localStorage.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify({ type: "draft", text: chordproInput.value, songId: activeSongId }));
+  } catch { /* Local recovery is optional when browser storage is unavailable. */ }
+}
+
+function restoreWorkspace() {
+  let saved;
+  try {
+    saved = JSON.parse(localStorage.getItem(WORKSPACE_STORAGE_KEY) || "null");
+  } catch { return; }
+  if (!saved || typeof saved !== "object") return;
+  if (saved.type === "song" && songs.some((song) => song.id === saved.id)) {
+    openSong(saved.id);
+    return;
+  }
+  if (saved.type === "draft" && typeof saved.text === "string" && saved.text.length <= 256 * 1024) {
+    activeSongId = typeof saved.songId === "string" && songs.some((song) => song.id === saved.songId) ? saved.songId : null;
+    isNewSong = !activeSongId;
+    chordproInput.value = saved.text;
+    const metadata = parseMetadata(saved.text);
+    workspaceTitle.textContent = metadata.title || (activeSongId ? "Editing song" : "Unsaved song draft");
+    validationMessage.textContent = "Restored unsaved changes from this browser. Save when ready.";
+    setSaveStatus("Unsaved changes");
+    setEditorEnabled(true);
+    addOpenSongButton.disabled = !activeSongId;
+    renderSongList();
+    renderPreview(saved.text);
+    return;
+  }
+  try { localStorage.removeItem(WORKSPACE_STORAGE_KEY); } catch { /* Ignore unavailable storage. */ }
 }
 
 function addPair(line, chord, lyric) {
@@ -393,14 +436,15 @@ function openChangelog() {
   loadChangelog();
 }
 
-function applySlaveLighting(mode, persist = false) {
+function applySlaveLighting(mode, persist = false, autoPalette = "stage-dark") {
   const validModes = ["auto", "stage-dark", "bright-room"];
   const selectedMode = validModes.includes(mode) ? mode : "auto";
-  const palette = selectedMode === "bright-room" ? "bright-room" : "stage-dark";
+  const palette = selectedMode === "bright-room" ? "bright-room" : selectedMode === "auto" && autoPalette === "bright-room" ? "bright-room" : "stage-dark";
   slaveLightingMode.value = selectedMode;
   slaveChartPreview.dataset.lighting = palette;
+  preview.dataset.lighting = palette;
   if (selectedMode === "auto") {
-    lightingStatus.textContent = "Auto uses the master sensor; until one is connected, this preview stays stage-dark.";
+    lightingStatus.textContent = `Auto follows the master sensor; this preview is ${palette === "bright-room" ? "bright-room" : "stage-dark"}.`;
   } else if (selectedMode === "stage-dark") {
     lightingStatus.textContent = "The master will use the stage-dark palette for slave screens.";
   } else {
@@ -409,6 +453,9 @@ function applySlaveLighting(mode, persist = false) {
   if (persist) {
     try {
       localStorage.setItem("rpcs.slaveLightingMode", selectedMode);
+      requestJson("/api/live", { method: "POST", body: JSON.stringify({ action: "set-lighting", mode: selectedMode }) })
+        .then((data) => applySlaveLighting(data.lighting_mode || selectedMode, false, data.lighting_palette))
+        .catch(() => { lightingStatus.textContent += " The master could not save this setting."; });
     } catch (error) {
       lightingStatus.textContent += " This preference could not be saved in this browser.";
     }
@@ -438,6 +485,7 @@ async function saveSong() {
     await refreshSongs();
     activeSongId = result.id;
     isNewSong = false;
+    rememberSavedSong(result.id);
     workspaceTitle.textContent = result.title;
     validationMessage.textContent = "";
     setSaveStatus("Saved");
@@ -494,7 +542,9 @@ function renderLiveState(data) {
 
 async function refreshLiveState() {
   try {
-    renderLiveState(await requestJson("/api/live"));
+    const data = await requestJson("/api/live");
+    renderLiveState(data);
+    applySlaveLighting(data.lighting_mode || "auto", false, data.lighting_palette);
   } catch (error) {
     liveStatus.textContent = `Live controls unavailable: ${error.message}`;
   }
@@ -575,6 +625,7 @@ async function importSongFile(file) {
     setEditorEnabled(true);
     renderSongList();
     renderPreview(text);
+    rememberDraft();
     setSaveStatus(summary);
   } catch (error) {
     setSaveStatus(`Could not import file: ${error.message}`, "error");
@@ -624,11 +675,14 @@ document.querySelector("#slave-open-changelog").addEventListener("click", openCh
 document.querySelector("#close-changelog").addEventListener("click", () => changelogDialog.close());
 saveButton.addEventListener("click", saveSong);
 chordproInput.addEventListener("input", () => {
-  if (isNewSong || activeSongId) setSaveStatus("Unsaved changes");
+  if (isNewSong || activeSongId) {
+    setSaveStatus("Unsaved changes");
+    rememberDraft();
+  }
   if (slavePreviewDialog.open) renderPreview(chordproInput.value);
 });
 
-refreshSongs();
+refreshSongs(true);
 refreshLiveState();
 setInterval(refreshLiveState, 3000);
 loadChangelog();
