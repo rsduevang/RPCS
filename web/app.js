@@ -212,7 +212,7 @@ function renderPreview(text) {
       } else if (name.startsWith("start_of_") && name !== "start_of_chorus") {
         const label = document.createElement("div");
         label.className = "chart-section-label";
-        label.textContent = name.slice("start_of_".length).replaceAll("_", " ");
+        label.textContent = name.slice("start_of_".length).replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
         preview.append(label);
       } else if (["c", "comment"].includes(name) && value) {
         const comment = document.createElement("div");
