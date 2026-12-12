@@ -81,6 +81,7 @@ def midi_to_chordpro(data: bytes, filename: str) -> tuple[str, dict[str, object]
     tempos: list[tuple[int, int]] = []
     lyrics: list[tuple[int, str]] = []
     embedded_chords: list[tuple[int, str]] = []
+    time_signatures: list[tuple[int, int, int]] = []
     total_events = 0
     for track_number in range(track_count):
         if offset + 8 > len(data) or data[offset:offset + 4] != b"MTrk":
@@ -123,6 +124,8 @@ def midi_to_chordpro(data: bytes, filename: str) -> tuple[str, dict[str, object]
                     micros = int.from_bytes(value, "big")
                     if micros:
                         tempos.append((tick, micros))
+                elif meta_type == 0x58 and len(value) >= 2 and value[1] <= 5:
+                    time_signatures.append((tick, value[0], 2 ** value[1]))
                 elif meta_type == 0x05 and value:
                     lyric = midi_text(value)
                     if lyric and lyric != "_" and len(lyrics) < 5000:
@@ -162,59 +165,64 @@ def midi_to_chordpro(data: bytes, filename: str) -> tuple[str, dict[str, object]
 
     title = Path(filename).stem.strip() or "Imported MIDI song"
     title = title.replace("{", "(").replace("}", ")")
-    tempo = tempos[0][1] if tempos else 500000
+    tempo_map = sorted(tempos)
+    tempo = tempo_map[0][1] if tempo_map else 500000
     bpm = round(60_000_000 / tempo)
-    lines = [f"{{title: {title}}}", "", f"{{comment: MIDI import draft — tempo {bpm} BPM; {division} ticks per beat.}}"]
-    for tempo_tick, tempo_value in sorted(tempos)[:256]:
-        lines.append(f"{{comment: Tempo at beat {tempo_tick / division:.2f}: {round(60_000_000 / tempo_value)} BPM.}}")
-    if len(tempos) > 256:
-        lines.append("{comment: Tempo map shortened to the first 256 changes.}")
+    _signature_tick, numerator, denominator = sorted(time_signatures)[0] if time_signatures else (0, 4, 4)
+    bar_ticks = max(1, round(division * 4 * numerator / denominator))
+    bar_pitch_counts: dict[int, dict[int, int]] = {}
+    note_preview: list[dict[str, object]] = []
     track_summaries = []
-    remaining_note_budget = 12000
-    note_events_in_draft = 0
     for track in tracks:
         notes = track["notes"]
         count = int(track["count"])
         name = str(track["name"]).replace("{", "(").replace("}", ")")
         track_summaries.append({"name": name, "note_events": count})
-        lines.append(f"{{comment: Track: {name} — {count} note-on events.}}")
-        if notes:
-            # Keep a compact, time-stamped event listing in the editable draft.
-            sample = notes[:remaining_note_budget]
-            remaining_note_budget -= len(sample)
-            note_events_in_draft += len(sample)
-            formatted = [
-                f"{tick / division:.2f}:{midi_pitch_name(pitch)}"
-                for tick, _channel, pitch, _velocity in sample
-            ]
-            for start in range(0, len(formatted), 28):
-                chunk = ", ".join(formatted[start:start + 28])
-                lines.append(f"{{comment: {name} MIDI notes beat:pitch — {chunk}.}}")
-            if count > len(sample):
-                lines.append(f"{{comment: Note timing list contains {len(sample)} of {count} events from this track; import preview has a 12,000-event total limit.}}")
+        for tick, channel, pitch, _velocity in notes:
+            if channel != 9:
+                bar = tick // bar_ticks
+                pitch_classes = bar_pitch_counts.setdefault(bar, {})
+                pitch_classes[pitch % 12] = pitch_classes.get(pitch % 12, 0) + 1
+            if len(note_preview) < 64:
+                note_preview.append({"track": name, "beat": round(tick / division, 2), "pitch": midi_pitch_name(pitch)})
+
+    chord_templates = (("", (0, 4, 7)), ("m", (0, 3, 7)), ("dim", (0, 3, 6)))
+    estimated_chords: list[str] = []
+    if bar_pitch_counts:
+        for bar in range(max(bar_pitch_counts) + 1):
+            counts = bar_pitch_counts.get(bar, {})
+            candidates = []
+            for root in range(12):
+                for suffix, intervals in chord_templates:
+                    chord_tones = [(root + interval) % 12 for interval in intervals]
+                    if all(counts.get(pitch_class, 0) for pitch_class in chord_tones):
+                        score = sum(counts[pitch_class] * weight for pitch_class, weight in zip(chord_tones, (1.4, 1.2, 1.0)))
+                        candidates.append((score, NOTE_NAMES[root] + suffix))
+            estimated_chords.append(max(candidates)[1] if candidates else "")
+
+    lines = [f"{{title: {title}}}", "", f"{{comment: MIDI draft — {bpm} BPM, {numerator}/{denominator} time. Review all chord suggestions.}}"]
+    if tempos and len({value for _, value in tempos}) > 1:
+        lines.append("{comment: This song changes tempo; see MIDI source details.}")
+    if embedded_chords:
+        lines.extend(["", "{comment: Chord symbols from MIDI — verify before use.}"])
+        lines.append(" ".join(f"[{chord}]" for _, chord in embedded_chords[:128]))
+    elif estimated_chords and any(estimated_chords):
+        lines.extend(["", "{comment: Estimated chords, one per measure — verify before use.}"])
+        for start in range(0, len(estimated_chords), 4):
+            measures = estimated_chords[start:start + 4]
+            lines.append(" | ".join(f"[{chord}]" if chord else "—" for chord in measures))
     if lyrics:
         lyric_words = [word for _, word in sorted(lyrics, key=lambda item: item[0])]
         lines.extend(["", "{start_of_verse}"])
         for start in range(0, len(lyric_words), 8):
             lines.append(" ".join(lyric_words[start:start + 8]))
         lines.append("{end_of_verse}")
-        lyric_status = f"Found {len(lyrics)} embedded lyric/text events."
+        lyric_status = f"Found {len(lyrics)} embedded lyric events."
     else:
-        lines.extend(["", "{comment: No embedded lyrics found; add lyrics in the editor.}"])
+        lines.extend(["", "{comment: No embedded lyrics found. Add lyrics in the editor before performance.}"])
         lyric_status = "No embedded lyrics found; add lyrics in the editor."
-    if embedded_chords:
-        lines.extend(["", "{comment: Embedded chord symbols found; timing is shown in beats.}"])
-        lines.append("{comment: Chord positions: " + ", ".join(f"{tick / division:.2f}:{chord}" for tick, chord in embedded_chords[:500]) + ".}")
-        if len(embedded_chords) <= 500:
-            lines.append(" ".join(f"[{chord}]" for _, chord in embedded_chords))
-        else:
-            lines.append("{comment: Chord symbol preview is limited to 500 events.}")
-    elif not lyrics:
-        lines.append("{comment: No embedded chord symbols found; add chord symbols in the editor.}")
-    if sum(1 for _tick, _lyric in lyrics) >= 5000:
-        lines.append("{comment: Embedded lyric import is limited to the first 5,000 events.}")
-    if total_events > 50000:
-        lines.append("{comment: Note-event preview capped at 50,000 events for safe import.}")
+        if not embedded_chords and not any(estimated_chords):
+            lines.append("{comment: No clear chord progression was detected. Add chords in the editor.}")
     chart = "\n".join(lines) + "\n"
     if len(chart.encode("utf-8")) > MAX_SONG_BYTES:
         raise SongError("This MIDI creates a draft larger than 256 KB. Try a smaller or simpler MIDI file.")
@@ -225,9 +233,12 @@ def midi_to_chordpro(data: bytes, filename: str) -> tuple[str, dict[str, object]
         "tempo_changes": [{"beat": tick / division, "bpm": round(60_000_000 / value)} for tick, value in sorted(tempos)],
         "ticks_per_beat": division,
         "note_events": total_events,
-        "note_events_in_draft": note_events_in_draft,
+        "note_events_in_draft": 0,
         "lyrics": lyric_status,
         "embedded_chords": len(embedded_chords),
+        "estimated_chords": sum(bool(chord) for chord in estimated_chords),
+        "time_signature": f"{numerator}/{denominator}",
+        "note_preview": note_preview,
     }
     return chart, info
 

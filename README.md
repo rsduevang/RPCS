@@ -48,7 +48,7 @@ ChordPro files hold shared song material, such as title, artist, key, and lyrics
 
 The add-song flow should accept pasted ChordPro text, let the user preview the rendered chart, and save it into the library. It should also support editing an existing song and organizing songs into set lists. Notes should be editable from the musician's own screen, with a master-side option for initial profile setup and recovery.
 
-MIDI imports accept Standard MIDI format 0 and 1 files up to 16 MB. They preserve available tempo, track names, note pitches, and beat positions in the draft; embedded lyric and chord text is included when present. MIDI files often contain no lyrics or chord symbols, so those must be added in the editor when missing. Review and edit the draft before saving it.
+MIDI imports accept Standard MIDI format 0 and 1 files up to 16 MB. The chart preview stays compact: embedded lyric/chord text is used when present; otherwise, RPCS offers clearly labeled chord estimates from the MIDI notes. Check these suggestions by ear and add lyrics or chords that are missing. Tempo, meter, track names, note counts, and sample note timing are available under the MIDI source-details disclosure. Review and edit the draft before saving it.
 
 ## Screen and control model
 

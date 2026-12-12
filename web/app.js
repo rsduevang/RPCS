@@ -19,6 +19,10 @@ const changelogVersion = document.querySelector("#changelog-version");
 const appVersionBadge = document.querySelector("#app-version");
 const slaveVersionBadge = document.querySelector("#slave-version");
 const chordproInput = document.querySelector("#chordpro");
+const midiImportDetails = document.querySelector("#midi-import-details");
+const midiImportSummary = document.querySelector("#midi-import-summary");
+const midiTrackDetails = document.querySelector("#midi-track-details");
+const midiNoteDetails = document.querySelector("#midi-note-details");
 const preview = document.querySelector("#chart-preview");
 const previewButton = document.querySelector("#preview-song");
 const slaveLightingMode = document.querySelector("#slave-lighting-mode");
@@ -463,6 +467,7 @@ async function importSongFile(file) {
   try {
     let text;
     let summary = "";
+    midiImportDetails.hidden = true;
     if (isMidi) {
       const url = `/api/import-midi?filename=${encodeURIComponent(file.name)}`;
       const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file });
@@ -470,8 +475,22 @@ async function importSongFile(file) {
       if (!response.ok) throw new Error(result.error || `Import failed (${response.status}).`);
       text = result.text;
       const info = result.info;
-      const trackList = info.tracks.map((track) => `${track.name} (${track.note_events} notes)`).join(", ") || "no named tracks";
-      summary = `MIDI draft: ${info.tempo_bpm} BPM; ${info.ticks_per_beat} ticks/beat; ${trackList}. ${info.lyrics} Review and edit before saving.`;
+      const chordText = info.embedded_chords
+        ? `${info.embedded_chords} embedded chord markers`
+        : `${info.estimated_chords} estimated measure chords`;
+      summary = `Readable MIDI draft: ${info.tempo_bpm} BPM, ${info.time_signature}, ${info.tracks.length} tracks, ${info.note_events.toLocaleString()} note events. ${chordText}. ${info.lyrics} Review and edit before saving.`;
+      midiImportSummary.textContent = `${info.tempo_bpm} BPM · ${info.time_signature} · ${info.ticks_per_beat} ticks per beat · ${info.note_events.toLocaleString()} note events · ${info.lyrics}`;
+      midiTrackDetails.replaceChildren();
+      for (const track of info.tracks) {
+        const item = document.createElement("li");
+        item.textContent = `${track.name}: ${track.note_events.toLocaleString()} notes`;
+        midiTrackDetails.append(item);
+      }
+      midiNoteDetails.textContent = info.note_preview.length
+        ? `Sample note events (track · beat · pitch): ${info.note_preview.slice(0, 24).map((note) => `${note.track} · ${note.beat} · ${note.pitch}`).join("; ")}`
+        : "No pitched note events were found.";
+      midiImportDetails.hidden = false;
+      midiImportDetails.open = false;
     } else {
       text = (await file.text()).replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
       if (!text.trim()) throw new Error("The selected file is empty.");
@@ -480,6 +499,7 @@ async function importSongFile(file) {
         text = `{title: ${title}}\n${text}`;
       }
       summary = "ChordPro draft loaded. Review it, then save it to the library.";
+      midiImportDetails.hidden = true;
     }
     activeSongId = null;
     isNewSong = true;

@@ -5,7 +5,7 @@ All notable RPCS software changes are recorded here. Published versions are also
 ## [Unreleased] - 2026-12-12
 
 ### Added
-- Added review-first MIDI and ChordPro file imports. MIDI drafts retain tempo, track names, beat positions, note pitches, and embedded lyrics or chord symbols where present.
+- Added review-first MIDI and ChordPro file imports. MIDI imports show a readable chord draft, clearly label estimated chords, and keep source track/timing details in a compact disclosure.
 - Added a full-screen preview that shows the selected chart in a slave-style display.
 - Added a searchable song picker with title/artist sorting and A–Z navigation for large libraries.
 - Added an in-app changelog and version display for the master and slave-style preview.

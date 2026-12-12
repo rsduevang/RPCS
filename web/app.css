@@ -68,6 +68,10 @@ button { color: inherit; }
 #chordpro { display: block; width: 100%; min-height: 440px; resize: vertical; padding: 15px; border: 1px solid #484848; border-radius: 8px; outline: 0; background: var(--page); color: #f0f0f0; font-family: "DM Mono", Consolas, monospace; font-size: 12px; line-height: 1.7; tab-size: 2; }
 #chordpro:focus { border-color: var(--blue); box-shadow: 0 0 0 2px #74a8ff24; }
 #chordpro:disabled { opacity: .5; }
+.midi-import-details { margin-top: 11px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--page); color: var(--muted); font-size: 11px; line-height: 1.5; }
+.midi-import-details summary { color: var(--blue); cursor: pointer; font-weight: 650; }
+.midi-import-details p { margin: 8px 0; }
+.midi-import-details ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 3px 14px; max-height: 130px; padding-left: 18px; margin: 6px 0; overflow: auto; }
 .editor-help { display: flex; flex-wrap: wrap; gap: 6px 15px; margin-top: 12px; color: var(--quiet); font-size: 10px; }
 code { color: #b8d8ff; font-family: "DM Mono", Consolas, monospace; font-size: .95em; }
 .validation-message { min-height: 17px; margin-top: 10px; color: var(--orange); font-size: 10px; }
