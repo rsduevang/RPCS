@@ -97,6 +97,22 @@ Search for “Test Song” in the library, open it again, and confirm the chart 
 
 The displayed development version is read from `VERSION`. Add dated release entries to `CHANGELOG.md`; create a GitHub Release when publishing a version.
 
+## Raspberry Pi Wi-Fi setup
+
+On Raspberry Pi OS with NetworkManager available, run the master setup script locally on the master Pi. It creates a WPA2 access point, starts RPCS at boot, and uses the master's fixed local address `10.42.0.1`; it does not install packages or need internet access:
+
+```bash
+sudo bash scripts/setup-master-ap.sh
+```
+
+Enter the network name and password when prompted. On each slave, run the setup script with a unique screen ID and enter the same Wi-Fi credentials:
+
+```bash
+sudo bash scripts/setup-slave.sh bass
+```
+
+The slave uses NetworkManager auto-connect and, when Chromium is already installed, opens `/screen/bass` in kiosk mode after the desktop starts. If not, open `http://10.42.0.1:8000/screen/bass` manually. Local Wi-Fi drops are handled by NetworkManager reconnecting and the screen polling the master for the current song again. Use the fixed IP; normal operation does not rely on internet DNS.
+
 This first version has no login or pairing yet. Run it only on a trusted private network until musician profiles and screen pairing are implemented.
 
 ## Privacy boundary

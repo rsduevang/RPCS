@@ -126,7 +126,7 @@ function renderChart(text, format = "stacked") {
 
 async function pollMaster() {
   try {
-    const response = await fetch("/api/live", { cache: "no-store" });
+    const response = await fetch(`/api/live?screen_id=${encodeURIComponent(screenId)}`, { cache: "no-store" });
     if (!response.ok) throw new Error("Master is unavailable");
     const data = await response.json();
     connectionStatus.dataset.state = "online";

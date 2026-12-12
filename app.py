@@ -6,10 +6,12 @@ import json
 import os
 import re
 import tempfile
+import threading
+import time
 import unicodedata
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 
 ROOT = Path(__file__).resolve().parent
@@ -21,6 +23,8 @@ CHANGELOG_FILE = ROOT / "CHANGELOG.md"
 STATE_FILE = DATA_DIR / "state.json"
 MAX_SONG_BYTES = 256 * 1024
 MAX_MIDI_BYTES = 16 * 1024 * 1024
+SCREEN_SESSIONS: dict[str, float] = {}
+SCREEN_SESSIONS_LOCK = threading.Lock()
 ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{0,79}$")
 METADATA_PATTERN = re.compile(
     r"^\s*\{\s*(title|t|artist|key)\s*:\s*([^}]*)\}\s*$", re.IGNORECASE
@@ -429,7 +433,10 @@ def live_state() -> dict[str, object]:
             text, metadata = result
             song = {"id": song_id, "text": text, **metadata}
     lux = ambient_light_lux()
-    threshold = float(os.environ.get("RPCS_BRIGHT_LUX_THRESHOLD", "100"))
+    try:
+        threshold = float(os.environ.get("RPCS_BRIGHT_LUX_THRESHOLD", "100"))
+    except ValueError:
+        threshold = 100.0
     palette = state["lighting_mode"] if state["lighting_mode"] != "auto" else ("bright-room" if lux is not None and lux >= threshold else "stage-dark")
     return {**state, "song": song, "version": app_version(), "ambient_lux": lux, "lighting_palette": palette}
 
@@ -466,12 +473,25 @@ class RPCSHandler(BaseHTTPRequestHandler):
         return payload
 
     def do_GET(self) -> None:
-        path = urlsplit(self.path).path
+        request = urlsplit(self.path)
+        path = request.path
         if path == "/api/changelog":
             self.send_json(200, changelog())
             return
         if path in ("/api/live", "/api/setlists"):
-            self.send_json(200, live_state())
+            screen_id = parse_qs(request.query).get("screen_id", [""])[0]
+            if re.fullmatch(r"[A-Za-z0-9._-]{1,48}", screen_id):
+                with SCREEN_SESSIONS_LOCK:
+                    SCREEN_SESSIONS[screen_id] = time.time()
+            now = time.time()
+            with SCREEN_SESSIONS_LOCK:
+                for client_id, last_seen in list(SCREEN_SESSIONS.items()):
+                    if now - last_seen > 15:
+                        del SCREEN_SESSIONS[client_id]
+                connected_screens = sorted(SCREEN_SESSIONS)
+            state = live_state()
+            state["connected_screens"] = connected_screens
+            self.send_json(200, state)
             return
         if path == "/api/songs":
             self.send_json(200, {"songs": list_songs()})

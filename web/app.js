@@ -519,6 +519,7 @@ function renderLiveState(data) {
     activeSetlistSelect.append(option);
   }
   const active = setlists.find((setlist) => setlist.id === data.active_setlist_id);
+  const connectedCount = data.connected_screens?.length || 0;
   liveSongSelect.replaceChildren();
   if (active) {
     for (const songId of active.song_ids) {
@@ -536,8 +537,8 @@ function renderLiveState(data) {
   document.querySelector("#new-setlist").disabled = false;
   document.querySelector("#add-open-song").disabled = !activeSongId || !active;
   liveStatus.textContent = data.song
-    ? `Now playing: ${data.song.title}`
-    : active ? `${active.name} · ${active.song_ids.length} songs · choose a song` : "Create a set to control the musician screens";
+    ? `Now playing: ${data.song.title} · ${connectedCount} musician screen${connectedCount === 1 ? "" : "s"} connected`
+    : active ? `${active.name} · ${active.song_ids.length} songs · ${connectedCount} screens connected · choose a song` : `Create a set to control the musician screens · ${connectedCount} screens connected`;
 }
 
 async function refreshLiveState() {
