@@ -16,7 +16,10 @@ ROOT = Path(__file__).resolve().parent
 WEB_DIR = ROOT / "web"
 DATA_DIR = Path(os.environ.get("RPCS_DATA_DIR", ROOT / "data"))
 SONGS_DIR = DATA_DIR / "songs"
+VERSION_FILE = ROOT / "VERSION"
+CHANGELOG_FILE = ROOT / "CHANGELOG.md"
 MAX_SONG_BYTES = 256 * 1024
+MAX_MIDI_BYTES = 16 * 1024 * 1024
 ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{0,79}$")
 METADATA_PATTERN = re.compile(
     r"^\s*\{\s*(title|t|artist|key)\s*:\s*([^}]*)\}\s*$", re.IGNORECASE
@@ -29,6 +32,204 @@ STATIC_FILES = {
 
 class SongError(ValueError):
     pass
+
+
+NOTE_NAMES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
+
+
+def midi_text(data: bytes) -> str:
+    return data.decode("utf-8", errors="replace").replace("\x00", "").strip()
+
+
+def midi_vlq(data: bytes, offset: int) -> tuple[int, int]:
+    value = 0
+    for _ in range(4):
+        if offset >= len(data):
+            raise SongError("The MIDI file ends inside a variable-length value.")
+        byte = data[offset]
+        offset += 1
+        value = (value << 7) | (byte & 0x7F)
+        if not byte & 0x80:
+            return value, offset
+    raise SongError("The MIDI file contains an invalid variable-length value.")
+
+
+def midi_pitch_name(pitch: int) -> str:
+    return f"{NOTE_NAMES[pitch % 12]}{pitch // 12 - 1}"
+
+
+def midi_to_chordpro(data: bytes, filename: str) -> tuple[str, dict[str, object]]:
+    if len(data) < 14 or len(data) > MAX_MIDI_BYTES:
+        raise SongError("MIDI file is empty, incomplete, or larger than 16 MB.")
+    if data[:4] != b"MThd":
+        raise SongError("This is not a Standard MIDI File (missing MThd header).")
+    header_len = int.from_bytes(data[4:8], "big")
+    if header_len < 6 or 8 + header_len > len(data):
+        raise SongError("The MIDI header is incomplete or invalid.")
+    midi_format = int.from_bytes(data[8:10], "big")
+    track_count = int.from_bytes(data[10:12], "big")
+    division = int.from_bytes(data[12:14], "big")
+    if midi_format not in (0, 1) or not track_count:
+        raise SongError("Only Standard MIDI format 0 and 1 files are supported.")
+    if track_count > 256:
+        raise SongError("MIDI files with more than 256 tracks are not supported.")
+    if division & 0x8000 or division == 0:
+        raise SongError("SMPTE-timed MIDI files are not supported; use PPQ timing.")
+
+    offset = 8 + header_len
+    tracks: list[dict[str, object]] = []
+    tempos: list[tuple[int, int]] = []
+    lyrics: list[tuple[int, str]] = []
+    embedded_chords: list[tuple[int, str]] = []
+    total_events = 0
+    for track_number in range(track_count):
+        if offset + 8 > len(data) or data[offset:offset + 4] != b"MTrk":
+            raise SongError(f"MIDI track {track_number + 1} is missing or invalid.")
+        chunk_length = int.from_bytes(data[offset + 4:offset + 8], "big")
+        offset += 8
+        track_data = data[offset:offset + chunk_length]
+        if len(track_data) != chunk_length:
+            raise SongError(f"MIDI track {track_number + 1} is truncated.")
+        offset += chunk_length
+        cursor = tick = 0
+        running_status = None
+        track: dict[str, object] = {"name": f"Track {track_number + 1}", "notes": [], "count": 0}
+        while cursor < len(track_data):
+            delta, cursor = midi_vlq(track_data, cursor)
+            tick += delta
+            if cursor >= len(track_data):
+                raise SongError("A MIDI event is incomplete.")
+            first = track_data[cursor]
+            if first & 0x80:
+                status = first
+                cursor += 1
+            elif running_status is not None:
+                status = running_status
+            else:
+                raise SongError("The MIDI file uses an invalid running status.")
+            if status == 0xFF:
+                if cursor >= len(track_data):
+                    raise SongError("A MIDI meta event is incomplete.")
+                meta_type = track_data[cursor]
+                cursor += 1
+                size, cursor = midi_vlq(track_data, cursor)
+                value = track_data[cursor:cursor + size]
+                if len(value) != size:
+                    raise SongError("A MIDI meta event is truncated.")
+                cursor += size
+                if meta_type == 0x03 and value:
+                    track["name"] = midi_text(value)[:100]
+                elif meta_type == 0x51 and len(value) == 3:
+                    micros = int.from_bytes(value, "big")
+                    if micros:
+                        tempos.append((tick, micros))
+                elif meta_type == 0x05 and value:
+                    lyric = midi_text(value)
+                    if lyric and lyric != "_" and len(lyrics) < 5000:
+                        lyrics.append((tick, lyric[:200]))
+                elif meta_type == 0x01 and value:
+                    text_event = midi_text(value)
+                    if re.fullmatch(r"[A-Ga-g][#b]?(?:m|min|maj|dim|aug|sus\d?|add\d?)?(?:/[A-Ga-g][#b]?)?", text_event):
+                        embedded_chords.append((tick, text_event))
+                if meta_type == 0x2F:
+                    break
+                continue
+            if status in (0xF0, 0xF7):
+                size, cursor = midi_vlq(track_data, cursor)
+                cursor += size
+                if cursor > len(track_data):
+                    raise SongError("A MIDI system-exclusive event is truncated.")
+                continue
+            if status >= 0xF0:
+                raise SongError("This MIDI file contains an unsupported system event.")
+            running_status = status
+            event_type = status & 0xF0
+            channel = status & 0x0F
+            byte_count = 1 if event_type in (0xC0, 0xD0) else 2
+            if cursor + byte_count > len(track_data):
+                raise SongError("A MIDI channel event is truncated.")
+            first_value = track_data[cursor]
+            second_value = track_data[cursor + 1] if byte_count == 2 else 0
+            cursor += byte_count
+            if event_type == 0x90 and second_value > 0:
+                notes = track["notes"]
+                assert isinstance(notes, list)
+                if total_events < 50000:
+                    notes.append((tick, channel, first_value, second_value))
+                track["count"] = int(track["count"]) + 1
+                total_events += 1
+        tracks.append(track)
+
+    title = Path(filename).stem.strip() or "Imported MIDI song"
+    title = title.replace("{", "(").replace("}", ")")
+    tempo = tempos[0][1] if tempos else 500000
+    bpm = round(60_000_000 / tempo)
+    lines = [f"{{title: {title}}}", "", f"{{comment: MIDI import draft — tempo {bpm} BPM; {division} ticks per beat.}}"]
+    for tempo_tick, tempo_value in sorted(tempos)[:256]:
+        lines.append(f"{{comment: Tempo at beat {tempo_tick / division:.2f}: {round(60_000_000 / tempo_value)} BPM.}}")
+    if len(tempos) > 256:
+        lines.append("{comment: Tempo map shortened to the first 256 changes.}")
+    track_summaries = []
+    remaining_note_budget = 12000
+    note_events_in_draft = 0
+    for track in tracks:
+        notes = track["notes"]
+        count = int(track["count"])
+        name = str(track["name"]).replace("{", "(").replace("}", ")")
+        track_summaries.append({"name": name, "note_events": count})
+        lines.append(f"{{comment: Track: {name} — {count} note-on events.}}")
+        if notes:
+            # Keep a compact, time-stamped event listing in the editable draft.
+            sample = notes[:remaining_note_budget]
+            remaining_note_budget -= len(sample)
+            note_events_in_draft += len(sample)
+            formatted = [
+                f"{tick / division:.2f}:{midi_pitch_name(pitch)}"
+                for tick, _channel, pitch, _velocity in sample
+            ]
+            for start in range(0, len(formatted), 28):
+                chunk = ", ".join(formatted[start:start + 28])
+                lines.append(f"{{comment: {name} MIDI notes beat:pitch — {chunk}.}}")
+            if count > len(sample):
+                lines.append(f"{{comment: Note timing list contains {len(sample)} of {count} events from this track; import preview has a 12,000-event total limit.}}")
+    if lyrics:
+        lyric_words = [word for _, word in sorted(lyrics, key=lambda item: item[0])]
+        lines.extend(["", "{start_of_verse}"])
+        for start in range(0, len(lyric_words), 8):
+            lines.append(" ".join(lyric_words[start:start + 8]))
+        lines.append("{end_of_verse}")
+        lyric_status = f"Found {len(lyrics)} embedded lyric/text events."
+    else:
+        lines.extend(["", "{comment: No embedded lyrics found; add lyrics in the editor.}"])
+        lyric_status = "No embedded lyrics found; add lyrics in the editor."
+    if embedded_chords:
+        lines.extend(["", "{comment: Embedded chord symbols found; timing is shown in beats.}"])
+        lines.append("{comment: Chord positions: " + ", ".join(f"{tick / division:.2f}:{chord}" for tick, chord in embedded_chords[:500]) + ".}")
+        if len(embedded_chords) <= 500:
+            lines.append(" ".join(f"[{chord}]" for _, chord in embedded_chords))
+        else:
+            lines.append("{comment: Chord symbol preview is limited to 500 events.}")
+    elif not lyrics:
+        lines.append("{comment: No embedded chord symbols found; add chord symbols in the editor.}")
+    if sum(1 for _tick, _lyric in lyrics) >= 5000:
+        lines.append("{comment: Embedded lyric import is limited to the first 5,000 events.}")
+    if total_events > 50000:
+        lines.append("{comment: Note-event preview capped at 50,000 events for safe import.}")
+    chart = "\n".join(lines) + "\n"
+    if len(chart.encode("utf-8")) > MAX_SONG_BYTES:
+        raise SongError("This MIDI creates a draft larger than 256 KB. Try a smaller or simpler MIDI file.")
+    info = {
+        "format": midi_format,
+        "tracks": track_summaries,
+        "tempo_bpm": bpm,
+        "tempo_changes": [{"beat": tick / division, "bpm": round(60_000_000 / value)} for tick, value in sorted(tempos)],
+        "ticks_per_beat": division,
+        "note_events": total_events,
+        "note_events_in_draft": note_events_in_draft,
+        "lyrics": lyric_status,
+        "embedded_chords": len(embedded_chords),
+    }
+    return chart, info
 
 
 def normalize_song_text(value: object) -> str:
@@ -117,8 +318,47 @@ def list_songs() -> list[dict[str, str]]:
     return sorted(songs, key=lambda song: (song["title"].casefold(), song["id"]))
 
 
+def app_version() -> str:
+    try:
+        version = VERSION_FILE.read_text(encoding="utf-8").strip()
+    except OSError:
+        version = "0.1.0-dev"
+    return version or "0.1.0-dev"
+
+
+def changelog() -> dict[str, object]:
+    entries: list[dict[str, object]] = []
+    current = None
+    section = None
+    try:
+        text = CHANGELOG_FILE.read_text(encoding="utf-8")
+    except OSError:
+        text = ""
+    for line in text.splitlines():
+        heading = re.match(r"^##\s+(.+?)\s*$", line)
+        if heading:
+            current = {"heading": heading.group(1), "sections": []}
+            entries.append(current)
+            section = None
+        elif current is not None and line.startswith("### "):
+            section = {"heading": line[4:].strip(), "changes": []}
+            sections = current["sections"]
+            assert isinstance(sections, list)
+            sections.append(section)
+        elif current is not None and line.startswith("- "):
+            if section is None:
+                section = {"heading": "Changes", "changes": []}
+                sections = current["sections"]
+                assert isinstance(sections, list)
+                sections.append(section)
+            changes = section["changes"]
+            assert isinstance(changes, list)
+            changes.append(line[2:].strip())
+    return {"version": app_version(), "entries": entries}
+
+
 class RPCSHandler(BaseHTTPRequestHandler):
-    server_version = "RPCS/0.1"
+    server_version = f"RPCS/{app_version()}"
 
     def send_bytes(self, status: int, content_type: str, data: bytes) -> None:
         self.send_response(status)
@@ -150,6 +390,9 @@ class RPCSHandler(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         path = urlsplit(self.path).path
+        if path == "/api/changelog":
+            self.send_json(200, changelog())
+            return
         if path == "/api/songs":
             self.send_json(200, {"songs": list_songs()})
             return
@@ -183,7 +426,27 @@ class RPCSHandler(BaseHTTPRequestHandler):
         self.send_bytes(200, content_type, data)
 
     def do_POST(self) -> None:
-        if urlsplit(self.path).path != "/api/songs":
+        request = urlsplit(self.path)
+        if request.path == "/api/import-midi":
+            try:
+                try:
+                    length = int(self.headers.get("Content-Length", "0"))
+                except ValueError as exc:
+                    raise SongError("Invalid MIDI upload length.") from exc
+                if length < 14 or length > MAX_MIDI_BYTES:
+                    raise SongError("Choose a MIDI file between 14 bytes and 16 MB.")
+                data = self.rfile.read(length)
+                if len(data) != length:
+                    raise SongError("MIDI upload was incomplete.")
+                from urllib.parse import parse_qs
+                filename = parse_qs(request.query).get("filename", ["Imported MIDI song.mid"])[0]
+                chart, info = midi_to_chordpro(data, Path(filename).name)
+            except SongError as exc:
+                self.send_json(400, {"error": str(exc)})
+                return
+            self.send_json(200, {"text": chart, "info": info})
+            return
+        if request.path != "/api/songs":
             self.send_json(404, {"error": "Not found."})
             return
         try:

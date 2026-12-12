@@ -2,9 +2,27 @@ const searchInput = document.querySelector("#search");
 const songList = document.querySelector("#song-list");
 const songCount = document.querySelector("#song-count");
 const libraryMessage = document.querySelector("#library-message");
+const browseSongsButton = document.querySelector("#browse-songs");
+const importSongButton = document.querySelector("#import-song");
+const songFileInput = document.querySelector("#song-file");
+const songPickerDialog = document.querySelector("#song-picker-dialog");
+const pickerSearchInput = document.querySelector("#picker-search");
+const pickerSort = document.querySelector("#picker-sort");
+const letterIndex = document.querySelector("#letter-index");
+const pickerSongList = document.querySelector("#picker-song-list");
+const pickerCount = document.querySelector("#picker-count");
+const slavePreviewDialog = document.querySelector("#slave-preview-dialog");
+const slaveChartPreview = document.querySelector("#slave-chart-preview");
+const changelogDialog = document.querySelector("#changelog-dialog");
+const changelogEntries = document.querySelector("#changelog-entries");
+const changelogVersion = document.querySelector("#changelog-version");
+const appVersionBadge = document.querySelector("#app-version");
+const slaveVersionBadge = document.querySelector("#slave-version");
 const chordproInput = document.querySelector("#chordpro");
 const preview = document.querySelector("#chart-preview");
 const previewButton = document.querySelector("#preview-song");
+const slaveLightingMode = document.querySelector("#slave-lighting-mode");
+const lightingStatus = document.querySelector("#lighting-status");
 const newSongButton = document.querySelector("#new-song");
 const saveButton = document.querySelector("#save-song");
 const saveStatus = document.querySelector("#save-status");
@@ -15,6 +33,7 @@ const metaChips = document.querySelector("#song-meta");
 let songs = [];
 let activeSongId = null;
 let isNewSong = false;
+let pickerLetter = "";
 
 function parseMetadata(text) {
   const metadata = { title: "", artist: "", key: "" };
@@ -47,12 +66,16 @@ function renderSongList() {
   );
   songCount.textContent = String(filtered.length);
   songList.replaceChildren();
-  libraryMessage.hidden = filtered.length > 0;
+  const visible = filtered.slice(0, 8);
+  libraryMessage.hidden = filtered.length > 0 && filtered.length <= visible.length;
   if (!filtered.length) {
     libraryMessage.textContent = songs.length ? "No songs match that search." : "No songs yet. Add your first ChordPro chart.";
+  } else if (filtered.length > visible.length) {
+    libraryMessage.hidden = false;
+    libraryMessage.textContent = `Showing ${visible.length} of ${filtered.length}. Use Browse library to see every song.`;
   }
 
-  for (const song of filtered) {
+  for (const song of visible) {
     const item = document.createElement("li");
     item.className = "song-item";
     const button = document.createElement("button");
@@ -77,6 +100,78 @@ function renderSongList() {
     item.append(button);
     songList.append(item);
   }
+}
+
+function pickerSortValue(song) {
+  return pickerSort.value === "artist" ? (song.artist || song.title) : song.title;
+}
+
+function pickerInitial(song) {
+  const first = pickerSortValue(song).trim().charAt(0).toLocaleUpperCase();
+  return /^[A-Z]$/.test(first) ? first : "#";
+}
+
+function makePickerButton(song) {
+  const item = document.createElement("li");
+  item.className = "picker-song-item";
+  const button = document.createElement("button");
+  button.type = "button";
+  const title = document.createElement("span");
+  title.className = "picker-song-title";
+  title.textContent = song.title;
+  const meta = document.createElement("span");
+  meta.className = "picker-song-meta";
+  meta.textContent = [song.artist, song.key ? `Key ${song.key}` : ""].filter(Boolean).join(" · ");
+  button.append(title, meta);
+  button.addEventListener("click", () => {
+    songPickerDialog.close();
+    openSong(song.id);
+  });
+  item.append(button);
+  return item;
+}
+
+function renderSongPicker() {
+  const query = pickerSearchInput.value.trim().toLocaleLowerCase();
+  const matching = songs.filter((song) => `${song.title} ${song.artist} ${song.key}`.toLocaleLowerCase().includes(query));
+  const letters = new Set(matching.map(pickerInitial));
+  letterIndex.replaceChildren();
+
+  const choices = ["All", "#", ..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
+  for (const letter of choices) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = letter;
+    button.setAttribute("aria-pressed", String((letter === "All" && !pickerLetter) || letter === pickerLetter));
+    button.disabled = letter !== "All" && !letters.has(letter);
+    button.addEventListener("click", () => {
+      pickerLetter = letter === "All" ? "" : letter;
+      renderSongPicker();
+    });
+    letterIndex.append(button);
+  }
+
+  const filtered = matching
+    .filter((song) => !pickerLetter || pickerInitial(song) === pickerLetter)
+    .sort((a, b) => pickerSortValue(a).localeCompare(pickerSortValue(b), undefined, { sensitivity: "base" }) || a.title.localeCompare(b.title));
+  pickerCount.textContent = `${filtered.length} ${filtered.length === 1 ? "song" : "songs"}${pickerLetter ? ` starting with ${pickerLetter}` : ""}`;
+  pickerSongList.replaceChildren();
+  if (!filtered.length) {
+    const empty = document.createElement("li");
+    empty.className = "picker-empty";
+    empty.textContent = "No songs match. Try a different title, artist, or letter.";
+    pickerSongList.append(empty);
+    return;
+  }
+  for (const song of filtered) pickerSongList.append(makePickerButton(song));
+}
+
+function openSongPicker() {
+  pickerSearchInput.value = searchInput.value;
+  pickerLetter = "";
+  renderSongPicker();
+  songPickerDialog.showModal();
+  pickerSearchInput.focus();
 }
 
 async function requestJson(url, options = {}) {
@@ -179,6 +274,7 @@ function renderPreview(text) {
     empty.className = "empty-preview";
     empty.textContent = "Add ChordPro text to preview the chart.";
     preview.append(empty);
+    syncSlavePreview();
     return;
   }
 
@@ -225,6 +321,88 @@ function renderPreview(text) {
     if (/^\s*\{[^}]*\}\s*$/.test(rawLine)) continue;
     preview.append(renderLyricLine(rawLine, chorus));
   }
+  syncSlavePreview();
+}
+
+function syncSlavePreview() {
+  slaveChartPreview.replaceChildren(...Array.from(preview.childNodes, (node) => node.cloneNode(true)));
+}
+
+function renderChangelog(data) {
+  const version = data.version || "0.1.0-dev";
+  appVersionBadge.textContent = `v${version}`;
+  slaveVersionBadge.textContent = `v${version}`;
+  changelogVersion.textContent = `Current version: v${version}`;
+  changelogEntries.replaceChildren();
+  if (!data.entries?.length) {
+    const empty = document.createElement("p");
+    empty.className = "changelog-empty";
+    empty.textContent = "No release notes are available yet.";
+    changelogEntries.append(empty);
+    return;
+  }
+  for (const entry of data.entries) {
+    const section = document.createElement("section");
+    section.className = "changelog-entry";
+    const heading = document.createElement("h3");
+    heading.textContent = entry.heading;
+    section.append(heading);
+    for (const changeSection of entry.sections || []) {
+      const category = document.createElement("h4");
+      category.className = "changelog-category";
+      category.textContent = changeSection.heading;
+      section.append(category);
+      if (!changeSection.changes.length) continue;
+      const list = document.createElement("ul");
+      for (const change of changeSection.changes) {
+        const item = document.createElement("li");
+        item.textContent = change;
+        list.append(item);
+      }
+      section.append(list);
+    }
+    changelogEntries.append(section);
+  }
+}
+
+async function loadChangelog() {
+  changelogEntries.textContent = "Loading release notes…";
+  try {
+    renderChangelog(await requestJson("/api/changelog"));
+  } catch (error) {
+    changelogEntries.replaceChildren();
+    const message = document.createElement("p");
+    message.className = "changelog-error";
+    message.textContent = `Could not load the changelog: ${error.message}`;
+    changelogEntries.append(message);
+  }
+}
+
+function openChangelog() {
+  changelogDialog.showModal();
+  loadChangelog();
+}
+
+function applySlaveLighting(mode, persist = false) {
+  const validModes = ["auto", "stage-dark", "bright-room"];
+  const selectedMode = validModes.includes(mode) ? mode : "auto";
+  const palette = selectedMode === "bright-room" ? "bright-room" : "stage-dark";
+  slaveLightingMode.value = selectedMode;
+  slaveChartPreview.dataset.lighting = palette;
+  if (selectedMode === "auto") {
+    lightingStatus.textContent = "Auto uses the master sensor; until one is connected, this preview stays stage-dark.";
+  } else if (selectedMode === "stage-dark") {
+    lightingStatus.textContent = "The master will use the stage-dark palette for slave screens.";
+  } else {
+    lightingStatus.textContent = "The master will use the bright-room palette for slave screens.";
+  }
+  if (persist) {
+    try {
+      localStorage.setItem("rpcs.slaveLightingMode", selectedMode);
+    } catch (error) {
+      lightingStatus.textContent += " This preference could not be saved in this browser.";
+    }
+  }
 }
 
 function validateForSave(text) {
@@ -262,15 +440,98 @@ async function saveSong() {
   }
 }
 
+async function importSongFile(file) {
+  if (!file) return;
+  if (saveStatus.textContent === "Unsaved changes" && !window.confirm("Discard the current unsaved edits and open this import draft?")) {
+    songFileInput.value = "";
+    return;
+  }
+  const extension = file.name.split(".").pop().toLowerCase();
+  const isMidi = ["mid", "midi"].includes(extension);
+  const isChordPro = ["pro", "chopro", "cho", "txt"].includes(extension);
+  if (!isMidi && !isChordPro) {
+    setSaveStatus("Supported imports: MIDI (.mid, .midi) and ChordPro (.pro, .chopro, .cho, .txt).", "error");
+    songFileInput.value = "";
+    return;
+  }
+  if (file.size > (isMidi ? 16 * 1024 * 1024 : 256 * 1024)) {
+    setSaveStatus(isMidi ? "MIDI files must be 16 MB or smaller." : "ChordPro files must be 256 KB or smaller.", "error");
+    songFileInput.value = "";
+    return;
+  }
+  setSaveStatus("Reading import…");
+  try {
+    let text;
+    let summary = "";
+    if (isMidi) {
+      const url = `/api/import-midi?filename=${encodeURIComponent(file.name)}`;
+      const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || `Import failed (${response.status}).`);
+      text = result.text;
+      const info = result.info;
+      const trackList = info.tracks.map((track) => `${track.name} (${track.note_events} notes)`).join(", ") || "no named tracks";
+      summary = `MIDI draft: ${info.tempo_bpm} BPM; ${info.ticks_per_beat} ticks/beat; ${trackList}. ${info.lyrics} Review and edit before saving.`;
+    } else {
+      text = (await file.text()).replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+      if (!text.trim()) throw new Error("The selected file is empty.");
+      if (!parseMetadata(text).title) {
+        const title = file.name.replace(/\.[^.]+$/, "").replace(/[{}\r\n]/g, " ").trim() || "Imported song";
+        text = `{title: ${title}}\n${text}`;
+      }
+      summary = "ChordPro draft loaded. Review it, then save it to the library.";
+    }
+    activeSongId = null;
+    isNewSong = true;
+    chordproInput.value = text;
+    const metadata = parseMetadata(text);
+    workspaceTitle.textContent = metadata.title || "Imported song draft";
+    validationMessage.textContent = "Review the imported draft before saving. Existing songs are never replaced automatically.";
+    setEditorEnabled(true);
+    renderSongList();
+    renderPreview(text);
+    setSaveStatus(summary);
+  } catch (error) {
+    setSaveStatus(`Could not import file: ${error.message}`, "error");
+  } finally {
+    songFileInput.value = "";
+  }
+}
+
 searchInput.addEventListener("input", renderSongList);
+pickerSearchInput.addEventListener("input", () => {
+  pickerLetter = "";
+  renderSongPicker();
+});
+pickerSort.addEventListener("change", () => {
+  pickerLetter = "";
+  renderSongPicker();
+});
+browseSongsButton.addEventListener("click", openSongPicker);
+importSongButton.addEventListener("click", () => songFileInput.click());
+songFileInput.addEventListener("change", () => importSongFile(songFileInput.files?.[0]));
+document.querySelector("#close-song-picker").addEventListener("click", () => songPickerDialog.close());
 newSongButton.addEventListener("click", startNewSong);
 previewButton.addEventListener("click", () => {
   renderPreview(chordproInput.value);
   validationMessage.textContent = validateForSave(chordproInput.value);
+  slavePreviewDialog.showModal();
 });
+document.querySelector("#close-slave-preview").addEventListener("click", () => slavePreviewDialog.close());
+slaveLightingMode.addEventListener("change", () => applySlaveLighting(slaveLightingMode.value, true));
+document.querySelector("#open-changelog").addEventListener("click", openChangelog);
+document.querySelector("#slave-open-changelog").addEventListener("click", openChangelog);
+document.querySelector("#close-changelog").addEventListener("click", () => changelogDialog.close());
 saveButton.addEventListener("click", saveSong);
 chordproInput.addEventListener("input", () => {
   if (isNewSong || activeSongId) setSaveStatus("Unsaved changes");
+  if (slavePreviewDialog.open) renderPreview(chordproInput.value);
 });
 
 refreshSongs();
+loadChangelog();
+try {
+  applySlaveLighting(localStorage.getItem("rpcs.slaveLightingMode") || "auto");
+} catch (error) {
+  applySlaveLighting("auto");
+}

@@ -9,17 +9,24 @@ Track feature requests and delivery versions in [GitHub Issues](https://github.c
 - The master selects a set list and advances or returns to a song.
 - Every connected slave screen changes to the same song in real time.
 - Songs are stored as ChordPro files, with a browser-based form to add a song by pasting ChordPro text or editing a new entry.
+- Import MIDI (`.mid`, `.midi`) and ChordPro (`.pro`, `.chopro`, `.cho`, or `.txt` containing ChordPro) files as editable drafts; imports never replace an existing song automatically.
+- The library includes a searchable, alphabetic picker designed for hundreds of songs, with sorting by title or artist.
+- The editor can open a full-screen preview in the same chart layout intended for a slave display.
+- The master can choose Auto, Stage dark, or Bright room lighting for the slave preview; Auto currently falls back to stage-dark until a master sensor is connected.
+- The master page shows the current app version and an offline-readable changelog; the slave-style preview provides the same access.
 - Each musician has a profile (for example, `Bass`, `Drums`, `Lead vocal`) and a screen identity.
 - A musician can save notes for a song under their own profile. Those notes are sent only to that musician's screen; other slaves never receive them.
 - Song charts and set lists live on the master and are backed up as ordinary files.
-- The system works on a private local Wi-Fi network without internet access.
+- The complete master/slave setup works with no internet connection, including song selection, charts, musician notes, and reconnects.
+- The master hosts the private Wi-Fi access point; slaves connect directly to that local network.
+- Software and song updates are transferred by USB from a separate computer. The master never needs internet access.
 
 ## Suggested layout
 
 ```text
 Master Pi
   Web app + song library + set lists + musician profiles
-  Local Wi-Fi access point (or a dedicated travel router)
+  Master-hosted private Wi-Fi access point
   Master control page
        | local Wi-Fi
        +-- Slave Pi + display: /screen/bass
@@ -29,11 +36,19 @@ Master Pi
 
 The master is the source of truth for the active set and current song. Slaves reconnect to it after Wi-Fi interruptions and receive the current state when they return.
 
+## Offline operation and USB updates
+
+The master and slaves must not depend on internet access, cloud services, external DNS, hosted fonts, or third-party web assets to run. The master serves the app and song data locally over its own Wi-Fi access point. Rehearsals and gigs continue to work if the venue has no internet or its internet connection fails.
+
+When the band wants to bring in changes from home, an internet-connected computer can retrieve or prepare a versioned bundle from the band's private source. Copy that bundle to a USB thumb drive and import it on the offline master. Changes made on the master can travel back by exporting a bundle to USB and uploading it from the computer. This transfer workflow is tracked in GitHub issues #16 and #21; it is separate from normal offline operation.
+
 ## ChordPro and notes
 
 ChordPro files hold shared song material, such as title, artist, key, and lyrics with chords. Personal notes are stored separately, keyed by song and musician profile, so one musician's cues never become part of the shared chart. For example, bass notes might say `hold root through second chorus`, while the vocalist has a harmony cue at the same point.
 
 The add-song flow should accept pasted ChordPro text, let the user preview the rendered chart, and save it into the library. It should also support editing an existing song and organizing songs into set lists. Notes should be editable from the musician's own screen, with a master-side option for initial profile setup and recovery.
+
+MIDI imports accept Standard MIDI format 0 and 1 files up to 16 MB. They preserve available tempo, track names, note pitches, and beat positions in the draft; embedded lyric and chord text is included when present. MIDI files often contain no lyrics or chord symbols, so those must be added in the editor when missing. Review and edit the draft before saving it.
 
 ## Screen and control model
 
@@ -74,6 +89,8 @@ To check the main flow, select **New song**, paste this sample, preview it, and 
 ```
 
 Search for “Test Song” in the library, open it again, and confirm the chart is still there. Press `Ctrl+C` in the terminal to stop the server.
+
+The displayed development version is read from `VERSION`. Add dated release entries to `CHANGELOG.md`; create a GitHub Release when publishing a version.
 
 This first version has no login or pairing yet. Run it only on a trusted private network until musician profiles and screen pairing are implemented.
 

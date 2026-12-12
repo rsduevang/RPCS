@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#101611">
+    <meta name="theme-color" content="#1b1b1b">
     <title>RPCS Song Library</title>
     <link rel="stylesheet" href="/static/app.css">
     <script src="/static/app.js" defer></script>
@@ -25,6 +25,9 @@
             <span aria-hidden="true">⌕</span>
             <input id="search" type="search" placeholder="Find a song" autocomplete="off">
           </label>
+          <button id="browse-songs" class="button button-quiet" type="button">Browse library</button>
+          <button id="import-song" class="button button-quiet" type="button">Import song file</button>
+          <input id="song-file" class="visually-hidden" type="file" accept=".pro,.chopro,.cho,.txt,.mid,.midi">
           <button id="new-song" class="button button-primary" type="button">＋ <span>New song</span></button>
         </div>
 
@@ -48,6 +51,8 @@
             <h2 id="workspace-title">Choose a song or create one</h2>
           </div>
           <div class="topbar-actions">
+            <span id="app-version" class="version-badge">v0.1.0-dev</span>
+            <button id="open-changelog" class="button button-quiet" type="button">What’s new</button>
             <span id="save-status" class="save-status" role="status"></span>
             <button id="save-song" class="button button-primary" type="button" disabled>Save song</button>
           </div>
@@ -58,9 +63,9 @@
             <div class="section-heading">
               <div>
                 <h3 id="editor-heading">Song source</h3>
-                <p>Paste or edit the song’s ChordPro text.</p>
+                <p>Paste/edit ChordPro or import MIDI and ChordPro files. Imports open as drafts for review.</p>
               </div>
-              <button id="preview-song" class="button button-quiet" type="button" disabled>Preview chart</button>
+              <button id="preview-song" class="button button-quiet" type="button" disabled>Preview as slave</button>
             </div>
             <label for="chordpro" class="visually-hidden">ChordPro song text</label>
             <textarea id="chordpro" spellcheck="false" placeholder="{title: Song name}
@@ -83,6 +88,17 @@
               </div>
               <div id="song-meta" class="meta-chips" aria-label="Song metadata"></div>
             </div>
+            <div class="preview-settings">
+              <label class="lighting-control" for="slave-lighting-mode">
+                <span>Slave lighting</span>
+                <select id="slave-lighting-mode">
+                  <option value="auto">Auto (master sensor)</option>
+                  <option value="stage-dark">Stage dark</option>
+                  <option value="bright-room">Bright room</option>
+                </select>
+              </label>
+              <p id="lighting-status" class="lighting-status" role="status"></p>
+            </div>
             <article id="chart-preview" class="chart-preview" aria-live="polite">
               <div class="empty-preview">
                 <span class="music-symbol" aria-hidden="true">♫</span>
@@ -94,5 +110,58 @@
         </div>
       </main>
     </div>
+
+    <dialog id="song-picker-dialog" class="app-dialog song-picker-dialog" aria-labelledby="song-picker-title">
+      <header class="dialog-header">
+        <div>
+          <p class="eyebrow">Song library</p>
+          <h2 id="song-picker-title">Browse songs</h2>
+        </div>
+        <button id="close-song-picker" class="button button-quiet" type="button">Close</button>
+      </header>
+      <div class="picker-controls">
+        <label class="picker-search">
+          <span class="visually-hidden">Search by song or artist</span>
+          <input id="picker-search" type="search" placeholder="Search title or artist" autocomplete="off">
+        </label>
+        <label class="sort-control">
+          <span>Sort by</span>
+          <select id="picker-sort">
+            <option value="title">Title</option>
+            <option value="artist">Artist</option>
+          </select>
+        </label>
+      </div>
+      <nav id="letter-index" class="letter-index" aria-label="Jump to a letter"></nav>
+      <p id="picker-count" class="picker-count" role="status"></p>
+      <ul id="picker-song-list" class="picker-song-list" aria-label="Matching songs"></ul>
+    </dialog>
+
+    <dialog id="slave-preview-dialog" class="slave-preview-dialog" aria-labelledby="slave-preview-title">
+      <header class="slave-preview-toolbar">
+        <div>
+          <p class="eyebrow">Slave display preview</p>
+          <h2 id="slave-preview-title">This is how the screen will show the song</h2>
+        </div>
+        <div class="dialog-actions">
+          <span id="slave-version" class="version-badge">v0.1.0-dev</span>
+          <button id="slave-open-changelog" class="button button-quiet" type="button">What’s new</button>
+          <button id="close-slave-preview" class="button button-quiet" type="button">Close preview</button>
+        </div>
+      </header>
+      <article id="slave-chart-preview" class="chart-preview slave-chart-preview" aria-live="polite"></article>
+    </dialog>
+
+    <dialog id="changelog-dialog" class="app-dialog changelog-dialog" aria-labelledby="changelog-title">
+      <header class="dialog-header">
+        <div>
+          <p class="eyebrow">RPCS release history</p>
+          <h2 id="changelog-title">What’s new</h2>
+        </div>
+        <button id="close-changelog" class="button button-quiet" type="button">Close</button>
+      </header>
+      <p id="changelog-version" class="changelog-version">Current version: loading…</p>
+      <div id="changelog-entries" class="changelog-entries" aria-live="polite">Loading release notes…</div>
+    </dialog>
   </body>
 </html>

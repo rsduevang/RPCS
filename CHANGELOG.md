@@ -1,0 +1,16 @@
+# Changelog
+
+All notable RPCS software changes are recorded here. Published versions are also tagged and documented with GitHub Releases. This file is served locally so it remains available on the band's Wi-Fi without internet access.
+
+## [Unreleased] - 2026-12-12
+
+### Added
+- Added review-first MIDI and ChordPro file imports. MIDI drafts retain tempo, track names, beat positions, note pitches, and embedded lyrics or chord symbols where present.
+- Added a full-screen preview that shows the selected chart in a slave-style display.
+- Added a searchable song picker with title/artist sorting and A–Z navigation for large libraries.
+- Added an in-app changelog and version display for the master and slave-style preview.
+- Added a master-side lighting selector for stage-dark, bright-room, and automatic slave-preview palettes.
+- Added a blue-accent music logo and improved narrow-window layouts.
+
+### Changed
+- Centered chart titles and artist names, and made section labels easier to read.
