@@ -2,6 +2,8 @@
 
 A local-first song and set-list system for rehearsals and gigs. One master controls the current song; each musician's screen follows it and can show private, instrument-specific notes.
 
+See [BACKLOG.md](BACKLOG.md) for the feature list, requirements, and implementation phases.
+
 ## First-version behavior
 
 - The master selects a set list and advances or returns to a song.
