@@ -292,13 +292,13 @@
             </section>
             <section id="roles" hidden>
               <h3>Roles</h3>
-              <p>Bass notes show the root or the bass note after a slash. Semitones shift the chart for this role.</p>
+              <p>Root note shows the chord root, or the note after the slash for slash chords. Semitones shift the chart for this role.</p>
           <div id="role-list"></div>
           <button type="button" class="button button-quiet" id="add-role">＋ Add role</button>
         <template id="role-template">
           <div class="role-row">
             <label>Role name<input maxlength="60" required class="role-name"></label>
-            <label>Chart display<select class="role-display"><option value="chords">Full chords</option><option value="bass">Bass notes</option></select></label>
+            <label>Chart display<select class="role-display"><option value="chords">Full chords</option><option value="bass">Root note</option></select></label>
             <label>Semitones<input type="number" min="-12" max="12" value="0" required class="role-offset"></label>
             <button type="button" class="button button-quiet">Remove</button>
           </div>
