@@ -102,15 +102,24 @@ function applyScreenPreferences() {
 }
 
 function parseMetadata(text) {
-  const result = { title: "", artist: "" };
+  const result = { title: "", artist: "", key: "" };
   for (const line of text.split(/\r?\n/)) {
-    const match = line.match(/^\s*\{\s*(title|t|artist)\s*:\s*([^}]*)\}\s*$/i);
+    const match = line.match(/^\s*\{\s*(title|t|artist|key)\s*:\s*([^}]*)\}\s*$/i);
     if (match) {
       const field = match[1].toLowerCase() === "t" ? "title" : match[1].toLowerCase();
       if (!result[field]) result[field] = match[2].trim();
     }
   }
   return result;
+}
+
+function setLocalizedSectionLabel(element, section) {
+  const match = String(section).match(/^(.*?)(?:\s+(\d+))?$/);
+  const label = match?.[1] || String(section);
+  const count = match?.[2] || "";
+  element.dataset.sectionLabel = label;
+  if (count) element.dataset.sectionCount = count;
+  element.textContent = `${window.RPCS?.t(label) || label}${count ? ` ${count}` : ""}`;
 }
 
 function addChordPair(line, chord, lyric, format) {
@@ -159,6 +168,12 @@ function renderChart(text, format = "stacked", notes = []) {
     artist.textContent = metadata.artist;
     chart.append(artist);
   }
+  if (metadata.key) {
+    const key = document.createElement("p");
+    key.className = "chart-key";
+    key.textContent = `Key ${metadata.key}`;
+    chart.append(key);
+  }
   const topNotes = notes.filter((note) => note.created_by === "band-leader" || !note.location || note.location === "Whole song");
   const lineNotes = new Map();
   for (const note of notes) {
@@ -167,7 +182,7 @@ function renderChart(text, format = "stacked", notes = []) {
     bucket.push(note);
     lineNotes.set(note.location, bucket);
   }
-  const appendNotes = (entries, heading = "") => {
+  const appendNotes = (entries, heading = "", parent = chart) => {
     if (!entries.length) return;
     const group = document.createElement("aside");
     group.className = "screen-note-group";
@@ -189,10 +204,11 @@ function renderChart(text, format = "stacked", notes = []) {
       item.append(author, body);
       group.append(item);
     }
-    chart.append(group);
+    parent.append(group);
   };
   appendNotes(topNotes, "Whole song & band leader notes");
   let chorus = false;
+  let chorusBlock = null;
   let section = "";
   let sectionLine = 0;
   let verseNumber = 0;
@@ -211,9 +227,12 @@ function renderChart(text, format = "stacked", notes = []) {
         sectionLine = 0;
         const label = document.createElement("div");
         label.className = "chart-section-label";
-        label.textContent = "Chorus";
+        setLocalizedSectionLabel(label, "Chorus");
         chart.append(label);
-      } else if (["eoc", "end_of_chorus"].includes(name)) { chorus = false; section = ""; }
+        chorusBlock = document.createElement("div");
+        chorusBlock.className = "chart-chorus";
+        chart.append(chorusBlock);
+      } else if (["eoc", "end_of_chorus"].includes(name)) { chorus = false; section = ""; chorusBlock = null; }
       else if (name.startsWith("start_of_")) {
         const rawSection = name.slice(9).replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
         if (rawSection.toLowerCase() === "verse") {
@@ -227,7 +246,7 @@ function renderChart(text, format = "stacked", notes = []) {
         sectionLine = 0;
         const label = document.createElement("div");
         label.className = "chart-section-label";
-        label.textContent = section;
+        setLocalizedSectionLabel(label, section);
         chart.append(label);
       } else if (["c", "comment"].includes(name) && value && !value.startsWith("MIDI notes")) {
         const comment = document.createElement("div");
@@ -243,11 +262,11 @@ function renderChart(text, format = "stacked", notes = []) {
       if (section) sectionLine += 1;
       else genericLine += 1;
       location = section ? `${section} · line ${sectionLine}` : `Line ${genericLine}`;
-      appendNotes(lineNotes.get(location) || []);
+      appendNotes(lineNotes.get(location) || [], "", chorusBlock || chart);
     }
     const renderedLine = lyricLine(raw, chorus, format);
     if (location) renderedLine.dataset.noteLocation = location;
-    chart.append(renderedLine);
+    (chorusBlock || chart).append(renderedLine);
   }
 }
 

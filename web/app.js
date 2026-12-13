@@ -19,6 +19,8 @@ const changelogVersion = document.querySelector("#changelog-version");
 const appVersionBadge = document.querySelector("#app-version");
 const slaveVersionBadge = document.querySelector("#slave-version");
 const chordproInput = document.querySelector("#chordpro");
+const sourceTransposeStatus = document.querySelector("#source-transpose-status");
+const sourceTransposeButtons = [...document.querySelectorAll("[data-source-transpose]")];
 const sectionTagMenu = document.querySelector("#section-tag-menu");
 const midiImportDetails = document.querySelector("#midi-import-details");
 const midiImportSummary = document.querySelector("#midi-import-summary");
@@ -99,6 +101,40 @@ function parseMetadata(text) {
   return metadata;
 }
 
+function setLocalizedSectionLabel(element, section) {
+  const match = String(section).match(/^(.*?)(?:\s+(\d+))?$/);
+  const label = match?.[1] || String(section);
+  const count = match?.[2] || "";
+  element.dataset.sectionLabel = label;
+  if (count) element.dataset.sectionCount = count;
+  element.textContent = `${window.RPCS?.t(label) || label}${count ? ` ${count}` : ""}`;
+}
+
+const SOURCE_PITCH_VALUES = { C: 0, "B#": 0, "C#": 1, Db: 1, D: 2, "D#": 3, Eb: 3, E: 4, Fb: 4, "E#": 5, F: 5, "F#": 6, Gb: 6, G: 7, "G#": 8, Ab: 8, A: 9, "A#": 10, Bb: 10, B: 11, Cb: 11 };
+const SOURCE_SHARP_PITCHES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+const SOURCE_FLAT_PITCHES = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
+
+function transposeSourceChord(token, semitones, preferFlats) {
+  const match = token.trim().match(/^([A-G])([#b]?)([^/]*)(?:\/([A-G])([#b]?))?$/i);
+  if (!match) return token;
+  const pitches = preferFlats ? SOURCE_FLAT_PITCHES : SOURCE_SHARP_PITCHES;
+  const transposeNote = (letter, accidental = "") => {
+    const note = `${letter.toUpperCase()}${accidental}`;
+    const value = SOURCE_PITCH_VALUES[note];
+    return value === undefined ? note : pitches[(value + semitones + 120) % 12];
+  };
+  return `${transposeNote(match[1], match[2])}${match[3]}${match[4] ? `/${transposeNote(match[4], match[5])}` : ""}`;
+}
+
+function transposeSourceText(text, semitones) {
+  const key = parseMetadata(text).key;
+  const preferFlats = /b/.test(key) || /\[[A-G]b[^\]]*\]/i.test(text);
+  const transpose = (value) => transposeSourceChord(value, semitones, preferFlats);
+  return text
+    .replace(/(\{\s*key\s*:\s*)([^}]*)(\})/gi, (_match, before, value, after) => `${before}${transpose(value.trim())}${after}`)
+    .replace(/\[([^\]]+)\]/g, (_match, value) => `[${transpose(value)}]`);
+}
+
 function setSaveStatus(message, kind = "") {
   saveStatus.textContent = message;
   saveStatus.dataset.kind = kind;
@@ -130,6 +166,7 @@ function setEditorEnabled(enabled) {
   previewButton.disabled = !enabled;
   saveButton.disabled = !enabled;
   deleteSongButton.disabled = !enabled || isNewSong || !activeSongId;
+  sourceTransposeButtons.forEach((button) => { button.disabled = !enabled; });
 }
 
 let sectionTagSelection = null;
@@ -467,6 +504,7 @@ function renderChartInto(target, text, emptyMessage) {
   }
 
   let chorus = false;
+  let chorusBlock = null;
   for (const rawLine of text.split(/\r?\n/)) {
     const directive = rawLine.trim().match(/^\{\s*([^}:]+)\s*(?::\s*([^}]*))?\s*\}$/);
     if (directive) {
@@ -476,14 +514,19 @@ function renderChartInto(target, text, emptyMessage) {
         chorus = true;
         const label = document.createElement("div");
         label.className = "chart-section-label";
-        label.textContent = "Chorus";
+        setLocalizedSectionLabel(label, "Chorus");
         target.append(label);
+        chorusBlock = document.createElement("div");
+        chorusBlock.className = "chart-chorus";
+        target.append(chorusBlock);
       } else if (["eoc", "end_of_chorus"].includes(name)) {
         chorus = false;
+        chorusBlock = null;
       } else if (name.startsWith("start_of_") && name !== "start_of_chorus") {
         const label = document.createElement("div");
         label.className = "chart-section-label";
-        label.textContent = name.slice("start_of_".length).replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+        const sectionName = name.slice("start_of_".length).replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+        setLocalizedSectionLabel(label, sectionName);
         target.append(label);
       } else if (["c", "comment"].includes(name) && value) {
         const comment = document.createElement("div");
@@ -494,7 +537,8 @@ function renderChartInto(target, text, emptyMessage) {
       continue;
     }
     if (/^\s*\{[^}]*\}\s*$/.test(rawLine)) continue;
-    target.append(renderLyricLine(rawLine, chorus));
+    const line = renderLyricLine(rawLine, chorus);
+    (chorusBlock || target).append(line);
   }
   return metadata;
 }
@@ -531,8 +575,23 @@ function updateMasterCharts(liveSong, rehearsalSong) {
     : "No active set list";
   lastLiveChartKey = renderMasterChart(liveFocusChart, song, "Select a song from the set list.", lastLiveChartKey);
   if (rehearsalSong !== undefined) {
-    rehearsalChartTitle.textContent = rehearsalSong?.title || "";
+    rehearsalChartTitle.textContent = rehearsalSong
+      ? `${rehearsalSong.title}${rehearsalSong.key ? ` · Key ${rehearsalSong.key}` : ""}`
+      : "";
     lastRehearsalChartKey = renderMasterChart(rehearsalMasterChart, rehearsalSong, "Choose or add a song to the rehearsal.", lastRehearsalChartKey);
+  }
+}
+
+function renderTransposeControls(data) {
+  const song = data.song;
+  const semitones = song && song.id === data.transpose_song_id ? Number(data.transpose_semitones) || 0 : 0;
+  let label = song ? (song.key ? `Key ${song.key}` : "No key listed") : "No song selected";
+  if (semitones) label += ` · ${semitones > 0 ? "+" : ""}${semitones} ${Math.abs(semitones) === 1 ? "semitone" : "semitones"}`;
+  for (const panel of document.querySelectorAll("[data-transpose-panel]")) {
+    panel.querySelector("[data-transpose-label]").textContent = label;
+    panel.querySelector('[data-transpose-direction="down"]').disabled = !song || semitones <= -11;
+    panel.querySelector('[data-transpose-direction="up"]').disabled = !song || semitones >= 11;
+    panel.querySelector('[data-transpose-direction="reset"]').disabled = !song || semitones === 0;
   }
 }
 
@@ -648,6 +707,7 @@ async function saveSong() {
     workspaceTitle.textContent = result.title;
     validationMessage.textContent = "";
     setSaveStatus("Saved");
+    sourceTransposeStatus.textContent = "";
     setEditorEnabled(true);
     renderSongList();
     addOpenSongButton.disabled = false;
@@ -696,6 +756,7 @@ let liveState = null;
 
 function renderLiveState(data) {
   liveState = data;
+  renderTransposeControls(data);
   const setlists = data.setlists || [];
   activeSetlistSelect.replaceChildren();
   if (!setlists.length) {
@@ -1094,6 +1155,14 @@ async function sendLiveAction(action, values = {}) {
   } catch (error) {
     liveStatus.textContent = error.message;
   }
+}
+
+for (const panel of document.querySelectorAll("[data-transpose-panel]")) {
+  panel.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-transpose-direction]");
+    if (!button || button.disabled) return;
+    sendLiveAction("transpose", { direction: button.dataset.transposeDirection });
+  });
 }
 
 function isOnSongChordLine(line) {
@@ -1519,6 +1588,20 @@ document.querySelector("#slave-open-changelog").addEventListener("click", openCh
 document.querySelector("#close-changelog").addEventListener("click", () => changelogDialog.close());
 saveButton.addEventListener("click", saveSong);
 deleteSongButton.addEventListener("click", deleteSong);
+sourceTransposeButtons.forEach((button) => {
+  button.addEventListener("click", () => {
+    const semitones = Number(button.dataset.sourceTranspose);
+    if (!Number.isInteger(semitones) || !semitones || chordproInput.disabled) return;
+    chordproInput.value = transposeSourceText(chordproInput.value, semitones);
+    chordproInput.dispatchEvent(new Event("input", { bubbles: true }));
+    renderPreview(chordproInput.value);
+    const message = semitones > 0
+      ? "Source transposed up by one semitone. Review the draft, then save the song."
+      : "Source transposed down by one semitone. Review the draft, then save the song.";
+    sourceTransposeStatus.textContent = window.RPCS?.t(message) || message;
+    validationMessage.textContent = validateForSave(chordproInput.value);
+  });
+});
 chordproInput.addEventListener("contextmenu", showSectionTagMenu);
 sectionTagMenu.querySelectorAll("[data-section-tag]").forEach((button) => {
   button.addEventListener("click", () => addSectionTagsToSelection(button.dataset.sectionTag));
@@ -1533,6 +1616,7 @@ document.addEventListener("keydown", (event) => {
   }
 });
 chordproInput.addEventListener("input", () => {
+  sourceTransposeStatus.textContent = "";
   if (isNewSong || activeSongId) {
     setSaveStatus("Unsaved changes");
     rememberDraft();

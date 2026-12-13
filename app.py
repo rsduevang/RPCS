@@ -288,6 +288,88 @@ def song_metadata(text: str) -> dict[str, str]:
     return result
 
 
+CHORD_TOKEN_PATTERN = re.compile(r"^([A-G])([#b]?)([^/]*)(?:/([A-G])([#b]?))?$", re.IGNORECASE)
+PITCH_VALUES = {"C": 0, "B#": 0, "C#": 1, "Db": 1, "D": 2, "D#": 3, "Eb": 3, "E": 4, "Fb": 4, "E#": 5, "F": 5, "F#": 6, "Gb": 6, "G": 7, "G#": 8, "Ab": 8, "A": 9, "A#": 10, "Bb": 10, "B": 11, "Cb": 11}
+SHARP_PITCHES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
+FLAT_PITCHES = ("C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B")
+
+
+def key_prefers_flats(key: str, text: str) -> bool:
+    normalized = key.strip().replace(" major", "").replace(" minor", "m")
+    flat_keys = {"F", "Bb", "Eb", "Ab", "Db", "Gb", "Cb", "Dm", "Gm", "Cm", "Fm", "Bbm", "Ebm", "Abm"}
+    if normalized in flat_keys or "b" in normalized:
+        return True
+    return bool(re.search(r"\[[A-G]b(?:[^\]]*)\]", text))
+
+
+def transpose_pitch(note: str, semitones: int, prefer_flats: bool) -> str:
+    value = PITCH_VALUES.get(note)
+    if value is None:
+        return note
+    pitches = FLAT_PITCHES if prefer_flats else SHARP_PITCHES
+    return pitches[(value + semitones) % 12]
+
+
+def transpose_chord_token(token: str, semitones: int, prefer_flats: bool) -> str:
+    match = CHORD_TOKEN_PATTERN.fullmatch(token.strip())
+    if match is None:
+        return token
+    root = f"{match.group(1).upper()}{match.group(2)}"
+    suffix = match.group(3)
+    bass = f"{match.group(4).upper()}{match.group(5)}" if match.group(4) else ""
+    result = f"{transpose_pitch(root, semitones, prefer_flats)}{suffix}"
+    if bass:
+        result += f"/{transpose_pitch(bass, semitones, prefer_flats)}"
+    return result
+
+
+def transpose_chordpro_text(text: str, semitones: int) -> tuple[str, str]:
+    metadata = song_metadata(text)
+    original_key = metadata["key"]
+    if semitones == 0:
+        return text, original_key
+    prefer_flats = key_prefers_flats(original_key, text)
+    key_pattern = re.compile(r"^(\s*\{\s*key\s*:\s*)([^}]*)(\}\s*)$", re.IGNORECASE)
+    output = []
+    transposed_key = transpose_chord_token(original_key, semitones, prefer_flats) if original_key else ""
+    for line in text.splitlines():
+        key_match = key_pattern.match(line)
+        if key_match:
+            transposed_key = transpose_chord_token(key_match.group(2).strip(), semitones, prefer_flats)
+            line = f"{key_match.group(1)}{transposed_key}{key_match.group(3)}"
+        line = re.sub(r"\[([^\]]+)\]", lambda match: f"[{transpose_chord_token(match.group(1), semitones, prefer_flats)}]", line)
+        output.append(line)
+    return "\n".join(output), transposed_key
+
+
+def transpose_song(song: dict[str, object] | None, state: dict[str, object]) -> dict[str, object] | None:
+    if song is None:
+        return None
+    result = dict(song)
+    song_id = result.get("id")
+    semitones = state["transpose_semitones"] if song_id == state.get("transpose_song_id") else 0
+    try:
+        semitones = int(semitones)
+    except (TypeError, ValueError):
+        semitones = 0
+    original_key = str(result.get("key") or "")
+    result["original_key"] = original_key
+    result["transpose_semitones"] = semitones
+    if semitones:
+        result["text"], result["key"] = transpose_chordpro_text(str(result.get("text") or ""), semitones)
+    return result
+
+
+def reset_transposition_for_song(state: dict[str, object], song_id: object) -> None:
+    if state.get("transpose_song_id") != song_id:
+        state["transpose_semitones"] = 0
+    state["transpose_song_id"] = song_id if isinstance(song_id, str) else None
+
+
+def active_song_id(state: dict[str, object]) -> object:
+    return state["rehearsal"].get("current_song_id") if state["rehearsal"].get("active") else state.get("current_song_id")
+
+
 def validate_song(value: object) -> tuple[str, dict[str, str]]:
     text = normalize_song_text(value)
     metadata = song_metadata(text)
@@ -458,6 +540,8 @@ def load_state() -> dict[str, object]:
         "setlists": [item for item in setlists if isinstance(item, dict)] if isinstance(setlists, list) else [],
         "active_setlist_id": value.get("active_setlist_id"),
         "current_song_id": value.get("current_song_id"),
+        "transpose_song_id": value.get("transpose_song_id") if isinstance(value.get("transpose_song_id"), str) else None,
+        "transpose_semitones": max(-11, min(11, int(value.get("transpose_semitones", 0)))) if str(value.get("transpose_semitones", 0)).lstrip("-").isdigit() else 0,
         "lighting_mode": value.get("lighting_mode") if value.get("lighting_mode") in ("auto", "stage-dark", "bright-room") else "auto",
         "revision": int(value.get("revision", 0)) if str(value.get("revision", 0)).isdigit() else 0,
         "rehearsal": {
@@ -545,10 +629,15 @@ def live_state() -> dict[str, object]:
         gig_song_id = state.get("current_song_id")
         gig_result = read_song(gig_song_id) if isinstance(gig_song_id, str) else None
         gig_song = {"id": gig_song_id, "text": gig_result[0], **gig_result[1]} if gig_result else None
+    song = transpose_song(song, state)
+    gig_song = transpose_song(gig_song, state)
+    transpose_semitones = state["transpose_semitones"] if active_song_id(state) == state.get("transpose_song_id") else 0
     return {
         "setlists": state["setlists"],
         "active_setlist_id": state["active_setlist_id"],
         "current_song_id": state["current_song_id"],
+        "transpose_song_id": state.get("transpose_song_id"),
+        "transpose_semitones": transpose_semitones,
         "lighting_mode": state["lighting_mode"],
         "revision": state["revision"],
         "rehearsal_active": state["rehearsal"]["active"],
@@ -596,7 +685,7 @@ def rehearsal_song(state: dict[str, object]) -> dict[str, object] | None:
     if result is None:
         return None
     text, metadata = result
-    return {"id": song_id, "text": text, **metadata}
+    return transpose_song({"id": song_id, "text": text, **metadata}, state)
 
 
 def local_join_url(host_header: str, join_path: str = "/rehearsal") -> str:
@@ -928,10 +1017,14 @@ class RPCSHandler(BaseHTTPRequestHandler):
                     rehearsal["active"] = True
                     rehearsal["pin"] = f"{secrets.randbelow(900000) + 100000:06d}"
                     rehearsal["participants"] = []
+                    state["transpose_semitones"] = 0
+                    reset_transposition_for_song(state, rehearsal.get("current_song_id"))
                 elif action == "stop":
                     rehearsal["active"] = False
                     rehearsal["pin"] = None
                     rehearsal["participants"] = []
+                    state["transpose_semitones"] = 0
+                    reset_transposition_for_song(state, state.get("current_song_id"))
                 elif action == "add-song":
                     song_id = payload.get("song_id")
                     if not isinstance(song_id, str) or read_song(song_id) is None:
@@ -939,6 +1032,7 @@ class RPCSHandler(BaseHTTPRequestHandler):
                     if song_id not in rehearsal["song_ids"]:
                         rehearsal["song_ids"].append(song_id)
                     rehearsal["current_song_id"] = song_id
+                    reset_transposition_for_song(state, song_id)
                 elif action == "select-song":
                     song_id = payload.get("song_id")
                     if not isinstance(song_id, str) or song_id not in rehearsal["song_ids"]:
@@ -946,6 +1040,7 @@ class RPCSHandler(BaseHTTPRequestHandler):
                     if read_song(song_id) is None:
                         raise SongError("Song not found.")
                     rehearsal["current_song_id"] = song_id
+                    reset_transposition_for_song(state, song_id)
                 elif action in ("move-up", "move-down", "remove-song"):
                     song_id = payload.get("song_id")
                     if not isinstance(song_id, str) or song_id not in rehearsal["song_ids"]:
@@ -956,6 +1051,7 @@ class RPCSHandler(BaseHTTPRequestHandler):
                         song_ids.pop(index)
                         if rehearsal["current_song_id"] == song_id:
                             rehearsal["current_song_id"] = song_ids[min(index, len(song_ids) - 1)] if song_ids else None
+                            reset_transposition_for_song(state, rehearsal["current_song_id"])
                     else:
                         other = index + (-1 if action == "move-up" else 1)
                         if 0 <= other < len(song_ids):
@@ -1094,6 +1190,7 @@ class RPCSHandler(BaseHTTPRequestHandler):
                 state = load_state()
                 setlists = state["setlists"]
                 action = payload.get("action", "create")
+                previous_song_id = state.get("current_song_id")
                 setlist_id = payload.get("setlist_id")
                 setlist = next((item for item in setlists if item.get("id") == setlist_id), None)
                 if action == "create":
@@ -1154,6 +1251,9 @@ class RPCSHandler(BaseHTTPRequestHandler):
                             song_ids[index], song_ids[other] = song_ids[other], song_ids[index]
                 else:
                     raise SongError("Unknown set-list action.")
+                if state.get("current_song_id") != previous_song_id:
+                    state["transpose_semitones"] = 0
+                    reset_transposition_for_song(state, state.get("current_song_id"))
                 state["revision"] = int(state["revision"]) + 1
                 save_state(state)
             except SongError as exc:
@@ -1167,8 +1267,25 @@ class RPCSHandler(BaseHTTPRequestHandler):
                 state = load_state()
                 setlists = state["setlists"]
                 action = payload.get("action")
+                previous_song_id = state.get("current_song_id")
                 active = next((item for item in setlists if item.get("id") == state.get("active_setlist_id")), None)
-                if action == "set-lighting":
+                if action == "transpose":
+                    target_song_id = active_song_id(state)
+                    if not isinstance(target_song_id, str) or read_song(target_song_id) is None:
+                        raise SongError("Select a current song before transposing.")
+                    direction = payload.get("direction")
+                    if direction not in ("up", "down", "reset"):
+                        raise SongError("Choose a semitone step or reset the key.")
+                    if state.get("transpose_song_id") != target_song_id:
+                        state["transpose_semitones"] = 0
+                        state["transpose_song_id"] = target_song_id
+                    if direction == "up":
+                        state["transpose_semitones"] = min(11, state["transpose_semitones"] + 1)
+                    elif direction == "down":
+                        state["transpose_semitones"] = max(-11, state["transpose_semitones"] - 1)
+                    else:
+                        state["transpose_semitones"] = 0
+                elif action == "set-lighting":
                     mode = payload.get("mode")
                     if mode not in ("auto", "stage-dark", "bright-room"):
                         raise SongError("Choose Auto, Stage dark, or Bright room lighting.")
@@ -1221,6 +1338,9 @@ class RPCSHandler(BaseHTTPRequestHandler):
                             songs_in_set[index], songs_in_set[other] = songs_in_set[other], songs_in_set[index]
                 else:
                     raise SongError("Unknown live-control action.")
+                if state.get("current_song_id") != previous_song_id:
+                    state["transpose_semitones"] = 0
+                    reset_transposition_for_song(state, active_song_id(state))
                 state["revision"] = int(state["revision"]) + 1
                 save_state(state)
             except SongError as exc:
@@ -1314,7 +1434,7 @@ def main() -> None:
     host = os.environ.get("RPCS_HOST", "0.0.0.0")
     port = int(os.environ.get("RPCS_PORT", "8000"))
     server = ThreadingHTTPServer((host, port), RPCSHandler)
-    print(f"RPCS song library listening on http://{host}:{port}")
+    print(f"RPCS - Rehearsal, Performance & Chord System listening on http://{host}:{port}")
     print(f"Song files are stored in: {SONGS_DIR}")
     try:
         server.serve_forever()

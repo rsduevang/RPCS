@@ -16,14 +16,17 @@ main { padding: clamp(10px, 2vw, 24px); }
 .chart-preview[data-lighting="bright-room"] .chart-title { color: #192019; }
 .chart-preview[data-lighting="bright-room"] .chart-artist { color: #69717a; }
 .chart-preview[data-lighting="bright-room"] .chart-line { color: #252a22; }
-.chart-preview[data-lighting="bright-room"] .chart-line.chorus { border-left-color: #78a9dc; }
+.chart-preview[data-lighting="bright-room"] .chart-chorus { border-left-color: #78a9dc; }
 .chart-preview[data-lighting="bright-room"] .chart-chord { color: #356caa; }
 .chart-preview[data-lighting="bright-room"] .chart-comment { color: #6c819b; }
 .chart-preview[data-lighting="bright-room"] .chart-section-label { background: #e2e7ec; color: #5f6b78; }
 .chart-title { margin: 0 0 6px; color: #f0f2f6; font-family: Georgia, "Times New Roman", serif; font-size: clamp(22px, 4vw, 34px); text-align: center; }
 .chart-artist { margin: 0 0 24px; color: #9ba5b4; font-family: Georgia, "Times New Roman", serif; font-size: 14px; text-align: center; }
-.chart-line { min-height: 0; margin-bottom: max(0px, calc(var(--screen-line-spacing, 0px) - max(.65em, 12px))); color: #d4d8e0; font-family: Georgia, "Times New Roman", serif; font-size: var(--screen-font-size, clamp(16px, 2vw, 20px)); line-height: 1.2; white-space: pre; }
-.chart-line.chorus { padding-left: 12px; border-left: 2px solid #5279ad; }
+.chart-key { margin: -16px 0 20px; color: #9ba5b4; font-family: Georgia, "Times New Roman", serif; font-size: 12px; text-align: center; }
+.chart-preview[data-lighting="bright-room"] .chart-key { color: #5b6370; }
+.chart-line { min-height: 0; margin-bottom: var(--screen-line-spacing, 10px); color: #d4d8e0; font-family: Georgia, "Times New Roman", serif; font-size: var(--screen-font-size, clamp(16px, 2vw, 20px)); line-height: 1.2; white-space: pre; }
+.chart-chorus { display: grid; gap: var(--screen-line-spacing, 10px); margin: 0 0 10px; padding-left: 12px; border-left: 2px solid #5279ad; }
+.chart-chorus .chart-line { margin: 0; padding: 0; border: 0; }
 .chart-pair { display: inline-grid; grid-template-rows: max(.65em, 12px) 1.2em; vertical-align: top; white-space: pre; }
 .chart-pair.inline { display: inline; white-space: pre-wrap; }
 .chart-pair.inline .chart-chord { display: inline; margin-right: .25em; font-size: .82em; }

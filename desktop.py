@@ -68,7 +68,7 @@ def main() -> None:
 
     try:
         webview.create_window(
-            "RPCS — Raspberry Pi Concert System",
+            "RPCS - Rehearsal, Performance & Chord System",
             f"http://127.0.0.1:{server.server_address[1]}",
             width=1440,
             height=940,

@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#1b1b1b">
-    <title>RPCS Song Library</title>
+    <title>RPCS - Rehearsal, Performance &amp; Chord System</title>
     <link rel="stylesheet" href="/static/app.css">
     <script src="/static/i18n.js" defer></script>
     <script src="/static/app.js" defer></script>
@@ -15,7 +15,7 @@
         <header class="brand">
           <div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40" focusable="false"><path class="logo-wave" d="M8 14c2.2-2.3 4.7-3.4 7.5-3.4" /><path class="logo-note" d="M22 8v17m0-14 9-2v14" /><ellipse class="logo-notehead" cx="17.5" cy="27" rx="4.5" ry="3.5" transform="rotate(-20 17.5 27)" /><ellipse class="logo-notehead" cx="27.5" cy="24.5" rx="4.5" ry="3.5" transform="rotate(-20 27.5 24.5)" /></svg></div>
           <div>
-            <p class="eyebrow">Raspberry Pi Concert System · <span id="band-name">Band setup</span></p>
+            <p class="eyebrow">RPCS - Rehearsal, Performance &amp; Chord System · <span id="band-name">Band setup</span></p>
             <h1>Song library</h1>
           </div>
         </header>
@@ -48,7 +48,7 @@
       <main class="workspace">
         <header class="topbar">
           <div>
-            <p class="eyebrow master-band-line">RPCS · <span id="master-band-name">Band setup</span></p>
+            <p class="eyebrow master-band-line">RPCS - Rehearsal, Performance &amp; Chord System · <span id="master-band-name">Band setup</span></p>
             <h2 id="workspace-title">Choose a song or create one</h2>
           </div>
           <div class="topbar-actions">
@@ -95,7 +95,7 @@
             </div>
           </section>
           <section class="live-focus" aria-label="Current live song">
-            <div class="live-focus-heading"><div><p class="eyebrow">Now playing</p><h3 id="live-focus-title">Waiting for a song</h3><p id="live-focus-meta"></p><p id="live-set-context" class="live-set-context"></p></div><a class="screen-link" href="/screen/master" target="_blank" rel="noopener">Open musician display ↗</a></div>
+            <div class="live-focus-heading"><div><p class="eyebrow">Now playing</p><h3 id="live-focus-title">Waiting for a song</h3><p id="live-focus-meta"></p><p id="live-set-context" class="live-set-context"></p></div><div class="transpose-controls" data-transpose-panel><button class="button button-quiet" data-transpose-direction="down" type="button" aria-label="Transpose down one semitone">−</button><output data-transpose-label>No song selected</output><button class="button button-quiet" data-transpose-direction="up" type="button" aria-label="Transpose up one semitone">+</button><button class="button button-quiet" data-transpose-direction="reset" type="button">Reset</button></div><a class="screen-link" href="/screen/master" target="_blank" rel="noopener">Open musician display ↗</a></div>
             <article id="live-focus-chart" class="chart-preview live-focus-chart"><div class="empty-preview">Select a song from the set list.</div></article>
           </section>
         </section>
@@ -149,7 +149,7 @@
           </details>
           </section>
           <section class="rehearsal-chart-panel">
-            <div class="rehearsal-master-header"><div><p class="eyebrow">Play through together</p><h3>Current rehearsal song</h3><span id="rehearsal-chart-title" class="rehearsal-chart-title"></span></div><button id="edit-rehearsal-song" class="button button-quiet" type="button">Edit chart in Songs</button></div>
+            <div class="rehearsal-master-header"><div><p class="eyebrow">Play through together</p><h3>Current rehearsal song</h3><span id="rehearsal-chart-title" class="rehearsal-chart-title"></span></div><div class="transpose-controls" data-transpose-panel><button class="button button-quiet" data-transpose-direction="down" type="button" aria-label="Transpose down one semitone">−</button><output data-transpose-label>No song selected</output><button class="button button-quiet" data-transpose-direction="up" type="button" aria-label="Transpose up one semitone">+</button><button class="button button-quiet" data-transpose-direction="reset" type="button">Reset</button></div><button id="edit-rehearsal-song" class="button button-quiet" type="button">Edit chart in Songs</button></div>
             <article id="rehearsal-master-chart" class="chart-preview rehearsal-master-chart"><div class="empty-preview">Choose or add a song to the rehearsal.</div></article>
           </section>
         </section>
@@ -188,6 +188,12 @@
             <div class="song-setlist-actions">
               <label>Add this saved song to a set list<select id="song-target-setlist"></select></label>
               <button id="song-add-to-setlist" class="button button-quiet" type="button" disabled>Add to set list</button>
+            </div>
+            <div class="source-transpose-controls" role="group" aria-label="Transpose chords in source">
+              <span data-i18n="Transpose chords in source">Transpose chords in source</span>
+              <button class="button button-quiet" type="button" data-source-transpose="-1" data-i18n="− Semitone" disabled>− Semitone</button>
+              <button class="button button-quiet" type="button" data-source-transpose="1" data-i18n="+ Semitone" disabled>+ Semitone</button>
+              <span id="source-transpose-status" role="status"></span>
             </div>
             <label for="chordpro" class="visually-hidden">ChordPro song text</label>
             <textarea id="chordpro" spellcheck="false" placeholder="{title: Song name}

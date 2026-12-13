@@ -64,6 +64,11 @@ button { color: inherit; }
 .master-view[hidden] { display: none !important; }
 .live-focus { margin-top: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
 .live-focus-heading { display: flex; justify-content: space-between; align-items: center; gap: 18px; margin-bottom: 12px; }
+.transpose-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.transpose-controls output { min-width: 90px; color: var(--blue); font-size: 11px; font-weight: 700; text-align: center; }
+.transpose-controls .button { min-width: 34px; min-height: 34px; padding: 0 9px; }
+.transpose-controls [data-transpose-label] { white-space: nowrap; }
+.transpose-controls button:disabled { opacity: .42; cursor: not-allowed; }
 .live-focus-heading h3 { margin: 0; font-size: clamp(18px, 2.4vw, 28px); }
 .live-focus-heading #live-focus-meta { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
 .live-focus-chart { height: calc(100vh - 265px); min-height: 320px; border-color: #343943; background: #15171b; }
@@ -179,8 +184,11 @@ code { color: #b8d8ff; font-family: "DM Mono", Consolas, monospace; font-size: .
 .lighting-status { flex: 1; margin: 0; color: var(--quiet); font-size: 10px; text-align: right; }
 .chart-title { margin: 0 0 5px; color: #e8ebf1; font-family: Georgia, "Times New Roman", serif; font-size: 22px; font-weight: 700; letter-spacing: -.03em; text-align: center; }
 .chart-artist { margin: 0 0 20px; color: #9da6b4; font-family: Georgia, "Times New Roman", serif; font-size: 12px; text-align: center; }
-.chart-line { min-height: 0; color: #d4d8e0; font-family: Georgia, "Times New Roman", serif; font-size: 15px; line-height: 1.2; white-space: pre; }
-.chart-line.chorus { padding-left: 11px; border-left: 2px solid #5279ad; }
+.chart-key { margin: -12px 0 16px; color: #9da6b4; font-family: Georgia, "Times New Roman", serif; font-size: 11px; text-align: center; }
+.chart-preview[data-lighting="bright-room"] .chart-key { color: #5b6370; }
+.chart-line { min-height: 0; margin-bottom: var(--screen-line-spacing, 10px); color: #d4d8e0; font-family: Georgia, "Times New Roman", serif; font-size: 15px; line-height: 1.2; white-space: pre; }
+.chart-chorus { display: grid; gap: var(--screen-line-spacing, 10px); margin: 0 0 10px; padding-left: 11px; border-left: 2px solid #5279ad; }
+.chart-chorus .chart-line { margin: 0; padding: 0; border: 0; }
 .chart-pair { display: inline-grid; grid-template-rows: .75em 1.2em; vertical-align: top; white-space: pre; }
 .chart-chord { min-height: 0; color: #8db8f5; font-family: Georgia, "Times New Roman", serif; font-size: 11px; font-style: italic; font-weight: 600; line-height: 1; }
 .chart-lyric { min-height: 0; line-height: 1.2; }
@@ -226,7 +234,7 @@ code { color: #b8d8ff; font-family: "DM Mono", Consolas, monospace; font-size: .
 .slave-chart-preview .chart-title { color: #e2e2e2; }
 .slave-chart-preview .chart-artist { color: #a7a7a7; }
 .slave-chart-preview .chart-line { color: #d0d0d0; }
-.slave-chart-preview .chart-line.chorus { border-left-color: #5279ad; }
+.slave-chart-preview .chart-chorus { border-left-color: #5279ad; }
 .slave-chart-preview .chart-chord { color: #8db8f5; }
 .slave-chart-preview .chart-comment { color: #9aacc2; }
 .slave-chart-preview .chart-section-label { background: #303030; color: #c4c4c4; }
@@ -234,7 +242,7 @@ code { color: #b8d8ff; font-family: "DM Mono", Consolas, monospace; font-size: .
 .chart-preview[data-lighting="bright-room"] .chart-title { color: #192019; }
 .chart-preview[data-lighting="bright-room"] .chart-artist { color: #69717a; }
 .chart-preview[data-lighting="bright-room"] .chart-line { color: #252a22; }
-.chart-preview[data-lighting="bright-room"] .chart-line.chorus { border-left-color: #78a9dc; }
+.chart-preview[data-lighting="bright-room"] .chart-chorus { border-left-color: #78a9dc; }
 .chart-preview[data-lighting="bright-room"] .chart-chord { color: #356caa; }
 .chart-preview[data-lighting="bright-room"] .chart-comment { color: #6c819b; }
 .chart-preview[data-lighting="bright-room"] .chart-section-label { background: #e2e7ec; color: #5f6b78; }
@@ -349,6 +357,10 @@ body.master-mode-rehearsal .rehearsal-master-chart { min-height: calc(100vh - 24
 .managed-setlist-empty { padding: 20px; color: var(--quiet); text-align: center; }
 .song-setlist-actions { display: flex; align-items: end; gap: 8px; margin: 0 0 12px; }
 .song-setlist-actions .button { min-height: 36px; }
+.source-transpose-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin: 0 0 10px; }
+.source-transpose-controls > span:first-child { color: var(--muted); font-size: 10px; font-weight: 700; }
+.source-transpose-controls .button { min-height: 32px; }
+.source-transpose-controls #source-transpose-status { flex: 1; min-width: 180px; color: var(--quiet); font-size: 10px; }
 .band-settings-dialog { width: min(840px, calc(100vw - 28px)); max-width: 840px; max-height: min(88vh, 880px); padding: 22px; border-radius: 14px; }
 .band-name-field, .band-member-row label { display: grid; gap: 6px; color: var(--muted); font-size: 11px; font-weight: 650; }
 .band-name-field input, .band-member-row input:not([type="checkbox"]) { min-height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--page); color: var(--text); }

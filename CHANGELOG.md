@@ -1,10 +1,12 @@
 # Changelog
 
-All notable RPCS software changes are recorded here. Published versions are also tagged and documented with GitHub Releases. This file is served locally so it remains available on the band's Wi-Fi without internet access.
+All notable changes to RPCS - Rehearsal, Performance & Chord System are recorded here. Published versions are also tagged and documented with GitHub Releases. This file is served locally so it remains available on the band's Wi-Fi without internet access.
 
 ## [Unreleased] - 2026-12-13
 
 ### Added
+- Added master controls to transpose the active song by semitones during rehearsal or live performance, with the updated chart and key shared to musician screens while preserving the saved source.
+- Added source transposition controls in Songs. They update the ChordPro draft and only change the library when Save song is pressed.
 - Completed CORE-07: added a native desktop launcher around the local master, OS-specific persistent data folders, and Windows, macOS, and Linux installer builds through GitHub Actions.
 - Completed CORE-05: added private note editing from a musician screen, immediate save without approval, member-token checks for private note delivery, and public leader notes visible to all screens.
 - Added musician-screen note tools for creating, editing, and deleting private notes at whole-song or lyric-line locations. Notes stay separate from the shared ChordPro source.
@@ -27,6 +29,9 @@ All notable RPCS software changes are recorded here. Published versions are also
 - Added right-click section tagging for selected song lines, including Chorus, Verse, Bridge, Intro, Outro, and Instrumental sections.
 
 ### Changed
+- Made the chorus accent line continuous across lyric spacing on master previews and musician screens.
+- Renamed the product to RPCS - Rehearsal, Performance & Chord System; Raspberry Pi remains a supported platform.
+- Set the default gap between lyric lines to 10px in rendered master and musician charts; editor source text is unchanged.
 - Made the master chart preview dark by default, with an explicit bright-room option.
 - Centered chart titles and artist names, and made section labels easier to read.
 - Put chords directly above their lyrics and tuned the lyric-line gap to about 10 px.

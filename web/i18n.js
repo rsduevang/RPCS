@@ -1,6 +1,6 @@
 (() => {
   const da = {
-    "Raspberry Pi Concert System": "Raspberry Pi Koncertsystem",
+    "RPCS - Rehearsal, Performance & Chord System": "RPCS - System til øvning, optræden og akkorder",
     "RPCS Song Library": "RPCS Sangbibliotek",
     "Join RPCS rehearsal": "Deltag i RPCS-øvning",
     "RPCS Musician Screen": "RPCS Musikskærm",
@@ -20,6 +20,18 @@
     "What's new": "Nyheder",
     "What’s new": "Nyheder",
     "Save song": "Gem sang",
+    "Chorus": "Omkvæd",
+    "Verse": "Vers",
+    "Bridge": "Bro",
+    "Pre-chorus": "Før-omkvæd",
+    "Intro": "Intro",
+    "Outro": "Outro",
+    "Instrumental": "Mellemspil",
+    "Transpose chords in source": "Transponér akkorder i kilden",
+    "− Semitone": "− Halvtone",
+    "+ Semitone": "+ Halvtone",
+    "Source transposed up by one semitone. Review the draft, then save the song.": "Kilden er transponeret én halvtone op. Gennemgå kladden, og gem derefter sangen.",
+    "Source transposed down by one semitone. Review the draft, then save the song.": "Kilden er transponeret én halvtone ned. Gennemgå kladden, og gem derefter sangen.",
     "Delete song": "Slet sang",
     "Song deleted": "Sang slettet",
     "Saved song": "Sang gemt",
@@ -266,7 +278,7 @@
   const originalAttributes = new WeakMap();
   let language = "en";
   const originalTitle = document.title;
-  const protectedSelector = "textarea, input, .chart-preview .chart-title, .chart-preview .chart-artist, .chart-preview .chart-chord, .chart-preview .chart-lyric, .chart-preview .chart-comment, .rehearsal-note-text, .my-note-card p, .song-title, .song-artist, #band-name, #master-band-name, #rehearsal-band-name, #screen-identity, #participant-label";
+  const protectedSelector = "textarea, input, [data-i18n], [data-section-label], .chart-preview .chart-title, .chart-preview .chart-artist, .chart-preview .chart-chord, .chart-preview .chart-lyric, .chart-preview .chart-comment, .rehearsal-note-text, .my-note-card p, .song-title, .song-artist, #band-name, #master-band-name, #rehearsal-band-name, #screen-identity, #participant-label";
 
   function localize(value) {
     if (language !== "da") return value;
@@ -290,6 +302,13 @@
       const translated = localize(originalText.get(node) || "");
       if (node.nodeValue !== translated) node.nodeValue = translated;
       lastWritten.set(node, translated);
+    }
+    for (const element of document.querySelectorAll("[data-i18n]")) {
+      element.textContent = localize(element.dataset.i18n || "");
+    }
+    for (const element of document.querySelectorAll("[data-section-label]")) {
+      const count = element.dataset.sectionCount;
+      element.textContent = `${localize(element.dataset.sectionLabel || "")}${count ? ` ${count}` : ""}`;
     }
     for (const element of document.querySelectorAll("input[placeholder], textarea[placeholder], [aria-label], [alt], option")) {
       for (const attribute of ["placeholder", "aria-label", "alt"]) {

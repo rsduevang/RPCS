@@ -1,4 +1,4 @@
-# Raspberry Pi Concert System
+# RPCS - Rehearsal, Performance & Chord System
 
 A local-first song and set-list system for rehearsals and gigs. One master controls the current song; each musician's screen follows it and can show private, instrument-specific notes.
 
@@ -12,6 +12,7 @@ Track feature requests and delivery versions in [GitHub Issues](https://github.c
 - Import plain-text OnSong (`.onsong`), MIDI (`.mid`, `.midi`), and ChordPro (`.pro`, `.chopro`, `.cho`, or `.txt` containing ChordPro) files as editable drafts; imports never replace an existing song automatically. OnSong titles, artist, key and section headings are converted, and chord lines above lyrics are aligned as inline chords when recognizable.
 - The library includes a searchable, alphabetic picker designed for hundreds of songs, with sorting by title or artist.
 - The editor can open a full-screen preview in the same chart layout intended for a slave display.
+- Transpose chords and key directly in the source editor by semitone; changes stay in the draft until you save the song.
 - In the ChordPro source editor, select lyric lines and right-click to wrap them in section tags such as Chorus, Verse, Bridge, Intro, Outro, or Instrumental.
 - The master can choose Auto, Stage dark, or Bright room lighting for the slave preview; Auto currently falls back to stage-dark until a master sensor is connected.
 - The master page shows the current app version and an offline-readable changelog; the slave-style preview provides the same access.
