@@ -94,10 +94,42 @@ body.master-mode-live .live-focus-heading { padding: 0 10px; }
 body.master-mode-live .live-focus-chart { height: calc(100vh - 215px); min-height: 300px; }
 body.master-mode-live .live-focus-chart .chart-line { font-size: clamp(18px, 2.1vw, 24px); }
 body.master-mode-live .live-focus-chart .chart-chord { font-size: 14px; }
-.topbar { display: flex; min-width: 0; justify-content: space-between; gap: 20px; align-items: center; padding-bottom: 25px; border-bottom: 1px solid var(--line); }
+.topbar { display: flex; min-width: 0; gap: 13px; align-items: center; padding: 8px 0 20px; border-bottom: 1px solid var(--line); }
 .topbar h2 { font-size: 22px; }
 .topbar > div:first-child { min-width: 0; }
-.topbar-actions { display: flex; min-width: 0; align-items: center; gap: 13px; }
+.topbar-actions { display: flex; min-width: 0; align-items: center; gap: 13px; flex-wrap: wrap; margin-left: auto; }
+.topbar > .mode-control { flex: none; justify-self: end; }
+.topbar > div:first-child { flex: 1 1 240px; overflow-wrap: anywhere; }
+@container workspace (max-width: 780px) {
+  .workspace .topbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding-top: 8px; }
+  .topbar > .mode-control { grid-column: 2; grid-row: 1; }
+  .topbar .topbar-actions { grid-column: 1 / -1; margin: 0; }
+}
+#settings-view { display: grid; grid-template-columns: 215px minmax(0, 1fr); align-items: start; gap: 20px; margin: 20px auto; max-width: 1180px; }
+#settings-view [hidden] { display: none; }
+.settings-nav { display: grid; gap: 5px; }
+.settings-nav button { border: 1px solid transparent; background: transparent; padding: 12px 14px; text-align: left; font-size: 13px; font-weight: 600; cursor: pointer; border-radius: 8px; }
+.settings-nav button:hover { background: var(--panel-raised); }
+.settings-nav button[aria-pressed=true] { color: var(--blue); background: var(--blue-dark); border-color: #47618a; }
+#band-settings-form { min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: clamp(14px, 2vw, 26px); }
+#band-settings-form h3 { margin: 0 0 8px; font-size: 17px; }
+#band-settings-form .members-heading, #band-settings-form .update-section { margin-top: 0; padding-top: 0; border: 0; }
+#roles p { color: var(--muted); font-size: 12px; }
+#defaults label { margin-top: 16px; max-width: 460px; }
+#defaults select { height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--page); color: var(--text); }
+#settings-view .settings-actions { border-top: 1px solid var(--line); padding-top: 16px; flex-wrap: wrap; }
+#settings-view .save-status { white-space: normal; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  #settings-view { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .settings-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .settings-nav button { padding: 10px 8px; }
+  .band-member-row input { min-width: 0; }
+}
+#role-list { display: grid; gap: 8px; margin: 12px 0; }
+.role-row { display: grid; grid-template-columns: 2fr 2fr 1fr auto; align-items: end; gap: 8px; }
+.role-row label { display: grid; gap: 5px; font-size: 11px; color: var(--muted); min-width: 0; }
+.role-row input, .role-row select, .member-instrument { width: 100%; min-width: 0; height: 38px; background: var(--page); border: 1px solid var(--line); border-radius: 7px; color: var(--text); padding: 0 8px; }
+@media (max-width: 620px) { .role-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .live-control-panel { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin: 18px 0 2px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
 .live-control-panel label { display: grid; gap: 4px; color: var(--quiet); font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
 .live-control-panel select { min-width: 130px; max-width: 230px; height: 36px; padding: 0 9px; border: 1px solid var(--line); border-radius: 7px; background: var(--page); color: var(--text); font-size: 11px; }
@@ -181,7 +213,10 @@ body.master-mode-live .live-focus-chart .chart-chord { font-size: 14px; }
 .editor-help { display: flex; flex-wrap: wrap; gap: 6px 15px; margin-top: 12px; color: var(--quiet); font-size: 10px; }
 code { color: #b8d8ff; font-family: "DM Mono", Consolas, monospace; font-size: .95em; }
 .validation-message { min-height: 17px; margin-top: 10px; color: var(--orange); font-size: 10px; }
-.preview-heading { align-items: center; }
+.preview-heading { align-items: center; flex-wrap: wrap; }
+#preview-note-hint { margin-bottom: 10px; }
+#chart-preview [data-note-location] { cursor: context-menu; }
+.chart-leader-note { margin: 6px 0; padding: 6px 10px; background: var(--blue-dark); color: #eef5ff; border-left: 3px solid var(--blue); font: 13px/1.4 "Segoe UI", sans-serif; white-space: pre-wrap; overflow-wrap: anywhere; }
 .meta-chips { display: flex; min-width: 0; flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
 .meta-chip { max-width: 100%; padding: 4px 8px; border: 1px solid #4b4b4b; border-radius: 99px; background: #303030; color: #d3d3d3; font-size: 9px; overflow-wrap: anywhere; }
 .chart-preview { width: 100%; min-width: 0; max-width: 100%; min-height: 440px; padding: 24px clamp(17px, 3vw, 30px); border: 1px solid #343943; border-radius: 9px; overflow-x: auto; background-color: #15171b; color: #d3d8e1; }
@@ -333,14 +368,11 @@ code { color: #b8d8ff; font-family: "DM Mono", Consolas, monospace; font-size: .
 }
 
 /* Full-screen master workspaces keep the stage controls and song charts readable. */
-body.master-mode-live .app-shell, body.master-mode-rehearsal .app-shell, body.master-mode-songs .app-shell, body.master-mode-setlists .app-shell { display: block; min-height: 100vh; }
-body.master-mode-live .library-panel, body.master-mode-rehearsal .library-panel, body.master-mode-songs .library-panel, body.master-mode-setlists .library-panel { display: none; }
-body.master-mode-live .workspace, body.master-mode-rehearsal .workspace, body.master-mode-songs .workspace, body.master-mode-setlists .workspace { width: 100%; max-width: none; min-height: 100vh; margin: 0; padding: 20px clamp(12px, 2.5vw, 36px); }
+body .app-shell { display: block; min-height: 100vh; }
+body .library-panel { display: none; }
+body .app-shell .workspace { width: 100%; max-width: none; min-height: 100vh; margin: 0; padding: 20px clamp(12px, 2.5vw, 36px); }
 .songs-only-action { display: none; }
 body.master-mode-songs .songs-only-action { display: inline-flex; }
-body.master-mode-songs .topbar { padding-bottom: 12px; }
-body.master-mode-songs .topbar .master-band-line { display: none; }
-body.master-mode-songs .topbar h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .12em; color: var(--blue); }
 body.master-mode-live .topbar { padding-bottom: 12px; }
 body.master-mode-live #open-settings, body.master-mode-live #open-changelog { display: none; }
 body.master-mode-live #new-setlist { display: none; }
@@ -376,7 +408,6 @@ body.master-mode-rehearsal .rehearsal-master-chart { min-height: calc(100vh - 24
 .source-transpose-controls > span:first-child { color: var(--muted); font-size: 10px; font-weight: 700; }
 .source-transpose-controls .button { min-height: 32px; }
 .source-transpose-controls #source-transpose-status { flex: 1; min-width: 180px; color: var(--quiet); font-size: 10px; }
-.band-settings-dialog { width: min(840px, calc(100vw - 28px)); max-width: 840px; max-height: min(88vh, 880px); padding: 22px; border-radius: 14px; }
 .band-name-field, .band-member-row label { display: grid; gap: 6px; color: var(--muted); font-size: 11px; font-weight: 650; }
 .band-name-field input, .band-member-row input:not([type="checkbox"]) { min-height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--page); color: var(--text); }
 .members-heading { display: flex; justify-content: space-between; align-items: center; gap: 15px; margin: 20px 0 10px; }
@@ -399,7 +430,7 @@ body.master-mode-rehearsal .rehearsal-master-chart { min-height: calc(100vh - 24
 }
 @media (max-width: 760px) {
   html, body { max-width: 100%; overflow-x: clip; }
-  body.master-mode-live .workspace, body.master-mode-rehearsal .workspace, body.master-mode-songs .workspace, body.master-mode-setlists .workspace { padding: 12px 10px; }
+  body .app-shell .workspace { padding: 12px 10px; }
   body.master-mode-songs .topbar-actions { flex-direction: row; align-items: center; justify-content: flex-start; flex-wrap: wrap; }
   .workspace { overflow-x: clip; }
   .master-view, .editor-layout, .editor-panel, .preview-panel { min-width: 0; max-width: 100%; }

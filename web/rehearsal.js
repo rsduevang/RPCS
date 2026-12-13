@@ -199,7 +199,7 @@ function renderChart(text, notes = []) {
     artist.textContent = metadata.artist;
     chart.append(artist);
   }
-  const topNotes = notes.filter((note) => note.created_by === "band-leader" || !note.location || note.location === "Whole song");
+  const topNotes = notes.filter((note) => !note.location || note.location === "Whole song");
   const lineNotes = new Map();
   for (const note of notes) {
     if (topNotes.includes(note)) continue;
@@ -231,7 +231,19 @@ function renderChart(text, notes = []) {
     }
     parent.append(group);
   }
-  appendNoteGroup(chart, topNotes, "Whole song & band leader notes");
+  appendNoteGroup(chart, topNotes, "Whole song");
+  let previousSection = "";
+  function appendHeading(label, section) {
+    if (previousSection) {
+      const gap = `Between ${previousSection} and ${section}`;
+      appendNoteGroup(chart, lineNotes.get(gap) || []);
+      lineNotes.delete(gap);
+    }
+    chart.append(label);
+    appendNoteGroup(chart, lineNotes.get(section) || []);
+    lineNotes.delete(section);
+    previousSection = section;
+  }
   let chorus = false;
   let section = "";
   let sectionLine = 0;
@@ -252,7 +264,7 @@ function renderChart(text, notes = []) {
         const label = document.createElement("div");
         label.className = "chart-section-label";
         label.textContent = "Chorus";
-        chart.append(label);
+        appendHeading(label, section);
       } else if (["eoc", "end_of_chorus"].includes(name)) { chorus = false; section = ""; }
       else if (name.startsWith("start_of_")) {
         const rawSection = name.slice(9).replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
@@ -268,7 +280,7 @@ function renderChart(text, notes = []) {
         const label = document.createElement("div");
         label.className = "chart-section-label";
         label.textContent = section;
-        chart.append(label);
+        appendHeading(label, section);
       } else if (["c", "comment"].includes(name) && value) {
         const comment = document.createElement("div");
         comment.className = "chart-comment";
@@ -282,6 +294,7 @@ function renderChart(text, notes = []) {
     else genericLine += 1;
     const location = section ? `${section} · line ${sectionLine}` : `Line ${genericLine}`;
     appendNoteGroup(chart, lineNotes.get(location) || []);
+    lineNotes.delete(location);
     const option = document.createElement("option");
     option.value = location;
     option.textContent = location;
@@ -298,6 +311,7 @@ function renderChart(text, notes = []) {
     line.append(addNote);
     chart.append(line);
   }
+  for (const [location, entries] of lineNotes) appendNoteGroup(chart, entries, location);
 }
 
 function renderNotes(notes) {

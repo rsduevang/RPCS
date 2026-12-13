@@ -174,7 +174,7 @@ function renderChart(text, format = "stacked", notes = []) {
     key.textContent = `Key ${metadata.key}`;
     chart.append(key);
   }
-  const topNotes = notes.filter((note) => note.created_by === "band-leader" || !note.location || note.location === "Whole song");
+  const topNotes = notes.filter((note) => !note.location || note.location === "Whole song");
   const lineNotes = new Map();
   for (const note of notes) {
     if (topNotes.includes(note)) continue;
@@ -206,7 +206,7 @@ function renderChart(text, format = "stacked", notes = []) {
     }
     parent.append(group);
   };
-  appendNotes(topNotes, "Whole song & band leader notes");
+  appendNotes(topNotes, "Whole song");
   let chorus = false;
   let chorusBlock = null;
   let section = "";
@@ -292,6 +292,10 @@ function renderChart(text, format = "stacked", notes = []) {
     const renderedLine = lyricLine(raw, chorus, format);
     if (location) renderedLine.dataset.noteLocation = location;
     (chorusBlock || chart).append(renderedLine);
+  }
+  const placed = new Set(Array.from(chart.querySelectorAll("[data-note-location]"), node => node.dataset.noteLocation));
+  for (const [location, entries] of lineNotes) {
+    if (!placed.has(location)) appendNotes(entries, location);
   }
 }
 

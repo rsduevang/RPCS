@@ -54,13 +54,12 @@
           </div>
           <div class="topbar-actions">
             <span id="app-version" class="version-badge">v0.1.0-dev</span>
-            <label class="mode-control"><span>Mode</span><select id="master-mode-select" aria-label="Mode"><option value="live">Live</option><option value="rehearsal">Rehearsal</option><option value="songs">Songs</option><option value="setlists">Setlists</option></select></label>
             <button id="songs-browse" class="button button-quiet songs-only-action" type="button" data-i18n="Browse library">Browse library</button>
             <button id="songs-import" class="button button-quiet songs-only-action" type="button" data-i18n="Import song file">Import song file</button>
             <button id="songs-new" class="button button-primary songs-only-action" type="button">＋ <span data-i18n="New song">New song</span></button>
-            <button id="open-settings" class="button button-quiet" type="button">Band settings</button>
             <button id="open-changelog" class="button button-quiet" type="button">What’s new</button>
           </div>
+          <label class="mode-control"><span>Mode</span><select id="master-mode-select" aria-label="Mode"><option value="live">Live</option><option value="rehearsal">Rehearsal</option><option value="songs">Songs</option><option value="setlists">Setlists</option><option value="settings">Settings</option></select></label>
         </header>
 
         <section id="live-view" class="master-view" aria-label="Live concert controls">
@@ -148,7 +147,8 @@
               <header class="leader-note-dialog-heading"><h3>Add a rehearsal note</h3><button id="close-leader-note" class="button button-quiet" type="button">Close</button></header>
               <p>Choose one member for a private note, or All members to share a public note.</p>
               <label>Member<select id="leader-note-member" required></select></label>
-              <label>Where in the song?<input id="leader-note-location" maxlength="120" placeholder="Verse 3 · line 2"></label>
+              <label>Where in the song?<input id="leader-note-location" list="chart-locations" maxlength="120" placeholder="Verse 3 · line 2"></label>
+              <datalist id="chart-locations"></datalist>
               <label>Note<textarea id="leader-note-text" maxlength="2000" rows="3" required placeholder="Example: stay in B"></textarea></label>
               <div class="leader-note-actions"><span id="leader-note-status" role="status"></span><button class="button button-primary" type="submit">Save note</button></div>
             </form>
@@ -189,6 +189,7 @@
             <div class="section-heading">
               <div>
                 <h3 id="editor-heading">Song source</h3>
+                <p id="editor-song-title"></p>
                 <p>Paste/edit ChordPro or import OnSong, MIDI, and ChordPro files. Imports open as drafts for review.</p>
               </div>
               <div class="editor-actions">
@@ -244,7 +245,9 @@
                 <p>What the musician screens will render.</p>
               </div>
               <div id="song-meta" class="meta-chips" aria-label="Song metadata"></div>
+              <button id="preview-add-note" class="button button-quiet" type="button" disabled>＋ Add note</button>
             </div>
+            <p id="preview-note-hint" class="rehearsal-master-status" role="status">Save the song before adding notes.</p>
             <div class="preview-settings">
               <label class="lighting-control" for="slave-lighting-mode">
                 <span>Slave lighting</span>
@@ -265,6 +268,53 @@
             </article>
           </section>
         </div>
+        </section>
+        <section id="settings-view" class="master-view" hidden>
+          <nav class="settings-nav" aria-label="Settings">
+            <button type="button" data-panel="defaults">Default settings</button>
+            <button type="button" data-panel="musicians">Musicians</button>
+            <button type="button" data-panel="roles">Roles</button>
+            <button type="button" data-panel="updates">Application updates</button>
+          </nav>
+          <form id="band-settings-form">
+            <section id="defaults">
+              <h3>Default settings</h3>
+        <label class="band-name-field">Band name<input id="band-name-input" maxlength="100" placeholder="Your band name"></label>
+        <label class="band-name-field">Language<select id="band-language"><option value="en">English</option><option value="da">Dansk</option></select></label>
+              <label class="band-name-field">Slave lighting<select id="default-lighting"><option value="auto">Auto (master sensor)</option><option value="stage-dark">Stage dark</option><option value="bright-room">Bright room</option></select></label>
+            </section>
+            <section id="musicians" hidden>
+        <div class="members-heading">
+          <div><h3>Musicians</h3><p>Add each member's instrument or role and whether they also sing.</p></div>
+          <button id="add-band-member" class="button button-quiet" type="button">＋ Add member</button>
+        </div>
+        <div id="band-members" class="band-members"></div>
+            </section>
+            <section id="roles" hidden>
+              <h3>Roles</h3>
+              <p>Bass notes show the root or the bass note after a slash. Semitones shift the chart for this role.</p>
+          <div id="role-list"></div>
+          <button type="button" class="button button-quiet" id="add-role">＋ Add role</button>
+        <template id="role-template">
+          <div class="role-row">
+            <label>Role name<input maxlength="60" required class="role-name"></label>
+            <label>Chart display<select class="role-display"><option value="chords">Full chords</option><option value="bass">Bass notes</option></select></label>
+            <label>Semitones<input type="number" min="-12" max="12" value="0" required class="role-offset"></label>
+            <button type="button" class="button button-quiet">Remove</button>
+          </div>
+        </template>
+            </section>
+      <section class="update-section" id="updates" hidden aria-labelledby="update-heading">
+        <h3 id="update-heading">Application updates</h3>
+        <p>Check GitHub only when you choose. A downloaded release archive is saved locally in <code>data/updates/</code> for this computer or USB transfer.</p>
+        <div class="update-actions"><button id="check-updates" class="button button-quiet" type="button">Check for updates</button><button id="download-update" class="button button-primary" type="button" hidden>Download latest release</button></div>
+        <p id="update-status" role="status">Updates are not checked automatically.</p>
+      </section>
+        <div class="settings-actions">
+          <span id="band-settings-status" class="save-status" role="status"></span>
+          <button id="save-band-settings" class="button button-primary" type="submit">Save settings</button>
+        </div>
+          </form>
         </section>
       </main>
     </div>
@@ -322,33 +372,5 @@
       <div id="changelog-entries" class="changelog-entries" aria-live="polite">Loading release notes…</div>
     </dialog>
 
-    <dialog id="band-settings-dialog" class="app-dialog band-settings-dialog" aria-labelledby="band-settings-title">
-      <header class="dialog-header">
-        <div>
-          <p class="eyebrow">Master setup</p>
-          <h2 id="band-settings-title">Band settings</h2>
-        </div>
-        <button id="close-band-settings" class="button button-quiet" type="button">Close</button>
-      </header>
-      <form id="band-settings-form">
-        <label class="band-name-field">Band name<input id="band-name-input" maxlength="100" placeholder="Your band name"></label>
-        <label class="band-name-field">Language<select id="band-language"><option value="en">English</option><option value="da">Dansk</option></select></label>
-        <div class="members-heading">
-          <div><h3>Musicians</h3><p>Add each member's instrument or role and whether they also sing.</p></div>
-          <button id="add-band-member" class="button button-quiet" type="button">＋ Add member</button>
-        </div>
-        <div id="band-members" class="band-members"></div>
-        <div class="settings-actions">
-          <span id="band-settings-status" class="save-status" role="status"></span>
-          <button id="save-band-settings" class="button button-primary" type="submit">Save settings</button>
-        </div>
-      </form>
-      <section class="update-section" aria-labelledby="update-heading">
-        <h3 id="update-heading">Application updates</h3>
-        <p>Check GitHub only when you choose. A downloaded release archive is saved locally in <code>data/updates/</code> for this computer or USB transfer.</p>
-        <div class="update-actions"><button id="check-updates" class="button button-quiet" type="button">Check for updates</button><button id="download-update" class="button button-primary" type="button" hidden>Download latest release</button></div>
-        <p id="update-status" role="status">Updates are not checked automatically.</p>
-      </section>
-    </dialog>
   </body>
 </html>

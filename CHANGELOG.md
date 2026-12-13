@@ -5,6 +5,8 @@ All notable changes to RPCS - Rehearsal, Performance & Chord System are recorded
 ## [Unreleased] - 2026-12-13
 
 ### Added
+- Open Settings from the Mode selector to manage musicians, roles, band name, language, screen lighting and updates. Roles can show full chords or bass notes and apply an instrument transposition.
+- Add shared or member-specific notes from Chart preview on a saved song. Right-click a line, heading or gap between sections to place a cue.
 - Added master controls to transpose the active song by semitones during rehearsal or live performance, with the updated chart and key shared to musician screens while preserving the saved source.
 - Added source transposition controls in Songs. They update the ChordPro draft and only change the library when Save song is pressed.
 - Added right-click rehearsal-chart note entry for a lyric line or section heading, with a popup to share it with all members or one selected member.

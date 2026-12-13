@@ -361,6 +361,26 @@ def transpose_song(song: dict[str, object] | None, state: dict[str, object]) -> 
     return result
 
 
+def member_chart(state, member_id, song):
+    if not song or not member_id:
+        return song
+    band = state["band"]
+    instrument = next((m["instrument"] for m in band["members"] if m["id"] == member_id), None)
+    role = next((r for r in band["roles"] if r["name"] == instrument), None)
+    if not role:
+        return song
+    result = dict(song)
+    if role["offset"]:
+        result["text"], result["key"] = transpose_chordpro_text(song["text"], role["offset"])
+    if role["display"] == "bass":
+        def bass(match):
+            chord = match[1].strip()
+            root = re.fullmatch(r"([A-G][#b♯♭]?)(?:(?:maj|min|dim|aug|sus|add|omit|no|alt|m|M|dom|Δ|ø|°|[0-9+#b()/-]))*(?:/([A-G][#b♯♭]?))?", chord)
+            return f"[{root[2] or root[1]}]" if root else match[0]
+        result["text"] = re.sub(r"\[([^\]\n]+)\]", bass, result["text"])
+    return result
+
+
 def reset_transposition_for_song(state: dict[str, object], song_id: object) -> None:
     if state.get("transpose_song_id") != song_id:
         state["transpose_semitones"] = 0
@@ -563,6 +583,7 @@ def load_state() -> dict[str, object]:
             "name": re.sub(r"[\x00-\x1f\x7f]", "", str(band.get("name", ""))).strip()[:100],
             "language": band.get("language") if band.get("language") in ("en", "da") else "en",
             "members": members,
+            "roles": band.get("roles", []),
         },
     }
 
@@ -781,6 +802,7 @@ class RPCSHandler(BaseHTTPRequestHandler):
                 assigned_member_id = member_id if authorized_member_id == member_id and any(member.get("id") == member_id for member in note_state["band"]["members"]) else ""
                 # Public leader notes reach every screen; private notes need a member session token.
                 state["notes"] = notes_for_member(note_state, assigned_member_id, (state.get("song") or {}).get("id"))
+                state["song"] = member_chart(note_state, member_id, state["song"])
             self.send_json(200, state)
             return
         if path == "/api/live/join":
@@ -948,7 +970,7 @@ class RPCSHandler(BaseHTTPRequestHandler):
                     live_join["participants"].append(participant)
                     save_state(state)
                     live_state_data = live_state()
-                    song = live_state_data["gig_song"]
+                    song = member_chart(state, participant["id"], live_state_data["gig_song"])
                     notes = notes_for_member(state, member["id"], (song or {}).get("id"))
                     self.send_json(201, {"token": participant["token"], "participant": {"id": member["id"], "name": member["name"], "instrument": member["instrument"], "sings": member["sings"]}, "song": song, "notes": notes, "language": state["band"]["language"]})
                     return
@@ -958,7 +980,7 @@ class RPCSHandler(BaseHTTPRequestHandler):
                         self.send_json(401, {"error": "Live joining ended. Ask the leader for the current QR code."})
                         return
                     live_state_data = live_state()
-                    song = live_state_data["gig_song"]
+                    song = member_chart(state, participant["id"], live_state_data["gig_song"])
                     notes = notes_for_member(state, participant["id"], (song or {}).get("id"))
                     self.send_json(200, {"participant": {"id": participant["id"], "name": participant["name"], "instrument": participant["instrument"], "sings": participant.get("sings", False)}, "song": song, "notes": notes, "language": state["band"]["language"], "version": live_state_data["version"]})
                     return
@@ -1000,7 +1022,33 @@ class RPCSHandler(BaseHTTPRequestHandler):
                     used_ids.add(member_id)
                     members.append({"id": member_id, "name": member_name, "instrument": instrument, "sings": bool(entry.get("sings", False))})
                 state = load_state()
-                state["band"] = {"name": name, "language": language, "members": members}
+                raw_roles = payload.get("roles", state["band"]["roles"])
+                if "lighting" in payload:
+                    if payload["lighting"] not in ("auto", "stage-dark", "bright-room"):
+                        raise SongError("Invalid lighting mode.")
+                    state["lighting_mode"] = payload["lighting"]
+                if not isinstance(raw_roles, list) or len(raw_roles) > 100:
+                    raise SongError("Use up to 100 roles.")
+                roles = {}
+                for role in raw_roles:
+                    if not isinstance(role, dict):
+                        raise SongError("Invalid role.")
+                    title = str(role.get("name", "")).strip()
+                    display = role.get("display", "chords")
+                    offset = role.get("offset", 0)
+                    if not title or len(title) > 60 or title.casefold() in roles:
+                        raise SongError("Give each role a unique name.")
+                    if display not in ("chords", "bass") or type(offset) is not int or abs(offset) > 12:
+                        raise SongError("Invalid role display or transposition.")
+                    roles[title.casefold()] = {"name": title, "display": display, "offset": offset}
+                if "roles" in payload and any(m["instrument"] not in [r["name"] for r in roles.values()] for m in members):
+                    raise SongError("Assign each member to an existing role.")
+                state["band"] = {"name": name, "language": language, "members": members, "roles": list(roles.values())}
+                for session in (state["rehearsal"], state["live_join"]):
+                    for person in session["participants"]:
+                        member = next((m for m in members if m["id"] == person["id"]), None)
+                        if member:
+                            person.update(member)
                 state["revision"] = int(state["revision"]) + 1
                 save_state(state)
             except SongError as exc:
@@ -1070,7 +1118,7 @@ class RPCSHandler(BaseHTTPRequestHandler):
                     participant = {"id": member["id"], "token": secrets.token_urlsafe(32), "name": member["name"], "instrument": member["instrument"], "sings": member["sings"]}
                     rehearsal["participants"].append(participant)
                     save_state(state)
-                    current_song = rehearsal_song(state)
+                    current_song = member_chart(state, participant["id"], rehearsal_song(state))
                     self.send_json(201, {"token": participant["token"], "participant": {"id": member["id"], "name": member["name"], "instrument": member["instrument"], "sings": member["sings"]}, "song": current_song, "notes": notes_for_member(state, participant["id"], (current_song or {}).get("id"))})
                     return
                 elif action == "state":
@@ -1078,7 +1126,7 @@ class RPCSHandler(BaseHTTPRequestHandler):
                     if not rehearsal["active"] or participant is None:
                         self.send_json(401, {"error": "Your rehearsal session ended. Join again with the current PIN."})
                         return
-                    current_song = rehearsal_song(state)
+                    current_song = member_chart(state, participant["id"], rehearsal_song(state))
                     self.send_json(200, {"song": current_song, "participant": {"id": participant["id"], "name": participant["name"], "instrument": participant["instrument"], "sings": participant.get("sings", False)}, "notes": notes_for_member(state, participant["id"], (current_song or {}).get("id"))})
                     return
                 elif action == "submit":
