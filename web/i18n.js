@@ -304,11 +304,13 @@
       lastWritten.set(node, translated);
     }
     for (const element of document.querySelectorAll("[data-i18n]")) {
-      element.textContent = localize(element.dataset.i18n || "");
+      const translated = localize(element.dataset.i18n || "");
+      if (element.textContent !== translated) element.textContent = translated;
     }
     for (const element of document.querySelectorAll("[data-section-label]")) {
       const count = element.dataset.sectionCount;
-      element.textContent = `${localize(element.dataset.sectionLabel || "")}${count ? ` ${count}` : ""}`;
+      const translated = `${localize(element.dataset.sectionLabel || "")}${count ? ` ${count}` : ""}`;
+      if (element.textContent !== translated) element.textContent = translated;
     }
     for (const element of document.querySelectorAll("input[placeholder], textarea[placeholder], [aria-label], [alt], option")) {
       for (const attribute of ["placeholder", "aria-label", "alt"]) {
