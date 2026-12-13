@@ -1,6 +1,7 @@
 (() => {
   const da = {
     "Import from LRCLIB": "Importer fra LRCLIB",
+    "This server has not loaded LRCLIB import. Save your changes, restart RPCS on the master computer, then reload this page.": "Serveren har ikke indlæst LRCLIB-import. Gem dine ændringer, genstart RPCS på mastercomputeren, og genindlæs siden.",
     "Online search sends only the title and artist to LRCLIB. MIDI stays on this computer.": "Kun titel og kunstner sendes til LRCLIB ved søgning. MIDI bliver på denne computer.",
     "Artist (optional)": "Kunstner (valgfri)",
     "Search": "Søg",

@@ -343,6 +343,9 @@ async function requestJson(url, options = {}) {
     ...options,
     headers: { "Content-Type": "application/json", ...(options.headers || {}) },
   });
+  if (response.status === 404 && url === "/api/import-lyrics") {
+    throw new Error("This server has not loaded LRCLIB import. Save your changes, restart RPCS on the master computer, then reload this page.");
+  }
   const contentType = response.headers.get("content-type") || "";
   if (!contentType.toLowerCase().includes("application/json")) {
     const body = await response.text();
