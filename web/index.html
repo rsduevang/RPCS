@@ -135,14 +135,20 @@
           <div class="rehearsal-roster-wrap">
             <p id="rehearsal-roster" class="rehearsal-roster">No musicians connected.</p>
           </div>
-          <form id="leader-note-form" class="leader-note-form">
-            <h4>Add a note for a member</h4>
-            <p>Choose one member for a private note, or All members to share a public note. Notes appear on the chart immediately.</p>
-            <label>Member<select id="leader-note-member" required></select></label>
-            <label>Where in the song?<input id="leader-note-location" maxlength="120" placeholder="Verse 3 · line 2"></label>
-            <label>Note<textarea id="leader-note-text" maxlength="2000" rows="3" required placeholder="Example: stay in B"></textarea></label>
-            <div class="leader-note-actions"><span id="leader-note-status" role="status"></span><button class="button button-primary" type="submit">Save for member</button></div>
-          </form>
+          <div class="leader-note-toolbar">
+            <p>Right-click a chart line or section to attach a note there.</p>
+            <button id="open-leader-note" class="button button-quiet" type="button">＋ Add note</button>
+          </div>
+          <dialog id="leader-note-dialog" class="leader-note-dialog">
+            <form id="leader-note-form" class="leader-note-form">
+              <header class="leader-note-dialog-heading"><h3>Add a rehearsal note</h3><button id="close-leader-note" class="button button-quiet" type="button">Close</button></header>
+              <p>Choose one member for a private note, or All members to share a public note.</p>
+              <label>Member<select id="leader-note-member" required></select></label>
+              <label>Where in the song?<input id="leader-note-location" maxlength="120" placeholder="Verse 3 · line 2"></label>
+              <label>Note<textarea id="leader-note-text" maxlength="2000" rows="3" required placeholder="Example: stay in B"></textarea></label>
+              <div class="leader-note-actions"><span id="leader-note-status" role="status"></span><button class="button button-primary" type="submit">Save note</button></div>
+            </form>
+          </dialog>
           <details class="rehearsal-kept-details" open>
             <summary>Member notes · Private and public <span id="rehearsal-kept-count">0</span></summary>
             <div id="rehearsal-kept" class="rehearsal-note-list"></div>
@@ -151,6 +157,9 @@
           <section class="rehearsal-chart-panel">
             <div class="rehearsal-master-header"><div><p class="eyebrow">Play through together</p><h3>Current rehearsal song</h3><span id="rehearsal-chart-title" class="rehearsal-chart-title"></span></div><div class="transpose-controls" data-transpose-panel><button class="button button-quiet" data-transpose-direction="down" type="button" aria-label="Transpose down one semitone">−</button><output data-transpose-label>No song selected</output><button class="button button-quiet" data-transpose-direction="up" type="button" aria-label="Transpose up one semitone">+</button><button class="button button-quiet" data-transpose-direction="reset" type="button">Reset</button></div><button id="edit-rehearsal-song" class="button button-quiet" type="button">Edit chart in Songs</button></div>
             <article id="rehearsal-master-chart" class="chart-preview rehearsal-master-chart"><div class="empty-preview">Choose or add a song to the rehearsal.</div></article>
+            <div id="rehearsal-note-menu" class="section-tag-menu" role="menu" aria-label="Add a note to this location" hidden>
+              <button id="add-note-at-location" type="button" role="menuitem">Add note here</button>
+            </div>
           </section>
         </section>
 

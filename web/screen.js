@@ -227,13 +227,17 @@ function renderChart(text, format = "stacked", notes = []) {
         sectionLine = 0;
         const label = document.createElement("div");
         label.className = "chart-section-label";
+        label.dataset.noteLocation = section;
         setLocalizedSectionLabel(label, "Chorus");
         chart.append(label);
         chorusBlock = document.createElement("div");
         chorusBlock.className = "chart-chorus";
         chart.append(chorusBlock);
+        appendNotes(lineNotes.get(section) || [], "", chorusBlock);
       } else if (["eoc", "end_of_chorus"].includes(name)) { chorus = false; section = ""; chorusBlock = null; }
       else if (name.startsWith("start_of_")) {
+        chorus = false;
+        chorusBlock = null;
         const rawSection = name.slice(9).replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
         if (rawSection.toLowerCase() === "verse") {
           verseNumber += 1;
@@ -246,8 +250,10 @@ function renderChart(text, format = "stacked", notes = []) {
         sectionLine = 0;
         const label = document.createElement("div");
         label.className = "chart-section-label";
+        label.dataset.noteLocation = section;
         setLocalizedSectionLabel(label, section);
         chart.append(label);
+        appendNotes(lineNotes.get(section) || []);
       } else if (["c", "comment"].includes(name) && value && !value.startsWith("MIDI notes")) {
         const comment = document.createElement("div");
         comment.className = "chart-comment";

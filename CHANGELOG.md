@@ -7,6 +7,7 @@ All notable changes to RPCS - Rehearsal, Performance & Chord System are recorded
 ### Added
 - Added master controls to transpose the active song by semitones during rehearsal or live performance, with the updated chart and key shared to musician screens while preserving the saved source.
 - Added source transposition controls in Songs. They update the ChordPro draft and only change the library when Save song is pressed.
+- Added right-click rehearsal-chart note entry for a lyric line or section heading, with a popup to share it with all members or one selected member.
 - Completed CORE-07: added a native desktop launcher around the local master, OS-specific persistent data folders, and Windows, macOS, and Linux installer builds through GitHub Actions.
 - Completed CORE-05: added private note editing from a musician screen, immediate save without approval, member-token checks for private note delivery, and public leader notes visible to all screens.
 - Added musician-screen note tools for creating, editing, and deleting private notes at whole-song or lyric-line locations. Notes stay separate from the shared ChordPro source.
@@ -30,6 +31,7 @@ All notable changes to RPCS - Rehearsal, Performance & Chord System are recorded
 
 ### Changed
 - Made the chorus accent line continuous across lyric spacing on master previews and musician screens.
+- Showed notes anchored to a whole section directly under that section heading on musician charts.
 - Renamed the product to RPCS - Rehearsal, Performance & Chord System; Raspberry Pi remains a supported platform.
 - Set the default gap between lyric lines to 10px in rendered master and musician charts; editor source text is unchanged.
 - Made the master chart preview dark by default, with an explicit bright-room option.

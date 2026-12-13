@@ -18,6 +18,7 @@ Track feature requests and delivery versions in [GitHub Issues](https://github.c
 - The master page shows the current app version and an offline-readable changelog; the slave-style preview provides the same access.
 - The master can create and reorder set lists, choose the current song, and advance or go back; musician screens follow the active song.
 - Start a rehearsal on the master and invite band members using a six-digit PIN, a local join URL, or a QR code generated on the master; phones, tablets, and computers can join over the same Wi-Fi.
+- In Rehearsal, the leader can right-click a song line or section to add a note for every member or one musician; section-level notes appear at the start of that section on musician screens.
 - In Live mode, enable phone/tablet joining and share its separate PIN and QR code; joined devices follow the gig set's current song without starting rehearsal.
 - Musicians can submit instrument/voice notes from their browser; notes are saved immediately and remain separate from the shared chart. Private notes are visible only to that member, and public leader notes are visible to everyone.
 - Rehearsal notes can target lyric lines; musicians can edit or delete their own notes, and the band leader can add or remove notes for one member or everyone.
