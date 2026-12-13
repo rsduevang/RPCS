@@ -113,7 +113,7 @@ The displayed development version is read from `VERSION`. Add dated release entr
 
 ## Preparing charts at home
 
-On the master computer, open **Songs → Import from LRCLIB**. Enter a title and optional artist, select **Search**, choose a recording and review the preview. Select **Open in Song source**, edit the draft and click **Save song**. For chord suggestions, first use **Import song file** with a .mid or .midi file and leave **Use chords from the current MIDI draft** checked. Check the timing and key before saving.
+On the master computer, open **Songs → Import from LRCLIB**. Enter an artist, a song title or both, select **Search**, choose a recording and review the preview. Select **Open in Song source**, edit the draft and click **Save song**. For chord suggestions, first use **Import song file** with a .mid or .midi file and leave **Use chords from the current MIDI draft** checked. Check the timing and key before saving.
 
 Only an explicit search sends the title and artist to LRCLIB. MIDI stays on the computer. Search works in the desktop app or a browser on the master at 127.0.0.1. Offline file import, saved charts and musician screens work without the service.
 

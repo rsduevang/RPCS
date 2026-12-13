@@ -324,11 +324,11 @@
         <h2 id="lyrics-heading">Import from LRCLIB</h2>
         <button type="button" id="lyrics-close" class="button button-quiet">Cancel</button>
       </header>
-      <p>Online search sends only the title and artist to LRCLIB. MIDI stays on this computer.</p>
+      <p>Search by song title, artist, or both. Only your search terms go to LRCLIB. MIDI stays on this computer.</p>
       <form id="lyrics-search">
         <div class="lyrics-fields">
-          <label>Song title<input name="title" maxlength="160" required></label>
-          <label>Artist (optional)<input name="artist" maxlength="160"></label>
+          <label>Song title<input name="title" maxlength="160"></label>
+          <label>Artist<input name="artist" maxlength="160"></label>
           <button type="submit" class="button button-primary">Search</button>
         </div>
         <label id="lyrics-midi-option" hidden><input type="checkbox" name="combine"> Use chords from the current MIDI draft</label>

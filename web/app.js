@@ -1609,6 +1609,11 @@ lyricsForm.onsubmit = async event => {
   resetLyricsResults();
   const controller = lyricsRequest = new AbortController();
   const {title, artist, combine} = lyricsForm.elements;
+  if (!title.value.trim() && !artist.value.trim()) {
+    lyricsStatus.textContent = "Enter a song title, an artist, or both.";
+    title.focus();
+    return;
+  }
   lyricsStatus.textContent = "Searching LRCLIB…";
   try {
     const data = await requestJson("/api/import-lyrics", {
@@ -1618,7 +1623,7 @@ lyricsForm.onsubmit = async event => {
     });
     if (controller.signal.aborted) return;
     lyricsRows = data.results;
-    lyricsStatus.textContent = lyricsRows.length ? "" : "No lyrics found. Try the title alone.";
+    lyricsStatus.textContent = lyricsRows.length ? "" : "No lyrics found. Try a different title or artist.";
     for (const row of lyricsRows) lyricsResults.append(new Option(row.title + " · " + row.artist));
     lyricsReview.hidden = !lyricsRows.length;
     lyricsResults.onchange();

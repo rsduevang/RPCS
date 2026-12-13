@@ -5,7 +5,7 @@ All notable changes to RPCS - Rehearsal, Performance & Chord System are recorded
 ## [0.3.1] - 2026-12-13
 
 ### Added
-- Search LRCLIB directly from Songs on the master computer, preview a recording, then open the lyrics as an editable draft. Import MIDI first to optionally combine its chord suggestions with the lyrics. Save song remains a separate step.
+- Search LRCLIB by artist, title or both in Songs on the master computer. Preview a recording, then open the lyrics as an editable draft. Import MIDI first to optionally combine its chord suggestions with the lyrics. Save song remains a separate step.
 
 ## [0.3.0] - 2026-12-13
 
