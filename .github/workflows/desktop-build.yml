@@ -76,7 +76,7 @@ jobs:
           Architecture: amd64
           Depends: libegl1, libgl1, libxkbcommon-x11-0, libxcb-cursor0
           Maintainer: Rasmus Sülau Duevang <rasmus@sulau.dk>
-          Description: Offline-first Raspberry Pi Concert System desktop master
+          Description: Offline-first band rehearsal and live performance system
           EOF
           cat > "$root/usr/bin/rpcs" <<'EOF'
           #!/bin/sh
@@ -85,8 +85,8 @@ jobs:
           cat > "$root/usr/share/applications/rpcs.desktop" <<'EOF'
           [Desktop Entry]
           Type=Application
-          Name=RPCS
-          Comment=Offline-first band song and set-list master
+          Name=RPCS - Rehearsal, Performance & Chord System
+          Comment=Offline-first band song, rehearsal, and live set-list system
           Exec=rpcs
           Terminal=false
           Categories=AudioVideo;Audio;
