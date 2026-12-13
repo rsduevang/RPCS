@@ -76,6 +76,7 @@ button { color: inherit; }
 .rehearsal-chart-panel { padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
 .rehearsal-chart-title { color: var(--blue); font-size: 13px; }
 .rehearsal-master-chart { min-height: 260px; max-height: 50vh; }
+.rehearsal-master-chart .chart-section-gap { cursor: context-menu; }
 body.master-mode-live .app-shell, body.master-mode-rehearsal .app-shell { display: block; min-height: 100vh; }
 body.master-mode-live .library-panel, body.master-mode-rehearsal .library-panel { display: none; }
 body.master-mode-live .workspace, body.master-mode-rehearsal .workspace { max-width: 1500px; margin: 0 auto; }
@@ -201,6 +202,8 @@ code { color: #b8d8ff; font-family: "DM Mono", Consolas, monospace; font-size: .
 .chart-lyric { min-height: 0; line-height: 1.2; }
 .chart-comment { margin: 12px 0 5px; color: #9aacc2; font-family: "Segoe UI", system-ui, sans-serif; font-size: 10px; font-style: italic; }
 .chart-section-label { display: inline-block; margin: 17px 0 3px; padding: 1px 4px; border-radius: 2px; background: #30343c; color: #c4cbd5; font-size: 10px; font-weight: 600; }
+.chart-section-gap { display: block; min-height: 18px; }
+.chart-section-gap + .chart-section-label { margin-top: 0; }
 .empty-preview { display: grid; min-height: 390px; place-content: center; justify-items: center; color: var(--quiet); text-align: center; }
 .music-symbol { color: #6296ce; font-size: 34px; }
 .empty-preview p { margin: 9px 0 5px; color: #c4cbd5; font-size: 13px; font-weight: 700; }
@@ -395,9 +398,13 @@ body.master-mode-rehearsal .rehearsal-master-chart { min-height: calc(100vh - 24
   body.master-mode-rehearsal .rehearsal-master-chart { min-height: 380px; }
 }
 @media (max-width: 760px) {
+  html, body { max-width: 100%; overflow-x: clip; }
   body.master-mode-live .workspace, body.master-mode-rehearsal .workspace, body.master-mode-songs .workspace, body.master-mode-setlists .workspace { padding: 12px 10px; }
   body.master-mode-songs .topbar-actions { flex-direction: row; align-items: center; justify-content: flex-start; flex-wrap: wrap; }
   .workspace { overflow-x: clip; }
+  .master-view, .editor-layout, .editor-panel, .preview-panel { min-width: 0; max-width: 100%; }
+  .chart-preview { min-width: 0; max-width: 100%; overflow-x: hidden; }
+  .chart-line, .chart-pair, .chart-lyric { white-space: normal; overflow-wrap: anywhere; }
   .topbar { align-items: stretch; flex-wrap: wrap; gap: 10px; }
   .topbar > div:first-child { flex: 1 1 100%; }
   .topbar-actions { flex-direction: row; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: 7px; }

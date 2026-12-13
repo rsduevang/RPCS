@@ -210,6 +210,7 @@ function renderChart(text, format = "stacked", notes = []) {
   let chorus = false;
   let chorusBlock = null;
   let section = "";
+  let lastSection = "";
   let sectionLine = 0;
   let verseNumber = 0;
   let genericLine = 0;
@@ -220,10 +221,19 @@ function renderChart(text, format = "stacked", notes = []) {
       const name = directive[1].trim().toLowerCase();
       const value = (directive[2] || "").trim();
       if (["soc", "start_of_chorus"].includes(name)) {
+        const previousSection = section || lastSection;
         chorus = true;
         const count = (sectionCounts.get("Chorus") || 0) + 1;
         sectionCounts.set("Chorus", count);
         section = count > 1 ? `Chorus ${count}` : "Chorus";
+        if (previousSection && previousSection !== section) {
+          const gap = document.createElement("div");
+          gap.className = "chart-section-gap";
+          gap.dataset.noteLocation = `Between ${previousSection} and ${section}`;
+          appendNotes(lineNotes.get(gap.dataset.noteLocation) || [], "", gap);
+          chart.append(gap);
+        }
+        lastSection = section;
         sectionLine = 0;
         const label = document.createElement("div");
         label.className = "chart-section-label";
@@ -234,8 +244,9 @@ function renderChart(text, format = "stacked", notes = []) {
         chorusBlock.className = "chart-chorus";
         chart.append(chorusBlock);
         appendNotes(lineNotes.get(section) || [], "", chorusBlock);
-      } else if (["eoc", "end_of_chorus"].includes(name)) { chorus = false; section = ""; chorusBlock = null; }
+      } else if (["eoc", "end_of_chorus"].includes(name)) { lastSection = section || lastSection; chorus = false; section = ""; chorusBlock = null; }
       else if (name.startsWith("start_of_")) {
+        const previousSection = section || lastSection;
         chorus = false;
         chorusBlock = null;
         const rawSection = name.slice(9).replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
@@ -247,6 +258,14 @@ function renderChart(text, format = "stacked", notes = []) {
           sectionCounts.set(rawSection, count);
           section = count > 1 ? `${rawSection} ${count}` : rawSection;
         }
+        if (previousSection && previousSection !== section) {
+          const gap = document.createElement("div");
+          gap.className = "chart-section-gap";
+          gap.dataset.noteLocation = `Between ${previousSection} and ${section}`;
+          appendNotes(lineNotes.get(gap.dataset.noteLocation) || [], "", gap);
+          chart.append(gap);
+        }
+        lastSection = section;
         sectionLine = 0;
         const label = document.createElement("div");
         label.className = "chart-section-label";
@@ -301,6 +320,7 @@ function memberNoteToken() {
 function locationsIn(text) {
   const locations = ["Whole song"];
   let section = "";
+  let lastSection = "";
   let sectionLine = 0;
   let verse = 0;
   let genericLine = 0;
@@ -309,14 +329,18 @@ function locationsIn(text) {
     const directive = raw.trim().match(/^\{\s*([^}:]+)\s*(?::\s*([^}]*))?\s*\}$/);
     if (directive) {
       const name = directive[1].trim().toLowerCase();
-      if (["eoc", "end_of_chorus"].includes(name)) section = "";
+      if (["eoc", "end_of_chorus"].includes(name)) { lastSection = section || lastSection; section = ""; }
       else if (["soc", "start_of_chorus"].includes(name)) {
+        const previousSection = section || lastSection;
         const label = "Chorus";
         const count = (counts.get(label) || 0) + 1;
         counts.set(label, count);
         section = count > 1 ? `${label} ${count}` : label;
+        if (previousSection && previousSection !== section) locations.push(`Between ${previousSection} and ${section}`);
+        lastSection = section;
         sectionLine = 0;
       } else if (name.startsWith("start_of_")) {
+        const previousSection = section || lastSection;
         const label = name.slice(9).replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
         if (label.toLowerCase() === "verse") {
           verse += 1;
@@ -326,6 +350,8 @@ function locationsIn(text) {
           counts.set(label, count);
           section = count > 1 ? `${label} ${count}` : label;
         }
+        if (previousSection && previousSection !== section) locations.push(`Between ${previousSection} and ${section}`);
+        lastSection = section;
         sectionLine = 0;
       }
       continue;

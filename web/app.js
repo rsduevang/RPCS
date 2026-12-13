@@ -511,6 +511,7 @@ function renderChartInto(target, text, emptyMessage) {
   let chorus = false;
   let chorusBlock = null;
   let section = "";
+  let lastSection = "";
   let sectionLine = 0;
   let verseNumber = 0;
   let genericLine = 0;
@@ -521,10 +522,18 @@ function renderChartInto(target, text, emptyMessage) {
       const name = directive[1].trim().toLowerCase();
       const value = (directive[2] || "").trim();
       if (["soc", "start_of_chorus"].includes(name)) {
+        const previousSection = section || lastSection;
         chorus = true;
         const count = (sectionCounts.get("Chorus") || 0) + 1;
         sectionCounts.set("Chorus", count);
         section = count > 1 ? `Chorus ${count}` : "Chorus";
+        if (previousSection && previousSection !== section) {
+          const gap = document.createElement("div");
+          gap.className = "chart-section-gap";
+          gap.dataset.noteLocation = `Between ${previousSection} and ${section}`;
+          target.append(gap);
+        }
+        lastSection = section;
         sectionLine = 0;
         const label = document.createElement("div");
         label.className = "chart-section-label";
@@ -535,10 +544,12 @@ function renderChartInto(target, text, emptyMessage) {
         chorusBlock.className = "chart-chorus";
         target.append(chorusBlock);
       } else if (["eoc", "end_of_chorus"].includes(name)) {
+        lastSection = section || lastSection;
         chorus = false;
         section = "";
         chorusBlock = null;
       } else if (name.startsWith("start_of_") && name !== "start_of_chorus") {
+        const previousSection = section || lastSection;
         const label = document.createElement("div");
         label.className = "chart-section-label";
         const sectionName = name.slice("start_of_".length).replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
@@ -550,6 +561,14 @@ function renderChartInto(target, text, emptyMessage) {
           sectionCounts.set(sectionName, count);
           section = count > 1 ? `${sectionName} ${count}` : sectionName;
         }
+        if (previousSection && previousSection !== section) {
+          const gap = document.createElement("div");
+          gap.className = "chart-section-gap";
+          gap.dataset.noteLocation = `Between ${previousSection} and ${section}`;
+          target.append(gap);
+          label.classList.add("after-section-gap");
+        }
+        lastSection = section;
         sectionLine = 0;
         chorus = false;
         chorusBlock = null;
