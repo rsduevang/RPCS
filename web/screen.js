@@ -11,10 +11,14 @@ let lastNotesKey = "";
 let lastRenderedMemberId = "";
 let masterPalette = "stage-dark";
 let screenPreferences = { format: "stacked", lighting: "follow", memberId: "", fontSize: "", lineSpacing: "" };
+let rehearsalToken = "";
+let editingPrivateNoteId = "";
+let lastPrivateNotesKey = "";
 
 const screenId = decodeURIComponent(location.pathname.split("/").filter(Boolean).slice(1).join("/") || "Local screen");
 document.querySelector("#screen-identity").textContent = screenId;
 const preferenceKey = `rpcs.screen.${screenId}.preferences`;
+const privateNoteSessionKey = `rpcs.screen.${screenId}.private-note-session`;
 try {
   const saved = JSON.parse(localStorage.getItem(preferenceKey) || "null");
   if (["stacked", "inline"].includes(saved?.format)) screenPreferences.format = saved.format;
@@ -73,6 +77,14 @@ function saveScreenPreferences() {
   if (previousMemberId !== screenPreferences.memberId) {
     currentNotes = [];
     lastNotesKey = "";
+    lastPrivateNotesKey = "";
+    editingPrivateNoteId = "";
+    rehearsalToken = "";
+    try { localStorage.removeItem(privateNoteSessionKey); } catch { /* Local recovery is optional. */ }
+    document.querySelector("#private-notes-join").disabled = !screenPreferences.memberId;
+    document.querySelector("#private-notes-status").textContent = screenPreferences.memberId
+      ? "Enter the current rehearsal PIN to manage private notes."
+      : "Choose your musician profile in Display settings first.";
   }
   applyScreenPreferences();
   applyScreenIdentity();
@@ -226,19 +238,226 @@ function renderChart(text, format = "stacked", notes = []) {
       continue;
     }
     if (/^\s*\{[^}]*\}\s*$/.test(raw)) continue;
+    let location = "";
     if (raw.trim()) {
       if (section) sectionLine += 1;
       else genericLine += 1;
-      const location = section ? `${section} · line ${sectionLine}` : `Line ${genericLine}`;
+      location = section ? `${section} · line ${sectionLine}` : `Line ${genericLine}`;
       appendNotes(lineNotes.get(location) || []);
     }
-    chart.append(lyricLine(raw, chorus, format));
+    const renderedLine = lyricLine(raw, chorus, format);
+    if (location) renderedLine.dataset.noteLocation = location;
+    chart.append(renderedLine);
   }
 }
 
+async function rehearsalRequest(action, values = {}) {
+  const response = await fetch("/api/rehearsal", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action, token: rehearsalToken, ...values }),
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || `Request failed (${response.status}).`);
+  return data;
+}
+
+function memberNoteToken() {
+  if (rehearsalToken) return rehearsalToken;
+  try {
+    const saved = JSON.parse(localStorage.getItem(privateNoteSessionKey) || "null");
+    if (saved?.memberId === screenPreferences.memberId && typeof saved.token === "string") return saved.token;
+    const liveToken = localStorage.getItem("rpcs.liveJoinSession");
+    if (liveToken) return liveToken;
+  } catch { /* Private note visibility falls back to public notes only. */ }
+  return "";
+}
+
+function locationsIn(text) {
+  const locations = ["Whole song"];
+  let section = "";
+  let sectionLine = 0;
+  let verse = 0;
+  let genericLine = 0;
+  const counts = new Map();
+  for (const raw of text.split(/\r?\n/)) {
+    const directive = raw.trim().match(/^\{\s*([^}:]+)\s*(?::\s*([^}]*))?\s*\}$/);
+    if (directive) {
+      const name = directive[1].trim().toLowerCase();
+      if (["eoc", "end_of_chorus"].includes(name)) section = "";
+      else if (["soc", "start_of_chorus"].includes(name)) {
+        const label = "Chorus";
+        const count = (counts.get(label) || 0) + 1;
+        counts.set(label, count);
+        section = count > 1 ? `${label} ${count}` : label;
+        sectionLine = 0;
+      } else if (name.startsWith("start_of_")) {
+        const label = name.slice(9).replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+        if (label.toLowerCase() === "verse") {
+          verse += 1;
+          section = `Verse ${verse}`;
+        } else {
+          const count = (counts.get(label) || 0) + 1;
+          counts.set(label, count);
+          section = count > 1 ? `${label} ${count}` : label;
+        }
+        sectionLine = 0;
+      }
+      continue;
+    }
+    if (!raw.trim() || /^\s*\{[^}]*\}\s*$/.test(raw)) continue;
+    if (section) sectionLine += 1;
+    else genericLine += 1;
+    locations.push(section ? `${section} · line ${sectionLine}` : `Line ${genericLine}`);
+  }
+  return locations;
+}
+
+function renderPrivateNotes(notes, participantId) {
+  const list = document.querySelector("#private-note-list");
+  list.replaceChildren();
+  const ownNotes = notes.filter((note) => note.participant_id === participantId && note.created_by !== "band-leader");
+  if (!ownNotes.length) {
+    const empty = document.createElement("p");
+    empty.textContent = "No private notes for this song yet.";
+    list.append(empty);
+    return;
+  }
+  for (const note of ownNotes) {
+    const item = document.createElement("article");
+    item.className = "private-note-item";
+    const detail = document.createElement("strong");
+    detail.textContent = note.location || "Whole song";
+    const body = document.createElement("p");
+    body.textContent = note.note || "";
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.textContent = "Edit";
+    edit.addEventListener("click", () => {
+      editingPrivateNoteId = note.id;
+      document.querySelector("#private-note-text").value = note.note || "";
+      document.querySelector("#private-note-location").value = note.location || "Whole song";
+      document.querySelector("#private-note-form button[type=submit]").textContent = "Update private note";
+      document.querySelector("#cancel-private-note-edit").hidden = false;
+    });
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.textContent = "Delete";
+    remove.addEventListener("click", async () => {
+      remove.disabled = true;
+      try {
+        await rehearsalRequest("delete", { note_id: note.id });
+        if (editingPrivateNoteId === note.id) {
+          editingPrivateNoteId = "";
+          document.querySelector("#private-note-text").value = "";
+          document.querySelector("#private-note-form button[type=submit]").textContent = "Save private note";
+          document.querySelector("#cancel-private-note-edit").hidden = true;
+        }
+        await refreshPrivateNotes();
+        document.querySelector("#private-notes-status").textContent = "Private note deleted.";
+      } catch (error) {
+        document.querySelector("#private-notes-status").textContent = error.message;
+        remove.disabled = false;
+      }
+    });
+    item.append(detail, body, edit, remove);
+    list.append(item);
+  }
+}
+
+async function refreshPrivateNotes() {
+  if (!rehearsalToken) return;
+  const data = await rehearsalRequest("state");
+  const notes = data.notes || [];
+  const key = JSON.stringify([data.song?.id || "", data.participant.id, notes.map((note) => [note.id, note.location, note.note, note.created_by])]);
+  if (key === lastPrivateNotesKey) return;
+  lastPrivateNotesKey = key;
+  document.querySelector("#private-notes-song").textContent = data.song
+    ? `Rehearsal song: ${data.song.title}. Notes save immediately and are private to your member profile.`
+    : "The leader has not selected a rehearsal song yet.";
+  const locationSelect = document.querySelector("#private-note-location");
+  const selectedLocation = locationSelect.value;
+  locationSelect.replaceChildren();
+  for (const location of locationsIn(data.song?.text || "")) {
+    const option = document.createElement("option");
+    option.value = location;
+    option.textContent = location;
+    locationSelect.append(option);
+  }
+  if ([...locationSelect.options].some((option) => option.value === selectedLocation)) locationSelect.value = selectedLocation;
+  renderPrivateNotes(notes, data.participant.id);
+  document.querySelector("#private-note-form").hidden = !data.song;
+  document.querySelector("#private-notes-status").textContent = "Connected. Your notes are saved automatically and need no approval.";
+}
+
+document.querySelector("#open-private-notes").addEventListener("click", async () => {
+  const dialog = document.querySelector("#private-notes-dialog");
+  dialog.showModal();
+  lastPrivateNotesKey = "";
+  document.querySelector("#private-notes-status").textContent = screenPreferences.memberId
+    ? "Enter the current rehearsal PIN to manage private notes."
+    : "Choose your musician profile in Display settings first.";
+  document.querySelector("#private-notes-join").disabled = !screenPreferences.memberId;
+  if (!rehearsalToken) {
+    try {
+      const saved = JSON.parse(localStorage.getItem(privateNoteSessionKey) || "null");
+      rehearsalToken = saved?.memberId === screenPreferences.memberId && typeof saved.token === "string" ? saved.token : "";
+    } catch { rehearsalToken = ""; }
+  }
+  if (rehearsalToken) {
+    try {
+      await refreshPrivateNotes();
+      document.querySelector("#private-notes-join").textContent = "Reconnect to rehearsal";
+    } catch {
+      rehearsalToken = "";
+      try { localStorage.removeItem(privateNoteSessionKey); } catch { /* Local recovery is optional. */ }
+    }
+  }
+});
+
+document.querySelector("#close-private-notes").addEventListener("click", () => document.querySelector("#private-notes-dialog").close());
+document.querySelector("#private-notes-join").addEventListener("click", async () => {
+  const status = document.querySelector("#private-notes-status");
+  if (!screenPreferences.memberId) { status.textContent = "Choose your musician profile in Display settings first."; return; }
+  status.textContent = "Connecting…";
+  try {
+    const response = await fetch("/api/rehearsal", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "join", member_id: screenPreferences.memberId, pin: document.querySelector("#private-notes-pin").value.trim() }),
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Could not join rehearsal.");
+    rehearsalToken = data.token;
+    try { localStorage.setItem(privateNoteSessionKey, JSON.stringify({ memberId: screenPreferences.memberId, token: rehearsalToken })); } catch { /* Keep this session in memory. */ }
+    document.querySelector("#private-notes-join").textContent = "Reconnect to rehearsal";
+    await refreshPrivateNotes();
+  } catch (error) { status.textContent = error.message; }
+});
+
+document.querySelector("#private-note-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const status = document.querySelector("#private-notes-status");
+  const values = { note: document.querySelector("#private-note-text").value, location: document.querySelector("#private-note-location").value };
+  try {
+    await rehearsalRequest(editingPrivateNoteId ? "edit" : "submit", editingPrivateNoteId ? { ...values, note_id: editingPrivateNoteId } : values);
+    editingPrivateNoteId = "";
+    document.querySelector("#private-note-text").value = "";
+    document.querySelector("#private-note-form button[type=submit]").textContent = "Save private note";
+    document.querySelector("#cancel-private-note-edit").hidden = true;
+    await refreshPrivateNotes();
+  } catch (error) { status.textContent = error.message; }
+});
+
+document.querySelector("#cancel-private-note-edit").addEventListener("click", () => {
+  editingPrivateNoteId = "";
+  document.querySelector("#private-note-text").value = "";
+  document.querySelector("#private-note-form button[type=submit]").textContent = "Save private note";
+  document.querySelector("#cancel-private-note-edit").hidden = true;
+});
+
 async function pollMaster() {
   try {
-    const response = await fetch(`/api/live?screen_id=${encodeURIComponent(screenId)}&member_id=${encodeURIComponent(screenPreferences.memberId)}`, { cache: "no-store" });
+    const response = await fetch(`/api/live?screen_id=${encodeURIComponent(screenId)}&member_id=${encodeURIComponent(screenPreferences.memberId)}&note_token=${encodeURIComponent(memberNoteToken())}`, { cache: "no-store" });
     if (!response.ok) throw new Error("Master is unavailable");
     const data = await response.json();
     window.RPCS?.setLanguage(data.language);
@@ -248,6 +467,13 @@ async function pollMaster() {
     versionBadge.textContent = `v${data.version || "0.1.0-dev"}`;
     masterPalette = data.lighting_palette || "stage-dark";
     applyScreenPreferences();
+    if (rehearsalToken && document.querySelector("#private-notes-dialog").open) {
+      try { await refreshPrivateNotes(); } catch {
+        rehearsalToken = "";
+        try { localStorage.removeItem(privateNoteSessionKey); } catch { /* Local recovery is optional. */ }
+        document.querySelector("#private-notes-status").textContent = "Rehearsal ended. Enter the new PIN to manage notes again.";
+      }
+    }
     const memberChanged = lastRenderedMemberId !== screenPreferences.memberId;
     const notes = Array.isArray(data.notes) ? data.notes : [];
     const notesKey = JSON.stringify(notes.map((note) => [note.id, note.location, note.note, note.created_by, note.visibility]));

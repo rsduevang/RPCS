@@ -670,6 +670,7 @@ class RPCSHandler(BaseHTTPRequestHandler):
             query = parse_qs(request.query)
             screen_id = query.get("screen_id", [""])[0]
             member_id = query.get("member_id", [""])[0]
+            note_token = query.get("note_token", [""])[0]
             if re.fullmatch(r"[A-Za-z0-9._-]{1,48}", screen_id):
                 with SCREEN_SESSIONS_LOCK:
                     SCREEN_SESSIONS[screen_id] = time.time()
@@ -681,8 +682,15 @@ class RPCSHandler(BaseHTTPRequestHandler):
                 connected_screens = sorted(SCREEN_SESSIONS)
             state = live_state()
             state["connected_screens"] = connected_screens
-            if path == "/api/live" and any(member.get("id") == member_id for member in load_state()["band"]["members"]):
-                state["notes"] = notes_for_member(load_state(), member_id, (state.get("song") or {}).get("id"))
+            if path == "/api/live":
+                note_state = load_state()
+                rehearsal_participant = participant_for_token(note_state, note_token)
+                live_participant = live_participant_for_token(note_state, note_token)
+                authorized_participant = rehearsal_participant or live_participant
+                authorized_member_id = authorized_participant.get("id") if authorized_participant else ""
+                assigned_member_id = member_id if authorized_member_id == member_id and any(member.get("id") == member_id for member in note_state["band"]["members"]) else ""
+                # Public leader notes reach every screen; private notes need a member session token.
+                state["notes"] = notes_for_member(note_state, assigned_member_id, (state.get("song") or {}).get("id"))
             self.send_json(200, state)
             return
         if path == "/api/live/join":
