@@ -484,6 +484,29 @@ function renderLyricLine(lineText, chorus) {
   return line;
 }
 
+function addSectionGap(target, previous, next) {
+  const gap = document.createElement("div");
+  gap.className = "chart-section-gap";
+  gap.dataset.noteLocation = `Between ${previous} and ${next}`;
+  if (target === rehearsalMasterChart || (target === preview && activeSongId)) {
+    // Include source spacer lines in the target without editing the ChordPro.
+    const area = document.createElement("div");
+    area.className = "gap-note-area";
+    while (target.lastElementChild?.matches(".chart-line:not([data-note-location])")) {
+      area.prepend(target.lastElementChild);
+    }
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "gap-note-button";
+    button.dataset.i18n = "＋ Add note";
+    button.textContent = "＋ Add note";
+    button.addEventListener("click", () => openLeaderNoteDialog(target, gap.dataset.noteLocation));
+    area.append(button);
+    gap.append(area);
+  }
+  target.append(gap);
+}
+
 function renderChartInto(target, text, emptyMessage) {
   const metadata = parseMetadata(text);
   target.replaceChildren();
@@ -529,10 +552,7 @@ function renderChartInto(target, text, emptyMessage) {
         sectionCounts.set("Chorus", count);
         section = count > 1 ? `Chorus ${count}` : "Chorus";
         if (previousSection && previousSection !== section) {
-          const gap = document.createElement("div");
-          gap.className = "chart-section-gap";
-          gap.dataset.noteLocation = `Between ${previousSection} and ${section}`;
-          target.append(gap);
+          addSectionGap(target, previousSection, section);
         }
         lastSection = section;
         sectionLine = 0;
@@ -563,11 +583,7 @@ function renderChartInto(target, text, emptyMessage) {
           section = count > 1 ? `${sectionName} ${count}` : sectionName;
         }
         if (previousSection && previousSection !== section) {
-          const gap = document.createElement("div");
-          gap.className = "chart-section-gap";
-          gap.dataset.noteLocation = `Between ${previousSection} and ${section}`;
-          target.append(gap);
-          label.classList.add("after-section-gap");
+          addSectionGap(target, previousSection, section);
         }
         lastSection = section;
         sectionLine = 0;
@@ -599,10 +615,9 @@ function renderChartInto(target, text, emptyMessage) {
 }
 
 function updatePreviewNoteControls() {
-  previewAddNote.disabled = !activeSongId || !bandSettings.members?.length;
+  previewAddNote.disabled = !activeSongId;
   const hint = document.querySelector("#preview-note-hint");
   hint.dataset.i18n = !activeSongId ? "Save the song before adding notes."
-    : !bandSettings.members?.length ? "Add members in Settings → Musicians."
     : "Right-click a line, heading or gap to add a note.";
   hint.textContent = window.RPCS?.t(hint.dataset.i18n) || hint.dataset.i18n;
 }
@@ -692,7 +707,7 @@ function renderTransposeControls(data) {
 
 function syncSlavePreview() {
   slaveChartPreview.replaceChildren(...Array.from(preview.childNodes, (node) => node.cloneNode(true)));
-  slaveChartPreview.querySelectorAll('[data-private="true"]').forEach(node => node.remove());
+  slaveChartPreview.querySelectorAll('[data-private="true"], .gap-note-button').forEach(node => node.remove());
 }
 
 function renderChangelog(data) {
@@ -1245,22 +1260,16 @@ function renderLeaderNoteMembers() {
   leaderNoteMember.replaceChildren();
   const placeholder = document.createElement("option");
   placeholder.value = "";
-  placeholder.textContent = bandSettings.members?.length ? "Choose a member" : "Add members in Settings → Musicians.";
-  leaderNoteMember.append(placeholder);
+  placeholder.textContent = "Choose a member";
+  if (bandSettings.members?.length) leaderNoteMember.append(placeholder);
   for (const member of bandSettings.members || []) {
     const option = document.createElement("option");
     option.value = member.id;
     option.textContent = `${member.name} · ${member.instrument}`;
     leaderNoteMember.append(option);
   }
-  if ((bandSettings.members || []).length) {
-    const allOption = document.createElement("option");
-    allOption.value = "all";
-    allOption.textContent = "All members";
-    leaderNoteMember.append(allOption);
-  }
+  leaderNoteMember.append(new Option("All members", "all"));
   if (bandSettings.members?.some((member) => member.id === selected)) leaderNoteMember.value = selected;
-  leaderNoteMember.disabled = !(bandSettings.members || []).length;
 }
 
 async function refreshRehearsalMaster() {
@@ -1287,7 +1296,7 @@ async function refreshRehearsalMaster() {
     }
     updateMasterCharts(liveState?.gig_song || liveState?.song, data.song);
     const hasRehearsalSong = Boolean(rehearsalSongSelect.value);
-    openLeaderNoteButton.disabled = !hasRehearsalSong || !(bandSettings.members || []).length;
+    openLeaderNoteButton.disabled = !hasRehearsalSong;
     for (const id of ["rehearsal-move-up", "rehearsal-move-down", "rehearsal-remove-song"]) document.querySelector(`#${id}`).disabled = !hasRehearsalSong;
     if (data.active) {
       rehearsalJoinUrl.href = data.join_url;
@@ -1685,7 +1694,7 @@ document.querySelector("#download-update").addEventListener("click", async (even
 });
 function openLeaderNoteDialog(target, location = "Whole song") {
   const songId = target === preview ? activeSongId : target.dataset.songId;
-  if (!songId || !bandSettings.members?.length) return;
+  if (!songId) return;
   leaderNoteDialog.dataset.songId = songId;
   document.querySelector("#leader-note-form").reset();
   document.querySelector("#leader-note-status").textContent = "";
@@ -1702,10 +1711,12 @@ previewAddNote.addEventListener("click", () => openLeaderNoteDialog(preview));
 document.querySelector("#close-leader-note").addEventListener("click", () => leaderNoteDialog.close());
 for (const target of [preview, rehearsalMasterChart]) target.addEventListener("contextmenu", (event) => {
   const anchor = event.target.closest("[data-note-location]");
-  if (!anchor || (target === preview ? previewAddNote.disabled : openLeaderNoteButton.disabled)) return;
+  if (target === preview ? previewAddNote.disabled : openLeaderNoteButton.disabled) return;
+  const firstAnchor = target.querySelector("[data-note-location]");
+  if (!anchor && firstAnchor && event.clientY >= firstAnchor.getBoundingClientRect().top) return;
   event.preventDefault();
   rehearsalNoteMenu.dataset.chart = target.id;
-  rehearsalNoteMenu.dataset.location = anchor.dataset.noteLocation;
+  rehearsalNoteMenu.dataset.location = anchor?.dataset.noteLocation || "Whole song";
   rehearsalNoteMenu.hidden = false;
   const left = Math.max(8, Math.min(event.clientX, window.innerWidth - rehearsalNoteMenu.offsetWidth - 8));
   const top = Math.max(8, Math.min(event.clientY, window.innerHeight - rehearsalNoteMenu.offsetHeight - 8));

@@ -37,7 +37,7 @@
     "Save the song before adding notes.": "Gem sangen, før du tilføjer noter.",
     "Right-click a line, heading or gap to add a note.": "Højreklik på en linje, overskrift eller et mellemrum for at tilføje en note.",
     "Set up members in Band settings": "Tilføj medlemmer i bandindstillingerne",
-    "Right-click a chart line or section to attach a note there.": "Højreklik på en tekstlinje eller sektion for at knytte en note til den.",
+    "Right-click the title for a whole-song note, or a line, heading or gap for a specific cue.": "Højreklik på titlen for at tilføje en note til hele sangen eller på en linje, overskrift eller et mellemrum for at placere noten dér.",
     "Add a rehearsal note": "Tilføj en øvenote",
     "Add note here": "Tilføj note her",
     "Add a note to this location": "Tilføj en note her",

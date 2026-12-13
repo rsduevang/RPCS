@@ -1164,7 +1164,7 @@ class RPCSHandler(BaseHTTPRequestHandler):
                 elif action == "leader-add":
                     member_id = payload.get("member_id")
                     members = state["band"]["members"] if member_id == "all" else [entry for entry in state["band"]["members"] if entry["id"] == member_id]
-                    if not members:
+                    if member_id != "all" and not members:
                         raise SongError("Choose a member configured in Band settings.")
                     song_id = payload.get("song_id") or rehearsal.get("current_song_id")
                     result = read_song(song_id) if isinstance(song_id, str) else None
