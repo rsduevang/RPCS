@@ -6,13 +6,14 @@
     <meta name="theme-color" content="#101114">
     <title>RPCS Musician Screen</title>
     <link rel="stylesheet" href="/static/screen.css">
+    <script src="/static/i18n.js" defer></script>
     <script src="/static/screen.js" defer></script>
   </head>
   <body>
     <header class="screen-toolbar">
       <div>
-        <p class="eyebrow">RPCS · Musician screen</p>
-        <span id="screen-identity" class="screen-identity">Local screen</span>
+        <p class="eyebrow">RPCS · <span id="screen-band-name">Band setup</span></p>
+        <span id="screen-identity" class="screen-identity">Choose your member profile</span>
       </div>
       <div class="toolbar-right">
         <span id="app-version" class="version-badge">v0.1.0-dev</span>
@@ -38,6 +39,19 @@
           <option value="stacked">Chords above lyrics</option>
           <option value="inline">Chords inline</option>
         </select>
+      </label>
+      <label>Lyric font size
+        <select id="screen-font-size">
+          <option value="">Default</option><option value="16">16 px</option><option value="18">18 px</option><option value="20">20 px</option><option value="24">24 px</option><option value="28">28 px</option><option value="32">32 px</option>
+        </select>
+      </label>
+      <label>Space between lyric lines
+        <select id="screen-line-spacing">
+          <option value="">Default</option><option value="0">0 px</option><option value="4">4 px</option><option value="8">8 px</option><option value="10">10 px</option><option value="14">14 px</option><option value="18">18 px</option><option value="24">24 px</option>
+        </select>
+      </label>
+      <label>Musician profile
+        <select id="screen-member-profile"><option value="">Choose a band member</option></select>
       </label>
       <label>Lighting
         <select id="screen-lighting">

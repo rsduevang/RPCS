@@ -9,12 +9,18 @@ Track feature requests and delivery versions in [GitHub Issues](https://github.c
 - The master selects a set list and advances or returns to a song.
 - Every connected slave screen changes to the same song in real time.
 - Songs are stored as ChordPro files, with a browser-based form to add a song by pasting ChordPro text or editing a new entry.
-- Import MIDI (`.mid`, `.midi`) and ChordPro (`.pro`, `.chopro`, `.cho`, or `.txt` containing ChordPro) files as editable drafts; imports never replace an existing song automatically.
+- Import plain-text OnSong (`.onsong`), MIDI (`.mid`, `.midi`), and ChordPro (`.pro`, `.chopro`, `.cho`, or `.txt` containing ChordPro) files as editable drafts; imports never replace an existing song automatically. OnSong titles, artist, key and section headings are converted, and chord lines above lyrics are aligned as inline chords when recognizable.
 - The library includes a searchable, alphabetic picker designed for hundreds of songs, with sorting by title or artist.
 - The editor can open a full-screen preview in the same chart layout intended for a slave display.
+- In the ChordPro source editor, select lyric lines and right-click to wrap them in section tags such as Chorus, Verse, Bridge, Intro, Outro, or Instrumental.
 - The master can choose Auto, Stage dark, or Bright room lighting for the slave preview; Auto currently falls back to stage-dark until a master sensor is connected.
 - The master page shows the current app version and an offline-readable changelog; the slave-style preview provides the same access.
 - The master can create and reorder set lists, choose the current song, and advance or go back; musician screens follow the active song.
+- Start a rehearsal on the master and invite band members using a six-digit PIN, a local join URL, or a QR code generated on the master; phones, tablets, and computers can join over the same Wi-Fi.
+- In Live mode, enable phone/tablet joining and share its separate PIN and QR code; joined devices follow the gig set's current song without starting rehearsal.
+- Musicians can submit instrument/voice notes from their browser; notes are saved immediately and remain separate from the shared chart. Private notes are visible only to that member, and public leader notes are visible to everyone.
+- Rehearsal notes can target lyric lines; musicians can edit or delete their own notes, and the band leader can add or remove notes for one member or everyone.
+- Band settings choose English or Danish for the master, rehearsal join, and musician pages.
 - Open `/screen/<screen-id>` on each musician display for the live, dark-stage chart view, version, changelog, and local reconnect status.
 - Each musician screen can locally select stacked or inline chords and follow the master's lighting choice or override it for that screen; those preferences persist in that browser.
 - Each musician has a profile (for example, `Bass`, `Drums`, `Lead vocal`) and a screen identity.
@@ -22,7 +28,7 @@ Track feature requests and delivery versions in [GitHub Issues](https://github.c
 - Song charts and set lists live on the master and are backed up as ordinary files.
 - The complete master/slave setup works with no internet connection, including song selection, charts, musician notes, and reconnects.
 - The master hosts the private Wi-Fi access point; slaves connect directly to that local network.
-- Software and song updates are transferred by USB from a separate computer. The master never needs internet access.
+- Normal use is fully offline. When internet is available, the master can manually check GitHub for a release and download its source archive to `data/updates/`; that archive can also be transferred to an offline master by USB.
 
 ## Suggested layout
 
@@ -41,7 +47,7 @@ The master is the source of truth for the active set and current song. Slaves re
 
 ## Offline operation and USB updates
 
-The master and slaves must not depend on internet access, cloud services, external DNS, hosted fonts, or third-party web assets to run. The master serves the app and song data locally over its own Wi-Fi access point. Rehearsals and gigs continue to work if the venue has no internet or its internet connection fails.
+The master and slaves must not depend on internet access, cloud services, external DNS, hosted fonts, or third-party web assets to run. The master serves the app and song data locally over Wi-Fi. Rehearsals and gigs continue to work if the venue has no internet or its internet connection fails. GitHub is contacted only when a leader explicitly selects **Check for updates** in Band settings.
 
 The master lighting setting supports Auto, Stage dark, and Bright room. Auto reads an IIO ambient-light value from `/sys/bus/iio/devices/iio:device*/in_illuminance_input`, or a custom sensor value file set with `RPCS_LIGHT_SENSOR_PATH`; if neither is readable, it safely uses Stage dark. The bright-room threshold defaults to 100 lux and can be set with `RPCS_BRIGHT_LUX_THRESHOLD`. A musician's per-screen override takes precedence over the master palette.
 
@@ -71,17 +77,21 @@ MIDI imports accept Standard MIDI format 0 and 1 files up to 16 MB. The chart pr
 
 ## Run the first song-library version
 
-The app uses Python 3.9 or newer's standard library and does not need internet access or third-party packages. On Windows, open PowerShell in the project folder; on macOS or Linux, open a terminal there.
+The app uses Python 3.9 or newer. Install its small QR-code dependency once on the computer that runs the master. The QR code is generated locally; the app does not contact an online QR service.
 
 ```bash
 # Windows
+py -3 -m pip install -r requirements.txt
 py -3 app.py
 
 # macOS or Linux
+python3 -m pip install -r requirements.txt
 python3 app.py
 ```
 
-For a laptop-only tryout, open `http://127.0.0.1:8000` in your browser. To try it from another device on the same trusted Wi-Fi network, open `http://<laptop-address>:8000` instead. The server stores ChordPro files in `data/songs/`; `data/` is excluded from Git so song files are not pushed with the application code. Set `RPCS_HOST`, `RPCS_PORT`, or `RPCS_DATA_DIR` to override the defaults.
+For a laptop-only tryout, open `http://127.0.0.1:8000` in your browser. To use the master from a phone, tablet, or computer on the same Wi-Fi, open `http://<laptop-address>:8000` on that device. The master page displays a rehearsal join URL and QR code when a session is active. The server stores ChordPro files in `data/songs/`; `data/` is excluded from Git so song files are not pushed with the application code. Set `RPCS_HOST`, `RPCS_PORT`, or `RPCS_DATA_DIR` to override the defaults.
+
+For an offline Raspberry Pi, install the package in `requirements.txt` before taking the Pi offline, or download its wheel and transfer it with the application over USB. Rehearsal, the local join page, and QR generation do not need internet access once installed.
 
 To check the main flow, select **New song**, paste this sample, preview it, and save it:
 

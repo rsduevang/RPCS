@@ -5,10 +5,16 @@ from __future__ import annotations
 import json
 import os
 import re
+import io
+import ipaddress
+import secrets
+import socket
 import tempfile
 import threading
 import time
 import unicodedata
+import urllib.request
+import urllib.error
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
@@ -23,6 +29,7 @@ CHANGELOG_FILE = ROOT / "CHANGELOG.md"
 STATE_FILE = DATA_DIR / "state.json"
 MAX_SONG_BYTES = 256 * 1024
 MAX_MIDI_BYTES = 16 * 1024 * 1024
+MAX_UPDATE_BYTES = 100 * 1024 * 1024
 SCREEN_SESSIONS: dict[str, float] = {}
 SCREEN_SESSIONS_LOCK = threading.Lock()
 ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{0,79}$")
@@ -34,6 +41,9 @@ STATIC_FILES = {
     "/static/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/static/screen.css": ("screen.css", "text/css; charset=utf-8"),
     "/static/screen.js": ("screen.js", "text/javascript; charset=utf-8"),
+    "/static/rehearsal.js": ("rehearsal.js", "text/javascript; charset=utf-8"),
+    "/static/rehearsal.css": ("rehearsal.css", "text/css; charset=utf-8"),
+    "/static/i18n.js": ("i18n.js", "text/javascript; charset=utf-8"),
 }
 
 
@@ -344,6 +354,36 @@ def app_version() -> str:
     return version or "0.1.0-dev"
 
 
+def latest_github_release() -> dict[str, object]:
+    request = urllib.request.Request(
+        "https://api.github.com/repos/rsduevang/RPCS/releases/latest",
+        headers={"Accept": "application/vnd.github+json", "User-Agent": "RPCS-local-updater"},
+    )
+    with urllib.request.urlopen(request, timeout=8) as response:
+        release = json.loads(response.read(2 * 1024 * 1024).decode("utf-8"))
+    tag = release.get("tag_name")
+    archive = release.get("zipball_url")
+    if not isinstance(tag, str) or not re.fullmatch(r"v?[A-Za-z0-9._-]{1,60}", tag):
+        raise SongError("GitHub returned an invalid release version.")
+    if not isinstance(archive, str) or not archive.startswith("https://api.github.com/repos/rsduevang/RPCS/zipball/"):
+        raise SongError("GitHub did not provide a valid source archive.")
+    current_parts = [int(value) for value in re.findall(r"\d+", app_version())[:3]]
+    latest_parts = [int(value) for value in re.findall(r"\d+", tag)[:3]]
+    current_parts += [0] * (3 - len(current_parts))
+    latest_parts += [0] * (3 - len(latest_parts))
+    current_is_dev = "dev" in app_version().lower()
+    latest_is_dev = "dev" in tag.lower()
+    available = latest_parts > current_parts or (latest_parts == current_parts and current_is_dev and not latest_is_dev)
+    return {
+        "current_version": app_version(),
+        "latest_version": tag,
+        "update_available": available,
+        "release_url": release.get("html_url", "https://github.com/rsduevang/RPCS/releases"),
+        "archive_url": archive,
+        "release_name": str(release.get("name") or tag)[:160],
+    }
+
+
 def changelog() -> dict[str, object]:
     entries: list[dict[str, object]] = []
     current = None
@@ -383,12 +423,60 @@ def load_state() -> dict[str, object]:
     if not isinstance(value, dict):
         value = {}
     setlists = value.get("setlists", [])
+    rehearsal = value.get("rehearsal", {})
+    if not isinstance(rehearsal, dict):
+        rehearsal = {}
+    band = value.get("band", {})
+    if not isinstance(band, dict):
+        band = {}
+    raw_kept = [item for item in rehearsal.get("kept", []) if isinstance(item, dict)] if isinstance(rehearsal.get("kept", []), list) else []
+    raw_pending = [item for item in rehearsal.get("pending", []) if isinstance(item, dict)] if isinstance(rehearsal.get("pending", []), list) else []
+    for note in raw_pending:
+        note.setdefault("visibility", "private")
+        note.setdefault("created_by", "member")
+        note.setdefault("kept_at", note.get("created_at", int(time.time())))
+    notes = raw_kept + raw_pending
+    for note in notes:
+        if note.get("visibility") not in ("private", "public"):
+            note["visibility"] = "public" if note.get("participant_id") == "all" else "private"
+        if note.get("visibility") == "public":
+            note["participant_id"] = "all"
+    members = []
+    raw_members = band.get("members", [])
+    if isinstance(raw_members, list):
+        for member in raw_members[:40]:
+            if not isinstance(member, dict):
+                continue
+            member_id = member.get("id")
+            name = re.sub(r"[\x00-\x1f\x7f]", "", str(member.get("name", ""))).strip()[:60]
+            instrument = re.sub(r"[\x00-\x1f\x7f]", "", str(member.get("instrument", ""))).strip()[:60]
+            if isinstance(member_id, str) and re.fullmatch(r"[A-Za-z0-9_-]{8,40}", member_id) and name and instrument:
+                members.append({"id": member_id, "name": name, "instrument": instrument, "sings": bool(member.get("sings", False))})
     return {
         "setlists": [item for item in setlists if isinstance(item, dict)] if isinstance(setlists, list) else [],
         "active_setlist_id": value.get("active_setlist_id"),
         "current_song_id": value.get("current_song_id"),
         "lighting_mode": value.get("lighting_mode") if value.get("lighting_mode") in ("auto", "stage-dark", "bright-room") else "auto",
         "revision": int(value.get("revision", 0)) if str(value.get("revision", 0)).isdigit() else 0,
+        "rehearsal": {
+            "active": bool(rehearsal.get("active", False)),
+            "pin": rehearsal.get("pin") if isinstance(rehearsal.get("pin"), str) and re.fullmatch(r"\d{6}", rehearsal["pin"]) else None,
+            "participants": [item for item in rehearsal.get("participants", []) if isinstance(item, dict)] if isinstance(rehearsal.get("participants", []), list) else [],
+            "pending": [],
+            "kept": notes,
+            "song_ids": [item for item in rehearsal.get("song_ids", []) if isinstance(item, str)] if isinstance(rehearsal.get("song_ids", []), list) else [],
+            "current_song_id": rehearsal.get("current_song_id") if isinstance(rehearsal.get("current_song_id"), str) else None,
+        },
+        "live_join": {
+            "active": bool(value.get("live_join", {}).get("active", False)) if isinstance(value.get("live_join", {}), dict) else False,
+            "pin": value.get("live_join", {}).get("pin") if isinstance(value.get("live_join", {}), dict) and isinstance(value.get("live_join", {}).get("pin"), str) and re.fullmatch(r"\d{6}", value.get("live_join", {}).get("pin", "")) else None,
+            "participants": [item for item in value.get("live_join", {}).get("participants", []) if isinstance(item, dict)] if isinstance(value.get("live_join", {}), dict) and isinstance(value.get("live_join", {}).get("participants", []), list) else [],
+        },
+        "band": {
+            "name": re.sub(r"[\x00-\x1f\x7f]", "", str(band.get("name", ""))).strip()[:100],
+            "language": band.get("language") if band.get("language") in ("en", "da") else "en",
+            "members": members,
+        },
     }
 
 
@@ -438,7 +526,94 @@ def live_state() -> dict[str, object]:
     except ValueError:
         threshold = 100.0
     palette = state["lighting_mode"] if state["lighting_mode"] != "auto" else ("bright-room" if lux is not None and lux >= threshold else "stage-dark")
-    return {**state, "song": song, "version": app_version(), "ambient_lux": lux, "lighting_palette": palette}
+    active_set = next((item for item in state["setlists"] if item.get("id") == state.get("active_setlist_id")), None)
+    set_song_ids = active_set.get("song_ids", []) if active_set else []
+    try:
+        set_index = set_song_ids.index(state.get("current_song_id"))
+    except ValueError:
+        set_index = -1
+    next_song = None
+    if 0 <= set_index < len(set_song_ids) - 1:
+        next_result = read_song(set_song_ids[set_index + 1])
+        if next_result is not None:
+            next_text, next_metadata = next_result
+            next_song = {"id": set_song_ids[set_index + 1], "text": next_text, **next_metadata}
+    gig_song = song
+    if state["rehearsal"]["active"]:
+        gig_song_id = state.get("current_song_id")
+        gig_result = read_song(gig_song_id) if isinstance(gig_song_id, str) else None
+        gig_song = {"id": gig_song_id, "text": gig_result[0], **gig_result[1]} if gig_result else None
+    return {
+        "setlists": state["setlists"],
+        "active_setlist_id": state["active_setlist_id"],
+        "current_song_id": state["current_song_id"],
+        "lighting_mode": state["lighting_mode"],
+        "revision": state["revision"],
+        "rehearsal_active": state["rehearsal"]["active"],
+        "band_name": state["band"]["name"],
+        "language": state["band"]["language"],
+        "gig_song": gig_song,
+        "next_song": next_song,
+        "set_position": {"current": set_index + 1 if set_index >= 0 else 0, "total": len(set_song_ids)},
+        "song": rehearsal_song(state) if state["rehearsal"]["active"] else song,
+        "version": app_version(),
+        "ambient_lux": lux,
+        "lighting_palette": palette,
+    }
+
+
+def participant_for_token(state: dict[str, object], token: object) -> dict[str, object] | None:
+    if not isinstance(token, str) or not re.fullmatch(r"[A-Za-z0-9_-]{32,64}", token):
+        return None
+    rehearsal = state["rehearsal"]
+    return next((person for person in rehearsal["participants"] if secrets.compare_digest(str(person.get("token", "")), token)), None)
+
+
+def live_participant_for_token(state: dict[str, object], token: object) -> dict[str, object] | None:
+    if not isinstance(token, str) or not re.fullmatch(r"[A-Za-z0-9_-]{32,64}", token):
+        return None
+    return next((person for person in state["live_join"]["participants"] if secrets.compare_digest(str(person.get("token", "")), token)), None)
+
+
+def notes_for_member(state: dict[str, object], member_id: str, song_id: object) -> list[dict[str, object]]:
+    if not song_id:
+        return []
+    return [
+        note for note in state["rehearsal"]["kept"]
+        if note.get("song_id") == song_id
+        and (note.get("participant_id") == member_id or note.get("visibility") == "public" or note.get("participant_id") == "all")
+    ]
+
+
+def rehearsal_song(state: dict[str, object]) -> dict[str, object] | None:
+    rehearsal = state["rehearsal"]
+    song_id = rehearsal["current_song_id"]
+    if not isinstance(song_id, str):
+        return None
+    result = read_song(song_id)
+    if result is None:
+        return None
+    text, metadata = result
+    return {"id": song_id, "text": text, **metadata}
+
+
+def local_join_url(host_header: str, join_path: str = "/rehearsal") -> str:
+    port = int(os.environ.get("RPCS_PORT", "8000"))
+    host = host_header.strip()
+    valid_host = bool(host and re.fullmatch(r"[A-Za-z0-9.\-\[\]:]+", host))
+    hostname = host.rsplit(":", 1)[0].strip("[]") if valid_host and ":" in host else host
+    if valid_host and hostname.lower() not in ("localhost", "127.0.0.1", "::1"):
+        return f"http://{host}{join_path}"
+    addresses = set()
+    try:
+        for result in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            address = result[4][0]
+            if ipaddress.ip_address(address).is_private and not address.startswith("127."):
+                addresses.add(address)
+    except OSError:
+        pass
+    address = sorted(addresses)[0] if addresses else "<master-ip>"
+    return f"http://{address}:{port}{join_path}"
 
 
 class RPCSHandler(BaseHTTPRequestHandler):
@@ -478,8 +653,21 @@ class RPCSHandler(BaseHTTPRequestHandler):
         if path == "/api/changelog":
             self.send_json(200, changelog())
             return
+        if path == "/api/update/check":
+            try:
+                self.send_json(200, latest_github_release())
+            except urllib.error.HTTPError as exc:
+                message = "No published GitHub release is available yet." if exc.code == 404 else f"GitHub update check failed (HTTP {exc.code})."
+                self.send_json(404 if exc.code == 404 else 502, {"error": message})
+            except SongError as exc:
+                self.send_json(502, {"error": str(exc)})
+            except (OSError, ValueError, json.JSONDecodeError) as exc:
+                self.send_json(502, {"error": f"Could not check GitHub for updates: {exc}"})
+            return
         if path in ("/api/live", "/api/setlists"):
-            screen_id = parse_qs(request.query).get("screen_id", [""])[0]
+            query = parse_qs(request.query)
+            screen_id = query.get("screen_id", [""])[0]
+            member_id = query.get("member_id", [""])[0]
             if re.fullmatch(r"[A-Za-z0-9._-]{1,48}", screen_id):
                 with SCREEN_SESSIONS_LOCK:
                     SCREEN_SESSIONS[screen_id] = time.time()
@@ -491,7 +679,62 @@ class RPCSHandler(BaseHTTPRequestHandler):
                 connected_screens = sorted(SCREEN_SESSIONS)
             state = live_state()
             state["connected_screens"] = connected_screens
+            if path == "/api/live" and any(member.get("id") == member_id for member in load_state()["band"]["members"]):
+                state["notes"] = notes_for_member(load_state(), member_id, (state.get("song") or {}).get("id"))
             self.send_json(200, state)
+            return
+        if path == "/api/live/join":
+            state = load_state()
+            live_join = state["live_join"]
+            self.send_json(200, {
+                "active": live_join["active"],
+                "pin": live_join["pin"],
+                "join_url": local_join_url(self.headers.get("Host", ""), "/rehearsal?mode=live"),
+                "participants": [{"id": person.get("id"), "name": person.get("name"), "instrument": person.get("instrument")} for person in live_join["participants"]],
+            })
+            return
+        if path == "/api/settings":
+            self.send_json(200, load_state()["band"])
+            return
+        if path == "/api/rehearsal/master":
+            state = load_state()
+            rehearsal = state["rehearsal"]
+            self.send_json(200, {
+                "active": rehearsal["active"],
+                "pin": rehearsal["pin"],
+                "join_url": local_join_url(self.headers.get("Host", "")),
+                "pending": rehearsal["pending"],
+                "kept": rehearsal["kept"],
+                "participants": [{"id": person.get("id"), "name": person.get("name"), "instrument": person.get("instrument")} for person in rehearsal["participants"]],
+                "song_ids": rehearsal["song_ids"],
+                "current_song_id": rehearsal["current_song_id"],
+                "song": rehearsal_song(state),
+            })
+            return
+        if path in ("/api/rehearsal/qr.svg", "/api/live/qr.svg"):
+            try:
+                import segno
+                is_live = path == "/api/live/qr.svg"
+                state = load_state()
+                pin = state["live_join"]["pin"] if is_live else state["rehearsal"]["pin"]
+                join_path = "/rehearsal?mode=live" if is_live else "/rehearsal"
+                url = local_join_url(self.headers.get("Host", ""), join_path)
+                if isinstance(pin, str) and re.fullmatch(r"\d{6}", pin):
+                    url = f"{url}&pin={pin}" if "?" in url else f"{url}?pin={pin}"
+                qr = segno.make(url, error="m")
+                buffer = io.BytesIO()
+                qr.save(buffer, kind="svg", scale=6, border=4, dark="#172435", light="#ffffff")
+            except ImportError:
+                message = "QR needs the Segno package. Install it with: py -3 -m pip install -r requirements.txt"
+                svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="360" height="180" viewBox="0 0 360 180"><rect width="100%" height="100%" rx="12" fill="#20252c"/><text x="180" y="72" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="18">QR code unavailable</text><text x="180" y="108" text-anchor="middle" fill="#c7d2df" font-family="sans-serif" font-size="12">{message}</text></svg>'''.encode("utf-8")
+                self.send_bytes(200, "image/svg+xml; charset=utf-8", svg)
+                return
+            except Exception as exc:
+                message = f"QR generation failed: {exc}"
+                svg = f'''<svg xmlns="http://www.w3.org/2000/svg" width="320" height="120" viewBox="0 0 320 120"><rect width="100%" height="100%" rx="12" fill="#20252c"/><text x="160" y="58" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-size="16">QR generation failed</text><text x="160" y="84" text-anchor="middle" fill="#c7d2df" font-family="sans-serif" font-size="11">Check the join link or restart RPCS.</text></svg>'''.encode("utf-8")
+                self.send_bytes(200, "image/svg+xml; charset=utf-8", svg)
+                return
+            self.send_bytes(200, "image/svg+xml; charset=utf-8", buffer.getvalue())
             return
         if path == "/api/songs":
             self.send_json(200, {"songs": list_songs()})
@@ -514,6 +757,9 @@ class RPCSHandler(BaseHTTPRequestHandler):
         if path == "/screen" or path.startswith("/screen/"):
             self.serve_static(WEB_DIR / "screen.html", "text/html; charset=utf-8")
             return
+        if path in ("/rehearsal", "/rehearsal/"):
+            self.serve_static(WEB_DIR / "rehearsal.html", "text/html; charset=utf-8")
+            return
         if path in STATIC_FILES:
             filename, content_type = STATIC_FILES[path]
             self.serve_static(WEB_DIR / filename, content_type)
@@ -530,6 +776,289 @@ class RPCSHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         request = urlsplit(self.path)
+        if request.path == "/api/update/download":
+            temp_name = None
+            try:
+                payload = self.read_json()
+                release = latest_github_release()
+                tag = release["latest_version"]
+                if payload.get("tag") != tag or not release["update_available"]:
+                    raise SongError("The latest release changed or this app is already up to date. Check for updates again.")
+                updates_dir = DATA_DIR / "updates"
+                updates_dir.mkdir(parents=True, exist_ok=True)
+                destination = updates_dir / f"RPCS-{tag}.zip"
+                if destination.exists():
+                    self.send_json(200, {"latest_version": tag, "file": str(destination.resolve()), "already_downloaded": True})
+                    return
+                archive_request = urllib.request.Request(str(release["archive_url"]), headers={"User-Agent": "RPCS-local-updater"})
+                total = 0
+                with urllib.request.urlopen(archive_request, timeout=30) as response:
+                    with tempfile.NamedTemporaryFile(mode="wb", dir=updates_dir, prefix=".download-", suffix=".tmp", delete=False) as archive:
+                        temp_name = archive.name
+                        while True:
+                            chunk = response.read(1024 * 1024)
+                            if not chunk:
+                                break
+                            total += len(chunk)
+                            if total > MAX_UPDATE_BYTES:
+                                raise SongError("The GitHub release archive is larger than 100 MB.")
+                            archive.write(chunk)
+                os.replace(temp_name, destination)
+            except urllib.error.HTTPError as exc:
+                if temp_name and os.path.exists(temp_name):
+                    os.unlink(temp_name)
+                self.send_json(502, {"error": f"GitHub download failed (HTTP {exc.code})."})
+                return
+            except SongError as exc:
+                if temp_name and os.path.exists(temp_name):
+                    os.unlink(temp_name)
+                self.send_json(400, {"error": str(exc)})
+                return
+            except (OSError, ValueError, json.JSONDecodeError) as exc:
+                if temp_name and os.path.exists(temp_name):
+                    os.unlink(temp_name)
+                self.send_json(502, {"error": f"Could not download the GitHub release: {exc}"})
+                return
+            self.send_json(200, {"latest_version": tag, "file": str(destination.resolve()), "already_downloaded": False})
+            return
+        if request.path == "/api/live/join":
+            try:
+                payload = self.read_json()
+                state = load_state()
+                live_join = state["live_join"]
+                action = payload.get("action")
+                if action == "start":
+                    live_join["active"] = True
+                    live_join["pin"] = f"{secrets.randbelow(900000) + 100000:06d}"
+                    live_join["participants"] = []
+                elif action == "stop":
+                    live_join["active"] = False
+                    live_join["pin"] = None
+                    live_join["participants"] = []
+                elif action == "join":
+                    pin = payload.get("pin")
+                    if not live_join["active"] or not live_join["pin"] or not isinstance(pin, str) or not secrets.compare_digest(pin, live_join["pin"]):
+                        self.send_json(403, {"error": "That live PIN is incorrect or live joining has ended."})
+                        return
+                    member = next((entry for entry in state["band"]["members"] if entry["id"] == payload.get("member_id")), None)
+                    if member is None:
+                        raise SongError("Choose a musician profile configured by the master.")
+                    live_join["participants"] = [person for person in live_join["participants"] if person.get("id") != member["id"]]
+                    participant = {"id": member["id"], "token": secrets.token_urlsafe(32), "name": member["name"], "instrument": member["instrument"], "sings": member["sings"]}
+                    live_join["participants"].append(participant)
+                    save_state(state)
+                    live_state_data = live_state()
+                    song = live_state_data["gig_song"]
+                    notes = notes_for_member(state, member["id"], (song or {}).get("id"))
+                    self.send_json(201, {"token": participant["token"], "participant": {"id": member["id"], "name": member["name"], "instrument": member["instrument"], "sings": member["sings"]}, "song": song, "notes": notes, "language": state["band"]["language"]})
+                    return
+                elif action == "state":
+                    participant = live_participant_for_token(state, payload.get("token"))
+                    if not live_join["active"] or participant is None:
+                        self.send_json(401, {"error": "Live joining ended. Ask the leader for the current QR code."})
+                        return
+                    live_state_data = live_state()
+                    song = live_state_data["gig_song"]
+                    notes = notes_for_member(state, participant["id"], (song or {}).get("id"))
+                    self.send_json(200, {"participant": {"id": participant["id"], "name": participant["name"], "instrument": participant["instrument"], "sings": participant.get("sings", False)}, "song": song, "notes": notes, "language": state["band"]["language"], "version": live_state_data["version"]})
+                    return
+                elif action == "leave":
+                    participant = live_participant_for_token(state, payload.get("token"))
+                    if participant:
+                        live_join["participants"] = [person for person in live_join["participants"] if person.get("id") != participant["id"]]
+                else:
+                    raise SongError("Unknown Live join action.")
+                state["revision"] = int(state["revision"]) + 1
+                save_state(state)
+            except SongError as exc:
+                self.send_json(400, {"error": str(exc)})
+                return
+            self.send_json(200, {"active": live_join["active"], "pin": live_join["pin"], "participants": [{"id": person.get("id"), "name": person.get("name"), "instrument": person.get("instrument")} for person in live_join["participants"]]})
+            return
+        if request.path == "/api/settings":
+            try:
+                payload = self.read_json()
+                name = re.sub(r"[\x00-\x1f\x7f]", "", str(payload.get("name", ""))).strip()[:100]
+                language = payload.get("language", "en")
+                if language not in ("en", "da"):
+                    raise SongError("Choose English or Danish.")
+                raw_members = payload.get("members", [])
+                if not isinstance(raw_members, list) or len(raw_members) > 40:
+                    raise SongError("Add up to 40 band members.")
+                members = []
+                used_ids = set()
+                for entry in raw_members:
+                    if not isinstance(entry, dict):
+                        continue
+                    member_name = re.sub(r"[\x00-\x1f\x7f]", "", str(entry.get("name", ""))).strip()[:60]
+                    instrument = re.sub(r"[\x00-\x1f\x7f]", "", str(entry.get("instrument", ""))).strip()[:60]
+                    member_id = entry.get("id")
+                    if not member_name or not instrument:
+                        continue
+                    if not isinstance(member_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{8,40}", member_id) or member_id in used_ids:
+                        member_id = secrets.token_hex(8)
+                    used_ids.add(member_id)
+                    members.append({"id": member_id, "name": member_name, "instrument": instrument, "sings": bool(entry.get("sings", False))})
+                state = load_state()
+                state["band"] = {"name": name, "language": language, "members": members}
+                state["revision"] = int(state["revision"]) + 1
+                save_state(state)
+            except SongError as exc:
+                self.send_json(400, {"error": str(exc)})
+                return
+            self.send_json(200, state["band"])
+            return
+        if request.path == "/api/rehearsal":
+            try:
+                payload = self.read_json()
+                state = load_state()
+                rehearsal = state["rehearsal"]
+                action = payload.get("action")
+                if action == "start":
+                    rehearsal["active"] = True
+                    rehearsal["pin"] = f"{secrets.randbelow(900000) + 100000:06d}"
+                    rehearsal["participants"] = []
+                elif action == "stop":
+                    rehearsal["active"] = False
+                    rehearsal["pin"] = None
+                    rehearsal["participants"] = []
+                elif action == "add-song":
+                    song_id = payload.get("song_id")
+                    if not isinstance(song_id, str) or read_song(song_id) is None:
+                        raise SongError("Choose a saved song first.")
+                    if song_id not in rehearsal["song_ids"]:
+                        rehearsal["song_ids"].append(song_id)
+                    rehearsal["current_song_id"] = song_id
+                elif action == "select-song":
+                    song_id = payload.get("song_id")
+                    if not isinstance(song_id, str) or song_id not in rehearsal["song_ids"]:
+                        raise SongError("Choose a song in the rehearsal list.")
+                    if read_song(song_id) is None:
+                        raise SongError("Song not found.")
+                    rehearsal["current_song_id"] = song_id
+                elif action in ("move-up", "move-down", "remove-song"):
+                    song_id = payload.get("song_id")
+                    if not isinstance(song_id, str) or song_id not in rehearsal["song_ids"]:
+                        raise SongError("Choose a song from the rehearsal list.")
+                    song_ids = rehearsal["song_ids"]
+                    index = song_ids.index(song_id)
+                    if action == "remove-song":
+                        song_ids.pop(index)
+                        if rehearsal["current_song_id"] == song_id:
+                            rehearsal["current_song_id"] = song_ids[min(index, len(song_ids) - 1)] if song_ids else None
+                    else:
+                        other = index + (-1 if action == "move-up" else 1)
+                        if 0 <= other < len(song_ids):
+                            song_ids[index], song_ids[other] = song_ids[other], song_ids[index]
+                elif action == "join":
+                    pin = payload.get("pin")
+                    if not rehearsal["active"] or not rehearsal["pin"] or not isinstance(pin, str) or not secrets.compare_digest(pin, rehearsal["pin"]):
+                        self.send_json(403, {"error": "That rehearsal PIN is incorrect or the session has ended."})
+                        return
+                    member = next((entry for entry in state["band"]["members"] if entry["id"] == payload.get("member_id")), None)
+                    if member is None:
+                        raise SongError("Choose a musician profile configured by the master.")
+                    if len(rehearsal["participants"]) >= 40:
+                        raise SongError("This rehearsal already has 40 connected musicians. Ask the master to restart the session.")
+                    participant = {"id": member["id"], "token": secrets.token_urlsafe(32), "name": member["name"], "instrument": member["instrument"], "sings": member["sings"]}
+                    rehearsal["participants"].append(participant)
+                    save_state(state)
+                    current_song = rehearsal_song(state)
+                    self.send_json(201, {"token": participant["token"], "participant": {"id": member["id"], "name": member["name"], "instrument": member["instrument"], "sings": member["sings"]}, "song": current_song, "notes": notes_for_member(state, participant["id"], (current_song or {}).get("id"))})
+                    return
+                elif action == "state":
+                    participant = participant_for_token(state, payload.get("token"))
+                    if not rehearsal["active"] or participant is None:
+                        self.send_json(401, {"error": "Your rehearsal session ended. Join again with the current PIN."})
+                        return
+                    current_song = rehearsal_song(state)
+                    self.send_json(200, {"song": current_song, "participant": {"id": participant["id"], "name": participant["name"], "instrument": participant["instrument"], "sings": participant.get("sings", False)}, "notes": notes_for_member(state, participant["id"], (current_song or {}).get("id"))})
+                    return
+                elif action == "submit":
+                    participant = participant_for_token(state, payload.get("token"))
+                    if not rehearsal["active"] or participant is None:
+                        self.send_json(401, {"error": "Your rehearsal session ended. Join again with the current PIN."})
+                        return
+                    song = rehearsal_song(state)
+                    if song is None:
+                        raise SongError("The master has not selected a current song yet.")
+                    note = str(payload.get("note", "")).strip()
+                    if not note or len(note) > 2000:
+                        raise SongError("Enter a note (up to 2,000 characters).")
+                    location = re.sub(r"[\x00-\x1f\x7f]", "", str(payload.get("location", "Whole song"))).strip()[:120] or "Whole song"
+                    created_at = int(time.time())
+                    submission = {"id": secrets.token_hex(8), "participant_id": participant["id"], "visibility": "private", "created_by": "member", "name": participant["name"], "instrument": participant["instrument"], "song_id": song["id"], "song_title": song["title"], "location": location, "note": note, "created_at": created_at, "kept_at": created_at}
+                    rehearsal["kept"].append(submission)
+                elif action == "edit":
+                    participant = participant_for_token(state, payload.get("token"))
+                    if not rehearsal["active"] or participant is None:
+                        self.send_json(401, {"error": "Your rehearsal session ended. Join again with the current PIN."})
+                        return
+                    note_id = payload.get("note_id")
+                    submission = next((item for item in rehearsal["kept"] if item.get("id") == note_id and item.get("participant_id") == participant["id"] and item.get("created_by") != "band-leader"), None)
+                    if submission is None:
+                        raise SongError("That note is no longer available to edit.")
+                    note = str(payload.get("note", "")).strip()
+                    if not note or len(note) > 2000:
+                        raise SongError("Enter a note (up to 2,000 characters).")
+                    location = re.sub(r"[\x00-\x1f\x7f]", "", str(payload.get("location", submission.get("location", "Whole song")))).strip()[:120] or "Whole song"
+                    submission["note"] = note
+                    submission["location"] = location
+                    submission["updated_at"] = int(time.time())
+                    submission["kept_at"] = submission["updated_at"]
+                elif action == "leader-add":
+                    member_id = payload.get("member_id")
+                    members = state["band"]["members"] if member_id == "all" else [entry for entry in state["band"]["members"] if entry["id"] == member_id]
+                    if not members:
+                        raise SongError("Choose a member configured in Band settings.")
+                    song_id = payload.get("song_id") or rehearsal.get("current_song_id")
+                    result = read_song(song_id) if isinstance(song_id, str) else None
+                    if result is None:
+                        raise SongError("Choose a current rehearsal song first.")
+                    _, song_metadata = result
+                    note = str(payload.get("note", "")).strip()
+                    if not note or len(note) > 2000:
+                        raise SongError("Enter a note (up to 2,000 characters).")
+                    location = re.sub(r"[\x00-\x1f\x7f]", "", str(payload.get("location", "Whole song"))).strip()[:120] or "Whole song"
+                    created_at = int(time.time())
+                    if member_id == "all":
+                        rehearsal["kept"].append({"id": secrets.token_hex(8), "participant_id": "all", "visibility": "public", "name": "All members", "instrument": "All parts", "song_id": song_id, "song_title": song_metadata["title"], "location": location, "note": note, "created_at": created_at, "kept_at": created_at, "created_by": "band-leader"})
+                    else:
+                        member = members[0]
+                        rehearsal["kept"].append({"id": secrets.token_hex(8), "participant_id": member["id"], "visibility": "private", "name": member["name"], "instrument": member["instrument"], "song_id": song_id, "song_title": song_metadata["title"], "location": location, "note": note, "created_at": created_at, "kept_at": created_at, "created_by": "band-leader"})
+                elif action == "delete":
+                    participant = participant_for_token(state, payload.get("token"))
+                    if not rehearsal["active"] or participant is None:
+                        self.send_json(401, {"error": "Your rehearsal session ended. Join again with the current PIN."})
+                        return
+                    note_id = payload.get("note_id")
+                    removed = False
+                    collection = rehearsal["kept"]
+                    match = next((item for item in collection if item.get("id") == note_id and item.get("participant_id") == participant["id"] and item.get("created_by") != "band-leader"), None)
+                    if match is not None:
+                        collection.remove(match)
+                        removed = True
+                    if not removed:
+                        raise SongError("That note is no longer available to delete.")
+                elif action == "leader-delete":
+                    note_id = payload.get("note_id")
+                    removed = False
+                    collection = rehearsal["kept"]
+                    match = next((item for item in collection if item.get("id") == note_id), None)
+                    if match is not None:
+                        collection.remove(match)
+                        removed = True
+                    if not removed:
+                        raise SongError("That note no longer exists.")
+                else:
+                    raise SongError("Unknown rehearsal action.")
+                state["revision"] = int(state["revision"]) + 1
+                save_state(state)
+            except SongError as exc:
+                self.send_json(400, {"error": str(exc)})
+                return
+            self.send_json(200, {"active": rehearsal["active"], "pin": rehearsal["pin"], "pending": rehearsal["pending"], "kept": rehearsal["kept"], "participants": [{"id": person.get("id"), "name": person.get("name"), "instrument": person.get("instrument")} for person in rehearsal["participants"]]})
+            return
         if request.path == "/api/import-midi":
             try:
                 try:
@@ -552,27 +1081,75 @@ class RPCSHandler(BaseHTTPRequestHandler):
         if request.path == "/api/setlists":
             try:
                 payload = self.read_json()
-                name = str(payload.get("name", "")).strip()
-                if not name or len(name) > 80:
-                    raise SongError("Enter a set-list name (up to 80 characters).")
                 state = load_state()
                 setlists = state["setlists"]
-                slug = song_id_for_title(name)
-                used = {item.get("id") for item in setlists}
-                setlist_id = slug
-                suffix = 2
-                while setlist_id in used:
-                    setlist_id = f"{slug}-{suffix}"
-                    suffix += 1
-                setlists.append({"id": setlist_id, "name": name, "song_ids": []})
-                state["active_setlist_id"] = setlist_id
-                state["current_song_id"] = None
+                action = payload.get("action", "create")
+                setlist_id = payload.get("setlist_id")
+                setlist = next((item for item in setlists if item.get("id") == setlist_id), None)
+                if action == "create":
+                    name = str(payload.get("name", "")).strip()
+                    if not name or len(name) > 80:
+                        raise SongError("Enter a set-list name (up to 80 characters).")
+                    slug = song_id_for_title(name)
+                    used = {item.get("id") for item in setlists}
+                    new_id = slug
+                    suffix = 2
+                    while new_id in used:
+                        new_id = f"{slug}-{suffix}"
+                        suffix += 1
+                    setlists.append({"id": new_id, "name": name, "song_ids": []})
+                    if payload.get("activate", True) or not state.get("active_setlist_id"):
+                        state["active_setlist_id"] = new_id
+                        state["current_song_id"] = None
+                elif action == "rename":
+                    name = str(payload.get("name", "")).strip()
+                    if setlist is None:
+                        raise SongError("Set list not found.")
+                    if not name or len(name) > 80:
+                        raise SongError("Enter a set-list name (up to 80 characters).")
+                    setlist["name"] = name
+                elif action == "delete":
+                    if setlist is None:
+                        raise SongError("Set list not found.")
+                    setlists.remove(setlist)
+                    if state.get("active_setlist_id") == setlist_id:
+                        state["active_setlist_id"] = setlists[0]["id"] if setlists else None
+                        state["current_song_id"] = (setlists[0].get("song_ids") or [None])[0] if setlists else None
+                elif action == "activate":
+                    if setlist is None:
+                        raise SongError("Set list not found.")
+                    state["active_setlist_id"] = setlist["id"]
+                    state["current_song_id"] = (setlist.get("song_ids") or [None])[0]
+                elif action == "add-song":
+                    song_id = payload.get("song_id")
+                    if setlist is None:
+                        raise SongError("Choose a set list first.")
+                    if not isinstance(song_id, str) or read_song(song_id) is None:
+                        raise SongError("Choose a saved song first.")
+                    if song_id not in setlist["song_ids"]:
+                        setlist["song_ids"].append(song_id)
+                elif action in ("remove-song", "move-up", "move-down"):
+                    song_id = payload.get("song_id")
+                    if setlist is None or song_id not in setlist.get("song_ids", []):
+                        raise SongError("Choose a song from this set list.")
+                    song_ids = setlist["song_ids"]
+                    index = song_ids.index(song_id)
+                    if action == "remove-song":
+                        song_ids.pop(index)
+                        if state.get("active_setlist_id") == setlist_id and state.get("current_song_id") == song_id:
+                            state["current_song_id"] = song_ids[min(index, len(song_ids) - 1)] if song_ids else None
+                    else:
+                        other = index + (-1 if action == "move-up" else 1)
+                        if 0 <= other < len(song_ids):
+                            song_ids[index], song_ids[other] = song_ids[other], song_ids[index]
+                else:
+                    raise SongError("Unknown set-list action.")
                 state["revision"] = int(state["revision"]) + 1
                 save_state(state)
             except SongError as exc:
                 self.send_json(400, {"error": str(exc)})
                 return
-            self.send_json(201, live_state())
+            self.send_json(201 if payload.get("action", "create") == "create" else 200, live_state())
             return
         if request.path == "/api/live":
             try:
@@ -616,7 +1193,7 @@ class RPCSHandler(BaseHTTPRequestHandler):
                         raise SongError("Choose a saved song first.")
                     if song_id not in active["song_ids"]:
                         active["song_ids"].append(song_id)
-                    if not state.get("current_song_id"):
+                    if payload.get("make_current") or not state.get("current_song_id"):
                         state["current_song_id"] = song_id
                 elif action in ("move-up", "move-down", "remove-song"):
                     song_id = payload.get("song_id")
@@ -675,6 +1252,48 @@ class RPCSHandler(BaseHTTPRequestHandler):
             self.send_json(400, {"error": str(exc)})
             return
         self.send_json(200, {"id": song_id, "text": text, **metadata})
+
+    def do_DELETE(self) -> None:
+        path = urlsplit(self.path).path
+        if not path.startswith("/api/songs/"):
+            self.send_json(404, {"error": "Not found."})
+            return
+        song_id = unquote(path.removeprefix("/api/songs/"))
+        try:
+            existing_path = song_path(song_id)
+            if not existing_path.is_file():
+                self.send_json(404, {"error": "Song not found."})
+                return
+            original_text = existing_path.read_text(encoding="utf-8")
+            previous_state = load_state()
+            state = load_state()
+            active_set = next((entry for entry in state["setlists"] if entry.get("id") == state.get("active_setlist_id")), None)
+            active_index = active_set.get("song_ids", []).index(song_id) if active_set and song_id in active_set.get("song_ids", []) else 0
+            rehearsal = state["rehearsal"]
+            rehearsal_index = rehearsal["song_ids"].index(song_id) if song_id in rehearsal["song_ids"] else 0
+            for setlist in state["setlists"]:
+                setlist["song_ids"] = [entry for entry in setlist.get("song_ids", []) if entry != song_id]
+            rehearsal["song_ids"] = [entry for entry in rehearsal["song_ids"] if entry != song_id]
+            if rehearsal.get("current_song_id") == song_id:
+                rehearsal["current_song_id"] = rehearsal["song_ids"][min(rehearsal_index, len(rehearsal["song_ids"]) - 1)] if rehearsal["song_ids"] else None
+            if state.get("current_song_id") == song_id:
+                state["current_song_id"] = active_set["song_ids"][min(active_index, len(active_set["song_ids"]) - 1)] if active_set and active_set["song_ids"] else None
+            rehearsal["kept"] = [note for note in rehearsal["kept"] if note.get("song_id") != song_id]
+            rehearsal["pending"] = [note for note in rehearsal["pending"] if note.get("song_id") != song_id]
+            state["revision"] = int(state["revision"]) + 1
+            save_state(state)
+            try:
+                existing_path.unlink()
+            except OSError:
+                save_state(previous_state)
+                raise
+        except SongError as exc:
+            self.send_json(400, {"error": str(exc)})
+            return
+        except OSError as exc:
+            self.send_json(500, {"error": f"Could not delete song: {exc}"})
+            return
+        self.send_json(200, {"deleted": song_id, "title": song_metadata(original_text)["title"]})
 
     def log_message(self, format_string: str, *args: object) -> None:
         print(f"[{self.log_date_time_string()}] {format_string % args}")

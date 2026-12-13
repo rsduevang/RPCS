@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101114">
+    <title>Join RPCS rehearsal</title>
+    <link rel="stylesheet" href="/static/screen.css">
+    <link rel="stylesheet" href="/static/rehearsal.css">
+    <script src="/static/i18n.js" defer></script>
+    <script src="/static/rehearsal.js" defer></script>
+  </head>
+  <body class="rehearsal-page">
+    <header class="screen-toolbar">
+      <div>
+        <p class="eyebrow">RPCS · <span id="rehearsal-band-name">Band rehearsal</span></p>
+        <span class="screen-identity">Join from this device</span>
+      </div>
+      <span id="rehearsal-connection" class="connection-status">Connecting…</span>
+    </header>
+    <main class="rehearsal-main">
+      <section id="join-panel" class="join-panel">
+        <p class="eyebrow">Same Wi-Fi as the master</p>
+        <h1>Join rehearsal</h1>
+        <p class="intro">Enter the PIN shown on the master screen. Once connected, you can follow the current song and send notes for your part.</p>
+        <form id="join-form">
+          <label>Who are you?<select id="join-member" name="member_id" required disabled><option value="">Loading band members…</option></select></label>
+          <label>Six-digit PIN<input name="pin" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
+          <button class="join-button" type="submit">Join rehearsal</button>
+        </form>
+        <p id="join-message" class="message" role="status"></p>
+      </section>
+      <section id="session-panel" class="session-panel" hidden>
+        <div class="participant-heading">
+          <div>
+            <p class="eyebrow">Connected as</p>
+            <h1 id="participant-label"></h1>
+          </div>
+          <button id="leave-session" type="button">Leave</button>
+        </div>
+        <p id="song-status" class="song-status" role="status">Waiting for the master to select a song…</p>
+        <details class="member-display-settings">
+          <summary>My chart display</summary>
+          <div class="member-display-controls">
+            <label>Lyric font size<select id="member-font-size"><option value="">Default</option><option value="16">16 px</option><option value="18">18 px</option><option value="20">20 px</option><option value="24">24 px</option><option value="28">28 px</option><option value="32">32 px</option></select></label>
+            <label>Space between lyric lines<select id="member-line-spacing"><option value="">Default</option><option value="0">0 px</option><option value="4">4 px</option><option value="8">8 px</option><option value="10">10 px</option><option value="14">14 px</option><option value="18">18 px</option><option value="24">24 px</option></select></label>
+          </div>
+        </details>
+        <article id="rehearsal-chart" class="chart-preview" aria-live="polite">
+          <div class="empty-preview">Waiting for the master to select a song…</div>
+        </article>
+        <section class="note-entry" aria-labelledby="note-heading">
+          <h2 id="note-heading">Notes for your part</h2>
+          <p>Choose a lyric line or section so the master knows exactly where your cue belongs.</p>
+          <form id="note-form">
+            <label for="note-location">Where in the song?<select id="note-location" required><option value="Whole song">Whole song</option></select></label>
+            <label class="visually-hidden" for="note-text">Your rehearsal note</label>
+            <textarea id="note-text" maxlength="2000" rows="4" placeholder="Example: add a harmony on the last chorus…" required></textarea>
+            <div class="note-actions"><span id="note-message" class="message" role="status"></span><button id="cancel-note-edit" class="join-button note-cancel" type="button" hidden>Cancel edit</button><button id="submit-note" class="join-button" type="submit">Save private note</button></div>
+          </form>
+          <h3 class="my-notes-heading">Your rehearsal notes</h3>
+          <div id="my-notes" class="my-notes"></div>
+        </section>
+      </section>
+    </main>
+  </body>
+</html>

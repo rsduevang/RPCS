@@ -19,11 +19,47 @@ const changelogVersion = document.querySelector("#changelog-version");
 const appVersionBadge = document.querySelector("#app-version");
 const slaveVersionBadge = document.querySelector("#slave-version");
 const chordproInput = document.querySelector("#chordpro");
+const sectionTagMenu = document.querySelector("#section-tag-menu");
 const midiImportDetails = document.querySelector("#midi-import-details");
 const midiImportSummary = document.querySelector("#midi-import-summary");
 const midiTrackDetails = document.querySelector("#midi-track-details");
 const midiNoteDetails = document.querySelector("#midi-note-details");
 const activeSetlistSelect = document.querySelector("#active-setlist");
+const liveJoinInvite = document.querySelector("#live-join-invite");
+const liveJoinToggle = document.querySelector("#live-join-toggle");
+const liveJoinUrl = document.querySelector("#live-join-url");
+const liveJoinPin = document.querySelector("#live-join-pin");
+const liveJoinQr = document.querySelector("#live-join-qr");
+const liveJoinStatus = document.querySelector("#live-join-status");
+const rehearsalToggle = document.querySelector("#rehearsal-toggle");
+const rehearsalMasterStatus = document.querySelector("#rehearsal-master-status");
+const rehearsalInvite = document.querySelector("#rehearsal-invite");
+const rehearsalSongControls = document.querySelector("#rehearsal-song-controls");
+const rehearsalSongSelect = document.querySelector("#rehearsal-song-select");
+const rehearsalJoinUrl = document.querySelector("#rehearsal-join-url");
+const rehearsalPin = document.querySelector("#rehearsal-pin");
+const rehearsalQr = document.querySelector("#rehearsal-qr");
+const rehearsalRoster = document.querySelector("#rehearsal-roster");
+const rehearsalKept = document.querySelector("#rehearsal-kept");
+const rehearsalKeptCount = document.querySelector("#rehearsal-kept-count");
+const liveFocusTitle = document.querySelector("#live-focus-title");
+const liveFocusMeta = document.querySelector("#live-focus-meta");
+const liveFocusChart = document.querySelector("#live-focus-chart");
+const rehearsalMasterChart = document.querySelector("#rehearsal-master-chart");
+const rehearsalChartTitle = document.querySelector("#rehearsal-chart-title");
+const bandNameLabel = document.querySelector("#band-name");
+const bandMembersList = document.querySelector("#band-members");
+const bandSettingsDialog = document.querySelector("#band-settings-dialog");
+const leaderNoteMember = document.querySelector("#leader-note-member");
+const masterModeSelect = document.querySelector("#master-mode-select");
+const liveView = document.querySelector("#live-view");
+const rehearsalView = document.querySelector("#rehearsal-view");
+const songsView = document.querySelector("#songs-view");
+const setlistsView = document.querySelector("#setlists-view");
+const manageSetlistSelect = document.querySelector("#manage-setlist-select");
+const managedSetlistSongs = document.querySelector("#managed-setlist-songs");
+const songTargetSetlist = document.querySelector("#song-target-setlist");
+const rehearsalTargetSetlist = document.querySelector("#rehearsal-target-setlist");
 const liveSongSelect = document.querySelector("#live-song-select");
 const liveStatus = document.querySelector("#live-status");
 const addOpenSongButton = document.querySelector("#add-open-song");
@@ -33,6 +69,7 @@ const slaveLightingMode = document.querySelector("#slave-lighting-mode");
 const lightingStatus = document.querySelector("#lighting-status");
 const newSongButton = document.querySelector("#new-song");
 const saveButton = document.querySelector("#save-song");
+const deleteSongButton = document.querySelector("#delete-song");
 const saveStatus = document.querySelector("#save-status");
 const WORKSPACE_STORAGE_KEY = "rpcs.masterWorkspace";
 const validationMessage = document.querySelector("#validation-message");
@@ -43,6 +80,11 @@ let songs = [];
 let activeSongId = null;
 let isNewSong = false;
 let pickerLetter = "";
+let pickerPurpose = "editor";
+let lastLiveChartKey = "";
+let lastRehearsalChartKey = "";
+let returnToRehearsalAfterSave = false;
+let bandSettings = { name: "", members: [] };
 
 function parseMetadata(text) {
   const metadata = { title: "", artist: "", key: "" };
@@ -62,10 +104,70 @@ function setSaveStatus(message, kind = "") {
   saveStatus.dataset.kind = kind;
 }
 
+function setMasterMode(mode) {
+  const selected = ["live", "rehearsal", "songs", "setlists"].includes(mode) ? mode : "live";
+  document.body.classList.remove("master-mode-live", "master-mode-rehearsal", "master-mode-songs", "master-mode-setlists");
+  document.body.classList.add(`master-mode-${selected}`);
+  masterModeSelect.value = selected;
+  liveView.hidden = selected !== "live";
+  rehearsalView.hidden = selected !== "rehearsal";
+  songsView.hidden = selected !== "songs";
+  setlistsView.hidden = selected !== "setlists";
+  document.querySelector("#workspace-title").textContent = selected === "live"
+    ? "Live"
+    : selected === "rehearsal"
+      ? "Rehearsal"
+      : selected === "setlists"
+        ? "Setlists"
+        : (activeSongId || isNewSong ? workspaceTitle.textContent : "Song library");
+  try { localStorage.setItem("rpcs.masterMode", selected); } catch { /* Keep the current mode for this page session. */ }
+  if (selected === "songs" && chordproInput.value) renderPreview(chordproInput.value);
+}
+
 function setEditorEnabled(enabled) {
   chordproInput.disabled = !enabled;
+  if (!enabled) sectionTagMenu.hidden = true;
   previewButton.disabled = !enabled;
   saveButton.disabled = !enabled;
+  deleteSongButton.disabled = !enabled || isNewSong || !activeSongId;
+}
+
+let sectionTagSelection = null;
+
+function showSectionTagMenu(event) {
+  if (chordproInput.disabled || chordproInput.selectionStart === chordproInput.selectionEnd) return;
+  event.preventDefault();
+  sectionTagSelection = { start: chordproInput.selectionStart, end: chordproInput.selectionEnd };
+  sectionTagMenu.hidden = false;
+  const menuWidth = sectionTagMenu.offsetWidth;
+  const menuHeight = sectionTagMenu.offsetHeight;
+  sectionTagMenu.style.left = `${Math.max(8, Math.min(event.clientX, window.innerWidth - menuWidth - 8))}px`;
+  sectionTagMenu.style.top = `${Math.max(8, Math.min(event.clientY, window.innerHeight - menuHeight - 8))}px`;
+  sectionTagMenu.querySelector("[role=menuitem]")?.focus();
+}
+
+function addSectionTagsToSelection(sectionName) {
+  const source = chordproInput.value;
+  const selectionStart = sectionTagSelection?.start ?? chordproInput.selectionStart;
+  const selectionEnd = sectionTagSelection?.end ?? chordproInput.selectionEnd;
+  sectionTagMenu.hidden = true;
+  sectionTagSelection = null;
+  if (selectionStart === selectionEnd) {
+    chordproInput.focus();
+    return;
+  }
+
+  const selectedLastChar = Math.max(selectionStart, selectionEnd - 1);
+  const blockStart = source.lastIndexOf("\n", selectionStart - 1) + 1;
+  const nextNewline = source.indexOf("\n", selectedLastChar);
+  const blockEnd = nextNewline < 0 ? source.length : nextNewline;
+  const selectedLines = source.slice(blockStart, blockEnd);
+  const safeSectionName = sectionName.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+  if (!selectedLines.trim() || !safeSectionName) return;
+  const replacement = `{start_of_${safeSectionName}}\n${selectedLines}\n{end_of_${safeSectionName}}`;
+  chordproInput.setRangeText(replacement, blockStart, blockEnd, "select");
+  chordproInput.dispatchEvent(new Event("input", { bubbles: true }));
+  chordproInput.focus();
 }
 
 function renderSongList() {
@@ -132,9 +234,22 @@ function makePickerButton(song) {
   meta.className = "picker-song-meta";
   meta.textContent = [song.artist, song.key ? `Key ${song.key}` : ""].filter(Boolean).join(" · ");
   button.append(title, meta);
-  button.addEventListener("click", () => {
+  button.addEventListener("click", async () => {
     songPickerDialog.close();
-    openSong(song.id);
+    if (pickerPurpose === "rehearsal") {
+      try {
+        await requestJson("/api/rehearsal", { method: "POST", body: JSON.stringify({ action: "add-song", song_id: song.id }) });
+        await refreshRehearsalMaster();
+      } catch (error) { rehearsalMasterStatus.textContent = error.message; }
+    } else if (pickerPurpose === "live") {
+      try {
+        const data = await requestJson("/api/live", { method: "POST", body: JSON.stringify({ action: "add-song", song_id: song.id, make_current: true }) });
+        renderLiveState(data);
+        setMasterMode("live");
+      } catch (error) { liveStatus.textContent = error.message; }
+    } else if (pickerPurpose === "manage-setlist") {
+      await updateSetlist("add-song", { setlist_id: manageSetlistSelect.value, song_id: song.id });
+    } else openSong(song.id);
   });
   item.append(button);
   return item;
@@ -175,7 +290,8 @@ function renderSongPicker() {
   for (const song of filtered) pickerSongList.append(makePickerButton(song));
 }
 
-function openSongPicker() {
+function openSongPicker(purpose = "editor") {
+  pickerPurpose = purpose;
   pickerSearchInput.value = searchInput.value;
   pickerLetter = "";
   renderSongPicker();
@@ -188,7 +304,17 @@ async function requestJson(url, options = {}) {
     ...options,
     headers: { "Content-Type": "application/json", ...(options.headers || {}) },
   });
-  const result = await response.json();
+  const contentType = response.headers.get("content-type") || "";
+  if (!contentType.toLowerCase().includes("application/json")) {
+    const body = await response.text();
+    if (options.method === "DELETE" && (response.status === 405 || response.status === 501 || /<!doctype html|<html/i.test(body))) {
+      throw new Error("This RPCS server has not loaded song deletion yet. Stop it with Ctrl+C, then restart it with `py -3 app.py` and try again.");
+    }
+    throw new Error(`RPCS returned a non-JSON response (HTTP ${response.status}). Restart the local server and try again.`);
+  }
+  let result;
+  try { result = await response.json(); }
+  catch { throw new Error(`RPCS returned invalid JSON (HTTP ${response.status}). Restart the local server and try again.`); }
   if (!response.ok) throw new Error(result.error || `Request failed (${response.status}).`);
   return result;
 }
@@ -218,7 +344,7 @@ async function openSong(songId) {
     setEditorEnabled(true);
     renderSongList();
     addOpenSongButton.disabled = false;
-    rememberSavedSong(song.id);
+    rememberSavedSong(song.id, song.text);
     renderPreview(song.text);
   } catch (error) {
     setSaveStatus(error.message, "error");
@@ -239,9 +365,9 @@ function startNewSong() {
   chordproInput.focus();
 }
 
-function rememberSavedSong(songId) {
+function rememberSavedSong(songId, text = chordproInput.value) {
   try {
-    localStorage.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify({ type: "song", id: songId }));
+    localStorage.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify({ type: "song", id: songId, text }));
   } catch { /* Local recovery is optional when browser storage is unavailable. */ }
 }
 
@@ -257,9 +383,15 @@ function restoreWorkspace() {
     saved = JSON.parse(localStorage.getItem(WORKSPACE_STORAGE_KEY) || "null");
   } catch { return; }
   if (!saved || typeof saved !== "object") return;
-  if (saved.type === "song" && songs.some((song) => song.id === saved.id)) {
-    openSong(saved.id);
-    return;
+  if (saved.type === "song") {
+    if (songs.some((song) => song.id === saved.id)) {
+      openSong(saved.id);
+      return;
+    }
+    // Keep the last chart visible if the library changed or its ID is unavailable.
+    if (typeof saved.text === "string" && saved.text.length <= 256 * 1024) {
+      saved = { type: "draft", text: saved.text, songId: null };
+    }
   }
   if (saved.type === "draft" && typeof saved.text === "string" && saved.text.length <= 256 * 1024) {
     activeSongId = typeof saved.songId === "string" && songs.some((song) => song.id === saved.songId) ? saved.songId : null;
@@ -309,39 +441,29 @@ function renderLyricLine(lineText, chorus) {
   return line;
 }
 
-function renderPreview(text) {
+function renderChartInto(target, text, emptyMessage) {
   const metadata = parseMetadata(text);
-  preview.replaceChildren();
-  metaChips.replaceChildren();
-
-  for (const value of [metadata.artist, metadata.key ? `Key ${metadata.key}` : ""]) {
-    if (!value) continue;
-    const chip = document.createElement("span");
-    chip.className = "meta-chip";
-    chip.textContent = value;
-    metaChips.append(chip);
-  }
+  target.replaceChildren();
 
   if (!text.trim()) {
     const empty = document.createElement("div");
     empty.className = "empty-preview";
-    empty.textContent = "Add ChordPro text to preview the chart.";
-    preview.append(empty);
-    syncSlavePreview();
-    return;
+    empty.textContent = emptyMessage;
+    target.append(empty);
+    return metadata;
   }
 
   if (metadata.title) {
     const title = document.createElement("h4");
     title.className = "chart-title";
     title.textContent = metadata.title;
-    preview.append(title);
+    target.append(title);
   }
   if (metadata.artist) {
     const artist = document.createElement("p");
     artist.className = "chart-artist";
     artist.textContent = metadata.artist;
-    preview.append(artist);
+    target.append(artist);
   }
 
   let chorus = false;
@@ -355,26 +477,63 @@ function renderPreview(text) {
         const label = document.createElement("div");
         label.className = "chart-section-label";
         label.textContent = "Chorus";
-        preview.append(label);
+        target.append(label);
       } else if (["eoc", "end_of_chorus"].includes(name)) {
         chorus = false;
       } else if (name.startsWith("start_of_") && name !== "start_of_chorus") {
         const label = document.createElement("div");
         label.className = "chart-section-label";
         label.textContent = name.slice("start_of_".length).replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
-        preview.append(label);
+        target.append(label);
       } else if (["c", "comment"].includes(name) && value) {
         const comment = document.createElement("div");
         comment.className = "chart-comment";
         comment.textContent = value;
-        preview.append(comment);
+        target.append(comment);
       }
       continue;
     }
     if (/^\s*\{[^}]*\}\s*$/.test(rawLine)) continue;
-    preview.append(renderLyricLine(rawLine, chorus));
+    target.append(renderLyricLine(rawLine, chorus));
+  }
+  return metadata;
+}
+
+function renderPreview(text) {
+  const metadata = renderChartInto(preview, text, "Add ChordPro text to preview the chart.");
+  metaChips.replaceChildren();
+  for (const value of [metadata.artist, metadata.key ? `Key ${metadata.key}` : ""]) {
+    if (!value) continue;
+    const chip = document.createElement("span");
+    chip.className = "meta-chip";
+    chip.textContent = value;
+    metaChips.append(chip);
   }
   syncSlavePreview();
+}
+
+function renderMasterChart(target, song, emptyMessage, previousKey) {
+  const text = song?.text || "";
+  const key = `${song?.id || ""}\u0000${text}`;
+  if (key !== previousKey) renderChartInto(target, text, emptyMessage);
+  return key;
+}
+
+function updateMasterCharts(liveSong, rehearsalSong) {
+  const song = liveSong;
+  const title = song?.title || "Waiting for a song";
+  liveFocusTitle.textContent = title;
+  liveFocusMeta.textContent = [song?.artist, song?.key ? `Key ${song.key}` : ""].filter(Boolean).join(" · ");
+  const position = liveState?.set_position;
+  const next = liveState?.next_song?.title || "End of set";
+  document.querySelector("#live-set-context").textContent = position?.total
+    ? `Set ${position.current || "—"} of ${position.total} · Next: ${next}`
+    : "No active set list";
+  lastLiveChartKey = renderMasterChart(liveFocusChart, song, "Select a song from the set list.", lastLiveChartKey);
+  if (rehearsalSong !== undefined) {
+    rehearsalChartTitle.textContent = rehearsalSong?.title || "";
+    lastRehearsalChartKey = renderMasterChart(rehearsalMasterChart, rehearsalSong, "Choose or add a song to the rehearsal.", lastRehearsalChartKey);
+  }
 }
 
 function syncSlavePreview() {
@@ -485,17 +644,51 @@ async function saveSong() {
     await refreshSongs();
     activeSongId = result.id;
     isNewSong = false;
-    rememberSavedSong(result.id);
+    rememberSavedSong(result.id, result.text);
     workspaceTitle.textContent = result.title;
     validationMessage.textContent = "";
     setSaveStatus("Saved");
+    setEditorEnabled(true);
     renderSongList();
     addOpenSongButton.disabled = false;
     renderPreview(result.text);
+    if (returnToRehearsalAfterSave) {
+      returnToRehearsalAfterSave = false;
+      setMasterMode("rehearsal");
+    }
   } catch (error) {
     setSaveStatus(error.message, "error");
   } finally {
     saveButton.disabled = false;
+  }
+}
+
+async function deleteSong() {
+  if (!activeSongId || isNewSong) return;
+  const song = songs.find((entry) => entry.id === activeSongId);
+  const title = song?.title || workspaceTitle.textContent || "this song";
+  const hasUnsavedChanges = saveStatus.textContent === "Unsaved changes";
+  const unsavedWarning = hasUnsavedChanges ? " Unsaved edits in the editor will also be lost." : "";
+  if (!window.confirm(`Delete “${title}” from the song library? It will also be removed from set lists and the rehearsal list, and its attached notes will be deleted.${unsavedWarning} This cannot be undone.`)) return;
+  deleteSongButton.disabled = true;
+  setSaveStatus("Deleting…");
+  try {
+    await requestJson(`/api/songs/${encodeURIComponent(activeSongId)}`, { method: "DELETE" });
+    try { localStorage.removeItem(WORKSPACE_STORAGE_KEY); } catch { /* The deleted song will be ignored on restore. */ }
+    activeSongId = null;
+    isNewSong = false;
+    chordproInput.value = "";
+    workspaceTitle.textContent = "Choose a song or create one";
+    validationMessage.textContent = "";
+    addOpenSongButton.disabled = true;
+    setEditorEnabled(false);
+    setSaveStatus("Song deleted");
+    renderPreview("");
+    await refreshSongs();
+    await refreshRehearsalMaster();
+  } catch (error) {
+    setSaveStatus(error.message, "error");
+    deleteSongButton.disabled = false;
   }
 }
 
@@ -518,6 +711,21 @@ function renderLiveState(data) {
     option.selected = setlist.id === data.active_setlist_id;
     activeSetlistSelect.append(option);
   }
+  for (const select of [manageSetlistSelect, songTargetSetlist, rehearsalTargetSetlist]) {
+    const previous = select.value;
+    select.replaceChildren();
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = setlists.length ? "Choose a set list" : "No set lists yet";
+    select.append(placeholder);
+    for (const setlist of setlists) {
+      const option = document.createElement("option");
+      option.value = setlist.id;
+      option.textContent = `${setlist.name} (${setlist.song_ids.length})`;
+      select.append(option);
+    }
+    select.value = setlists.some((setlist) => setlist.id === previous) ? previous : data.active_setlist_id || "";
+  }
   const active = setlists.find((setlist) => setlist.id === data.active_setlist_id);
   const connectedCount = data.connected_screens?.length || 0;
   liveSongSelect.replaceChildren();
@@ -532,13 +740,84 @@ function renderLiveState(data) {
     }
   }
   const hasSelection = Boolean(active && liveSongSelect.value);
+  updateMasterCharts(data.gig_song || data.song);
   for (const id of ["move-song-up", "move-song-down", "remove-set-song"]) document.querySelector(`#${id}`).disabled = !hasSelection;
   for (const id of ["previous-song", "next-song"]) document.querySelector(`#${id}`).disabled = !active?.song_ids.length;
   document.querySelector("#new-setlist").disabled = false;
-  document.querySelector("#add-open-song").disabled = !activeSongId || !active;
+  addOpenSongButton.disabled = !active;
+  document.querySelector("#song-add-to-setlist").disabled = !activeSongId || !songTargetSetlist.value;
+  document.querySelector("#rehearsal-add-to-setlist").disabled = !rehearsalSongSelect.value || !rehearsalTargetSetlist.value;
+  renderSetlistManager();
   liveStatus.textContent = data.song
     ? `Now playing: ${data.song.title} · ${connectedCount} musician screen${connectedCount === 1 ? "" : "s"} connected`
     : active ? `${active.name} · ${active.song_ids.length} songs · ${connectedCount} screens connected · choose a song` : `Create a set to control the musician screens · ${connectedCount} screens connected`;
+}
+
+function renderSetlistManager() {
+  if (!liveState) return;
+  const setlist = liveState.setlists.find((entry) => entry.id === manageSetlistSelect.value);
+  managedSetlistSongs.replaceChildren();
+  const hasSetlist = Boolean(setlist);
+  for (const id of ["rename-setlist", "delete-setlist", "activate-managed-setlist", "add-managed-song"]) {
+    document.querySelector(`#${id}`).disabled = !hasSetlist || (id === "activate-managed-setlist" && setlist?.id === liveState.active_setlist_id);
+  }
+  if (!setlist) {
+    document.querySelector("#setlist-manager-status").textContent = "Create a set list or choose one from the menu.";
+    return;
+  }
+  document.querySelector("#setlist-manager-status").textContent = `${setlist.name} · ${setlist.song_ids.length} song${setlist.song_ids.length === 1 ? "" : "s"}${setlist.id === liveState.active_setlist_id ? " · Active in Live" : ""}`;
+  if (!setlist.song_ids.length) {
+    const empty = document.createElement("li");
+    empty.className = "managed-setlist-empty";
+    empty.textContent = "No songs yet. Add songs from the library.";
+    managedSetlistSongs.append(empty);
+  }
+  for (const [index, songId] of setlist.song_ids.entries()) {
+    const song = songs.find((entry) => entry.id === songId);
+    const item = document.createElement("li");
+    item.className = "managed-setlist-item";
+    const position = document.createElement("span");
+    position.className = "managed-setlist-position";
+    position.textContent = String(index + 1);
+    const title = document.createElement("span");
+    title.className = "managed-setlist-title";
+    title.textContent = song?.title || songId;
+    const meta = document.createElement("span");
+    meta.className = "managed-setlist-meta";
+    meta.textContent = song?.artist || "";
+    item.append(position, title, meta);
+    for (const [label, action, disabled] of [["↑", "move-up", index === 0], ["↓", "move-down", index === setlist.song_ids.length - 1]]) {
+      const move = document.createElement("button");
+      move.type = "button";
+      move.className = "button button-quiet managed-setlist-move";
+      move.textContent = label;
+      move.disabled = disabled;
+      move.setAttribute("aria-label", `${action === "move-up" ? "Move" : "Move"} ${title.textContent} ${action === "move-up" ? "up" : "down"}`);
+      move.addEventListener("click", () => updateSetlist(action, { setlist_id: setlist.id, song_id: songId }));
+      item.append(move);
+    }
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "button button-quiet managed-setlist-remove";
+    remove.textContent = "Remove";
+    remove.addEventListener("click", () => updateSetlist("remove-song", { setlist_id: setlist.id, song_id: songId }));
+    item.append(remove);
+    managedSetlistSongs.append(item);
+  }
+}
+
+async function updateSetlist(action, values = {}) {
+  const selectedBefore = values.setlist_id || manageSetlistSelect.value;
+  try {
+    const data = await requestJson("/api/setlists", { method: "POST", body: JSON.stringify({ action, ...values }) });
+    renderLiveState(data);
+    const selectedAfter = action === "create" ? data.active_setlist_id : selectedBefore;
+    if (data.setlists.some((entry) => entry.id === selectedAfter)) manageSetlistSelect.value = selectedAfter;
+    renderSetlistManager();
+  } catch (error) {
+    document.querySelector("#setlist-manager-status").textContent = error.message;
+    rehearsalMasterStatus.textContent = error.message;
+  }
 }
 
 async function refreshLiveState() {
@@ -546,9 +825,266 @@ async function refreshLiveState() {
     const data = await requestJson("/api/live");
     renderLiveState(data);
     applySlaveLighting(data.lighting_mode || "auto", false, data.lighting_palette);
+    refreshRehearsalMaster();
+    refreshLiveJoin();
   } catch (error) {
     liveStatus.textContent = `Live controls unavailable: ${error.message}`;
   }
+}
+
+async function refreshLiveJoin() {
+  try {
+    const data = await requestJson("/api/live/join");
+    liveJoinInvite.hidden = !data.active;
+    liveJoinToggle.textContent = data.active ? "Stop phone/tablet join" : "Enable phone/tablet join";
+    liveJoinToggle.classList.toggle("button-danger", data.active);
+    if (data.active) {
+      liveJoinUrl.href = data.join_url;
+      liveJoinUrl.textContent = data.join_url;
+      liveJoinPin.textContent = data.pin || "------";
+      liveJoinQr.src = `/api/live/qr.svg?session=${encodeURIComponent(data.pin || "")}`;
+      const connected = data.participants?.length ? data.participants.map((member) => `${member.name} (${member.instrument})`).join(", ") : "No phones connected yet.";
+      liveJoinStatus.textContent = `Join on the same Wi-Fi · ${connected}`;
+    }
+  } catch (error) {
+    liveJoinStatus.textContent = `Live join unavailable: ${error.message}`;
+  }
+}
+
+liveJoinToggle.addEventListener("click", async () => {
+  liveJoinToggle.disabled = true;
+  try {
+    const current = await requestJson("/api/live/join");
+    await requestJson("/api/live/join", { method: "POST", body: JSON.stringify({ action: current.active ? "stop" : "start" }) });
+    await refreshLiveJoin();
+  } catch (error) { liveJoinStatus.textContent = error.message; }
+  finally { liveJoinToggle.disabled = false; }
+});
+
+function renderRehearsalNotes(container, notes) {
+  container.replaceChildren();
+  if (!notes.length) {
+    const empty = document.createElement("p");
+    empty.className = "rehearsal-empty";
+    empty.textContent = "No member notes have been added yet.";
+    container.append(empty);
+    return;
+  }
+  for (const note of [...notes].reverse()) {
+    const card = document.createElement("article");
+    card.className = "rehearsal-note-card";
+    const heading = document.createElement("strong");
+    heading.textContent = note.visibility === "public"
+      ? "Public note · All members"
+      : note.created_by === "band-leader" ? `Leader note · ${note.name} · Private` : `${note.name} · ${note.instrument} · Private`;
+    const song = document.createElement("span");
+    song.className = "rehearsal-note-song";
+    song.textContent = note.song_title || note.song_id;
+    const location = document.createElement("span");
+    location.className = "rehearsal-note-location";
+    location.textContent = note.location || "Whole song";
+    card.append(heading, song, location);
+    const text = document.createElement("p");
+    text.className = "rehearsal-note-text";
+    text.textContent = note.note || "";
+    card.append(text);
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "button button-quiet rehearsal-note-delete";
+    remove.textContent = "Delete note";
+    remove.addEventListener("click", async () => {
+      if (!window.confirm(`Delete this note for ${note.song_title || "this song"}?`)) return;
+      remove.disabled = true;
+      try {
+        await requestJson("/api/rehearsal", { method: "POST", body: JSON.stringify({ action: "leader-delete", note_id: note.id }) });
+        await refreshRehearsalMaster();
+      } catch (error) { rehearsalMasterStatus.textContent = error.message; remove.disabled = false; }
+    });
+    card.append(remove);
+    container.append(card);
+  }
+}
+
+function memberId() {
+  return `member-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function renderBandMembers(members) {
+  bandMembersList.replaceChildren();
+  if (!members.length) {
+    const empty = document.createElement("p");
+    empty.className = "settings-empty";
+    empty.textContent = "Add the musicians who should be able to join rehearsal.";
+    bandMembersList.append(empty);
+  }
+  for (const member of members) {
+    const row = document.createElement("div");
+    row.className = "band-member-row";
+    row.dataset.memberId = member.id;
+    const nameLabel = document.createElement("label");
+    nameLabel.textContent = "Name";
+    const name = document.createElement("input");
+    name.className = "member-name";
+    name.maxLength = 60;
+    name.value = member.name || "";
+    name.required = true;
+    nameLabel.append(name);
+    const roleLabel = document.createElement("label");
+    roleLabel.textContent = "Instrument / role";
+    const role = document.createElement("input");
+    role.className = "member-instrument";
+    role.maxLength = 60;
+    role.value = member.instrument || "";
+    role.placeholder = "Guitar, bass, drums…";
+    role.required = true;
+    roleLabel.append(role);
+    const singsLabel = document.createElement("label");
+    singsLabel.className = "member-sings";
+    const sings = document.createElement("input");
+    sings.type = "checkbox";
+    sings.className = "member-sings-checkbox";
+    sings.checked = Boolean(member.sings);
+    const singsText = document.createElement("span");
+    singsText.textContent = "Also sings";
+    singsLabel.append(sings, singsText);
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "button button-quiet member-remove";
+    remove.textContent = "Remove";
+    remove.addEventListener("click", () => { row.remove(); });
+    row.append(nameLabel, roleLabel, singsLabel, remove);
+    bandMembersList.append(row);
+  }
+}
+
+async function loadBandSettings() {
+  try {
+    bandSettings = await requestJson("/api/settings");
+    bandSettings.name ||= "";
+    bandSettings.members ||= [];
+    bandSettings.language ||= "en";
+    document.querySelector("#band-language").value = bandSettings.language;
+    window.RPCS?.setLanguage(bandSettings.language);
+    bandNameLabel.textContent = bandSettings.name || window.RPCS?.t("Band setup") || "Band setup";
+    document.querySelector("#master-band-name").textContent = bandSettings.name || window.RPCS?.t("Band setup") || "Band setup";
+    document.querySelector("#band-name-input").value = bandSettings.name;
+    renderBandMembers(bandSettings.members);
+    renderLeaderNoteMembers();
+    return bandSettings;
+  } catch (error) {
+    document.querySelector("#band-settings-status").textContent = error.message;
+    return bandSettings;
+  }
+}
+
+async function saveBandSettings(event) {
+  event.preventDefault();
+  const rows = [...bandMembersList.querySelectorAll(".band-member-row")];
+  const members = [];
+  for (const row of rows) {
+    const name = row.querySelector(".member-name").value.trim();
+    const instrument = row.querySelector(".member-instrument").value.trim();
+    if (!name && !instrument) continue;
+    if (!name || !instrument) {
+      document.querySelector("#band-settings-status").textContent = "Enter both a name and an instrument or role for each member.";
+      return;
+    }
+    members.push({ id: row.dataset.memberId, name, instrument, sings: row.querySelector(".member-sings-checkbox").checked });
+  }
+  if (members.length > 40) {
+    document.querySelector("#band-settings-status").textContent = "Add no more than 40 members.";
+    return;
+  }
+  const button = document.querySelector("#save-band-settings");
+  button.disabled = true;
+  try {
+    bandSettings = await requestJson("/api/settings", { method: "POST", body: JSON.stringify({ name: document.querySelector("#band-name-input").value.trim(), language: document.querySelector("#band-language").value, members }) });
+    window.RPCS?.setLanguage(bandSettings.language);
+    bandNameLabel.textContent = bandSettings.name || window.RPCS?.t("Band setup") || "Band setup";
+    document.querySelector("#master-band-name").textContent = bandSettings.name || window.RPCS?.t("Band setup") || "Band setup";
+    renderBandMembers(bandSettings.members);
+    renderLeaderNoteMembers();
+    document.querySelector("#band-settings-status").textContent = "Band settings saved on this master.";
+    await refreshRehearsalMaster();
+  } catch (error) {
+    document.querySelector("#band-settings-status").textContent = error.message;
+  } finally { button.disabled = false; }
+}
+
+function renderLeaderNoteMembers() {
+  if (!leaderNoteMember) return;
+  const selected = leaderNoteMember.value;
+  leaderNoteMember.replaceChildren();
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.textContent = bandSettings.members?.length ? "Choose a member" : "Set up members in Band settings";
+  leaderNoteMember.append(placeholder);
+  for (const member of bandSettings.members || []) {
+    const option = document.createElement("option");
+    option.value = member.id;
+    option.textContent = `${member.name} · ${member.instrument}`;
+    leaderNoteMember.append(option);
+  }
+  if ((bandSettings.members || []).length) {
+    const allOption = document.createElement("option");
+    allOption.value = "all";
+    allOption.textContent = "All members";
+    leaderNoteMember.append(allOption);
+  }
+  if (bandSettings.members?.some((member) => member.id === selected)) leaderNoteMember.value = selected;
+  leaderNoteMember.disabled = !(bandSettings.members || []).length;
+}
+
+async function refreshRehearsalMaster() {
+  try {
+    const data = await requestJson("/api/rehearsal/master");
+    rehearsalToggle.textContent = data.active ? "End rehearsal" : "Start rehearsal";
+    rehearsalToggle.classList.toggle("button-danger", data.active);
+    rehearsalInvite.hidden = !data.active;
+    rehearsalSongControls.hidden = false;
+    rehearsalSongSelect.replaceChildren();
+    for (const songId of data.song_ids || []) {
+      const song = songs.find((entry) => entry.id === songId);
+      const option = document.createElement("option");
+      option.value = songId;
+      option.textContent = song?.title || songId;
+      option.selected = songId === data.current_song_id;
+      rehearsalSongSelect.append(option);
+    }
+    updateMasterCharts(liveState?.gig_song || liveState?.song, data.song);
+    const hasRehearsalSong = Boolean(rehearsalSongSelect.value);
+    for (const id of ["rehearsal-move-up", "rehearsal-move-down", "rehearsal-remove-song"]) document.querySelector(`#${id}`).disabled = !hasRehearsalSong;
+    if (data.active) {
+      rehearsalJoinUrl.href = data.join_url;
+      rehearsalJoinUrl.textContent = data.join_url;
+      rehearsalPin.textContent = data.pin || "------";
+      rehearsalQr.src = `/api/rehearsal/qr.svg?session=${encodeURIComponent(data.pin || "")}`;
+      rehearsalMasterStatus.textContent = data.song
+        ? "Session is active. Share the link and PIN, or let the band scan the QR code."
+        : "Session is active. Select a current song, then share the link and PIN or QR code.";
+    } else {
+      rehearsalMasterStatus.textContent = data.song
+        ? "Arrange the practice list and play through songs here. Start a session when you want band members to join."
+        : "Choose a song from the library to build the practice list. Start a session when you want band members to join.";
+    }
+    rehearsalRoster.textContent = data.participants?.length
+      ? `Connected: ${data.participants.map((person) => `${person.name} (${person.instrument})`).join(", ")}`
+      : "No musicians connected.";
+    rehearsalKeptCount.textContent = String(data.kept.length);
+    if (!rehearsalKept.contains(document.activeElement)) renderRehearsalNotes(rehearsalKept, data.kept);
+  } catch (error) {
+    rehearsalMasterStatus.textContent = `Rehearsal controls unavailable: ${error.message}`;
+  }
+}
+
+async function toggleRehearsal() {
+  rehearsalToggle.disabled = true;
+  try {
+    const data = await requestJson("/api/rehearsal", { method: "POST", body: JSON.stringify({ action: rehearsalToggle.textContent === "End rehearsal" ? "stop" : "start" }) });
+    await refreshRehearsalMaster();
+  } catch (error) {
+    rehearsalMasterStatus.textContent = error.message;
+  } finally { rehearsalToggle.disabled = false; }
 }
 
 async function sendLiveAction(action, values = {}) {
@@ -560,6 +1096,156 @@ async function sendLiveAction(action, values = {}) {
   }
 }
 
+function isOnSongChordLine(line) {
+  const tokens = [...line.matchAll(/\S+/g)];
+  if (!tokens.length) return false;
+  const chordPattern = /^(?:[A-G](?:#|b)?(?:m|maj|min|dim|aug|sus|add|alt|no|M|°|ø|o|[0-9+#b()-])*(?:\/[A-G](?:#|b)?)?|N\.C\.)$/;
+  return tokens.every((token) => chordPattern.test(token[0]));
+}
+
+function insertOnSongChords(chordLine, lyricLine) {
+  const tokens = [...chordLine.matchAll(/\S+/g)];
+  const insertions = tokens.map((token) => ({
+    offset: Math.min(token.index, lyricLine.length),
+    chord: token[0],
+  }));
+  let result = "";
+  let cursor = 0;
+  for (const insertion of insertions) {
+    result += lyricLine.slice(cursor, insertion.offset) + `[${insertion.chord}]`;
+    cursor = insertion.offset;
+  }
+  return result + lyricLine.slice(cursor);
+}
+
+function onsongToChordPro(source) {
+  const lines = source.replace(/\r\n?/g, "\n").split("\n");
+  const output = [];
+  const metadataTags = {
+    title: "title", artist: "artist", key: "key", capo: "capo", tempo: "tempo",
+    time: "time", duration: "duration", copyright: "copyright", ccli: "ccli",
+    number: "songnumber", book: "book", keywords: "keywords", flow: "flow",
+    restrictions: "restrictions",
+  };
+  const metaLine = /^\s*([A-Za-z][A-Za-z0-9 _-]*)\s*:\s*(.*?)\s*$/;
+  const sectionLine = /^\s*([A-Za-z][A-Za-z0-9 _/-]*?)\s*:\s*$/;
+  const isHeader = (line) => /^\s*\{[^}]+\}\s*$/.test(line) || metaLine.test(line) || sectionLine.test(line);
+  const nonblank = lines.map((line, index) => line.trim() ? index : -1).filter((index) => index >= 0);
+  let consumedTitle = false;
+  let consumedArtist = false;
+  if (nonblank.length && !/^\s*\{/.test(lines[nonblank[0]]) && !metaLine.test(lines[nonblank[0]]) && !sectionLine.test(lines[nonblank[0]])) {
+    output.push(`{title: ${lines[nonblank[0]].trim()}}`);
+    consumedTitle = true;
+    const second = nonblank.find((index) => index > nonblank[0]);
+    if (second !== undefined && !metaLine.test(lines[second]) && !sectionLine.test(lines[second]) && !isOnSongChordLine(lines[second])) {
+      output.push(`{artist: ${lines[second].trim()}}`);
+      consumedArtist = true;
+    }
+  }
+  const ignoredHeaderLines = new Set();
+  const ignoredChordSpacingLines = new Set();
+  if (consumedTitle) ignoredHeaderLines.add(nonblank[0]);
+  if (consumedArtist) ignoredHeaderLines.add(nonblank.find((index) => index > nonblank[0]));
+
+  // OnSong also allows a chord-only line directly above lyrics. Turn those into
+  // inline chord markers, using the chord column as the lyric character offset.
+  for (let index = 0; index < lines.length; index += 1) {
+    if (!isOnSongChordLine(lines[index])) continue;
+    let lyricIndex = index + 1;
+    while (lyricIndex < lines.length && !lines[lyricIndex].trim()) lyricIndex += 1;
+    if (lyricIndex >= lines.length || isHeader(lines[lyricIndex]) || isOnSongChordLine(lines[lyricIndex])) continue;
+    for (let spacerIndex = index + 1; spacerIndex < lyricIndex; spacerIndex += 1) {
+      ignoredChordSpacingLines.add(spacerIndex);
+    }
+    lines[lyricIndex] = insertOnSongChords(lines[index], lines[lyricIndex]);
+    lines[index] = "";
+  }
+
+  for (let index = 0; index < lines.length; index += 1) {
+    const raw = lines[index];
+    if (ignoredHeaderLines.has(index)) continue;
+    if (ignoredChordSpacingLines.has(index)) continue;
+    if (!raw.trim()) {
+      if (output.length && output.at(-1) !== "") output.push("");
+      continue;
+    }
+    const meta = raw.match(metaLine);
+    if (meta && (meta[2].trim() || metadataTags[meta[1].trim().toLowerCase()])) {
+      const key = meta[1].trim().toLowerCase().replace(/\s+/g, " ");
+      const value = meta[2].trim();
+      if (metadataTags[key]) output.push(`{${metadataTags[key]}: ${value}}`);
+      else output.push(`{comment: ${meta[1].trim()}: ${value}}`);
+      continue;
+    }
+    const section = raw.match(sectionLine);
+    if (section) {
+      const label = section[1].trim();
+      const sectionName = label.toLowerCase().replace(/\s+\d+$/, "").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+      output.push(`{start_of_${sectionName || "section"}}`);
+      continue;
+    }
+    if (/^\s*\([^)]*\)\s*$/.test(raw)) {
+      output.push(`{comment: ${raw.trim().slice(1, -1)}}`);
+      continue;
+    }
+    output.push(raw);
+  }
+  return output.join("\n").replace(/\r\n?/g, "\n").replace(/^\n+|\n+$/g, "");
+}
+
+function normalizeOnSongSpacing(text) {
+  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  const output = [];
+  const isSectionLabel = (line) => {
+    const value = line.trim().replace(/^\{comment:\s*/i, "").replace(/\}\s*$/, "").trim();
+    return /^(omk|mellemspil|intro|outro|interlude|instrumental|solo|bridge|chorus|verse|coda)\b[\s.:-]*$/i.test(value);
+  };
+
+  for (let index = 0; index < lines.length;) {
+    if (lines[index].trim()) {
+      output.push(lines[index]);
+      index += 1;
+      continue;
+    }
+    let end = index + 1;
+    while (end < lines.length && !lines[end].trim()) end += 1;
+    const blankCount = end - index;
+    const previous = output.at(-1) || "";
+    const next = lines[end] || "";
+    // OnSong exports often put an empty row between every lyric line. Remove
+    // those single-row gaps, while retaining stanza breaks and labeled sections.
+    if (output.length && end < lines.length && (blankCount > 1 || isSectionLabel(previous) || isSectionLabel(next))) {
+      if (output.at(-1) !== "") output.push("");
+    }
+    index = end;
+  }
+  return output.join("\n").replace(/^\n+|\n+$/g, "");
+}
+
+function normalizeImportedChordPro(text) {
+  const lines = text.replace(/\r\n?/g, "\n").split("\n");
+  const output = [];
+  let inHeader = true;
+  const blank = () => { if (output.length && output.at(-1) !== "") output.push(""); };
+  for (const line of lines) {
+    if (!line.trim()) {
+      blank();
+      continue;
+    }
+    const directive = line.trim().match(/^\{\s*([^}:]+)\s*(?::\s*([^}]*))?\s*\}$/);
+    const name = directive?.[1].trim().toLowerCase() || "";
+    const startsSection = name.startsWith("start_of_") || ["soc", "start_of_chorus"].includes(name);
+    const endsSection = name.startsWith("end_of_") || ["eoc", "end_of_chorus"].includes(name);
+    const isHeader = inHeader && directive && !startsSection && !endsSection;
+    if (startsSection) blank();
+    else if (!isHeader && inHeader) blank();
+    output.push(line);
+    if (!isHeader) inHeader = false;
+    if (endsSection) blank();
+  }
+  return output.join("\n").replace(/^\n+|\n+$/g, "");
+}
+
 async function importSongFile(file) {
   if (!file) return;
   if (saveStatus.textContent === "Unsaved changes" && !window.confirm("Discard the current unsaved edits and open this import draft?")) {
@@ -568,9 +1254,10 @@ async function importSongFile(file) {
   }
   const extension = file.name.split(".").pop().toLowerCase();
   const isMidi = ["mid", "midi"].includes(extension);
+  const isOnSong = extension === "onsong";
   const isChordPro = ["pro", "chopro", "cho", "txt"].includes(extension);
-  if (!isMidi && !isChordPro) {
-    setSaveStatus("Supported imports: MIDI (.mid, .midi) and ChordPro (.pro, .chopro, .cho, .txt).", "error");
+  if (!isMidi && !isChordPro && !isOnSong) {
+    setSaveStatus("Supported imports: MIDI, OnSong (.onsong), and ChordPro files.", "error");
     songFileInput.value = "";
     return;
   }
@@ -610,13 +1297,17 @@ async function importSongFile(file) {
     } else {
       text = (await file.text()).replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
       if (!text.trim()) throw new Error("The selected file is empty.");
+      if (isOnSong) text = normalizeOnSongSpacing(onsongToChordPro(text));
       if (!parseMetadata(text).title) {
         const title = file.name.replace(/\.[^.]+$/, "").replace(/[{}\r\n]/g, " ").trim() || "Imported song";
         text = `{title: ${title}}\n${text}`;
       }
-      summary = "ChordPro draft loaded. Review it, then save it to the library.";
+      summary = isOnSong
+        ? "OnSong song converted to a ChordPro draft. Review the chart, then save it to the library."
+        : "ChordPro draft loaded. Review it, then save it to the library.";
       midiImportDetails.hidden = true;
     }
+    text = normalizeImportedChordPro(text);
     activeSongId = null;
     isNewSong = true;
     chordproInput.value = text;
@@ -644,7 +1335,7 @@ pickerSort.addEventListener("change", () => {
   pickerLetter = "";
   renderSongPicker();
 });
-browseSongsButton.addEventListener("click", openSongPicker);
+browseSongsButton.addEventListener("click", () => openSongPicker());
 importSongButton.addEventListener("click", () => songFileInput.click());
 songFileInput.addEventListener("change", () => importSongFile(songFileInput.files?.[0]));
 document.querySelector("#close-song-picker").addEventListener("click", () => songPickerDialog.close());
@@ -656,9 +1347,161 @@ document.querySelector("#new-setlist").addEventListener("click", async () => {
     renderLiveState(await requestJson("/api/setlists", { method: "POST", body: JSON.stringify({ name }) }));
   } catch (error) { liveStatus.textContent = error.message; }
 });
+document.querySelector("#create-setlist").addEventListener("click", async () => {
+  const name = window.prompt("Name this set list:");
+  if (!name?.trim()) return;
+  await updateSetlist("create", { name: name.trim() });
+});
+manageSetlistSelect.addEventListener("change", renderSetlistManager);
+document.querySelector("#rename-setlist").addEventListener("click", async () => {
+  const selected = liveState?.setlists.find((entry) => entry.id === manageSetlistSelect.value);
+  if (!selected) return;
+  const name = window.prompt("Rename this set list:", selected.name);
+  if (!name?.trim()) return;
+  await updateSetlist("rename", { setlist_id: selected.id, name: name.trim() });
+});
+document.querySelector("#delete-setlist").addEventListener("click", async () => {
+  const selected = liveState?.setlists.find((entry) => entry.id === manageSetlistSelect.value);
+  if (!selected || !window.confirm(`Delete the set list “${selected.name}”?`)) return;
+  await updateSetlist("delete", { setlist_id: selected.id });
+});
+document.querySelector("#activate-managed-setlist").addEventListener("click", () => updateSetlist("activate", { setlist_id: manageSetlistSelect.value }));
+document.querySelector("#add-managed-song").addEventListener("click", () => openSongPicker("manage-setlist"));
+songTargetSetlist.addEventListener("change", () => {
+  document.querySelector("#song-add-to-setlist").disabled = !activeSongId || !songTargetSetlist.value;
+});
+document.querySelector("#song-add-to-setlist").addEventListener("click", async () => {
+  if (!activeSongId || !songTargetSetlist.value) return;
+  await updateSetlist("add-song", { setlist_id: songTargetSetlist.value, song_id: activeSongId });
+  setSaveStatus("Song added to the selected set list.");
+});
+rehearsalTargetSetlist.addEventListener("change", () => {
+  document.querySelector("#rehearsal-add-to-setlist").disabled = !rehearsalSongSelect.value || !rehearsalTargetSetlist.value;
+});
+document.querySelector("#rehearsal-add-to-setlist").addEventListener("click", () => {
+  if (!rehearsalSongSelect.value || !rehearsalTargetSetlist.value) return;
+  updateSetlist("add-song", { setlist_id: rehearsalTargetSetlist.value, song_id: rehearsalSongSelect.value });
+});
+rehearsalToggle.addEventListener("click", toggleRehearsal);
+masterModeSelect.addEventListener("change", () => setMasterMode(masterModeSelect.value));
+document.querySelector("#open-settings").addEventListener("click", async () => {
+  await loadBandSettings();
+  bandSettingsDialog.showModal();
+});
+document.querySelector("#close-band-settings").addEventListener("click", () => bandSettingsDialog.close());
+document.querySelector("#band-settings-form").addEventListener("submit", saveBandSettings);
+let checkedReleaseTag = "";
+document.querySelector("#check-updates").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  const status = document.querySelector("#update-status");
+  const download = document.querySelector("#download-update");
+  button.disabled = true;
+  download.hidden = true;
+  status.textContent = "Checking GitHub for updates…";
+  try {
+    const release = await requestJson("/api/update/check");
+    checkedReleaseTag = release.latest_version;
+    if (release.update_available) {
+      status.textContent = `Update available: ${release.release_name} (${release.latest_version}). Current version: ${release.current_version}.`;
+      download.hidden = false;
+    } else {
+      status.textContent = "No update is available. You have the latest release.";
+    }
+  } catch (error) { status.textContent = error.message; }
+  finally { button.disabled = false; }
+});
+document.querySelector("#download-update").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  const status = document.querySelector("#update-status");
+  button.disabled = true;
+  status.textContent = "Downloading the latest release from GitHub…";
+  try {
+    const result = await requestJson("/api/update/download", { method: "POST", body: JSON.stringify({ tag: checkedReleaseTag }) });
+    status.textContent = `Latest release downloaded to ${result.file}. Copy this archive to USB or unpack it on the master after stopping RPCS.`;
+    button.hidden = true;
+  } catch (error) { status.textContent = error.message; }
+  finally { button.disabled = false; }
+});
+document.querySelector("#leader-note-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const status = document.querySelector("#leader-note-status");
+  const submit = event.currentTarget.querySelector("button[type=submit]");
+  const songId = rehearsalSongSelect.value;
+  if (!songId) {
+    status.textContent = "Add or select a rehearsal song first.";
+    return;
+  }
+  submit.disabled = true;
+  status.textContent = "Saving note…";
+  try {
+    await requestJson("/api/rehearsal", { method: "POST", body: JSON.stringify({
+      action: "leader-add",
+      member_id: leaderNoteMember.value,
+      song_id: songId,
+      location: document.querySelector("#leader-note-location").value,
+      note: document.querySelector("#leader-note-text").value,
+    }) });
+    document.querySelector("#leader-note-text").value = "";
+    status.textContent = leaderNoteMember.value === "all" ? "Saved to every member’s notes for this song." : "Saved to that member’s notes for this song.";
+    await refreshRehearsalMaster();
+  } catch (error) { status.textContent = error.message; }
+  finally { submit.disabled = false; }
+});
+document.querySelector("#add-band-member").addEventListener("click", () => {
+  const current = [...bandMembersList.querySelectorAll(".band-member-row")].map((row) => ({
+    id: row.dataset.memberId,
+    name: row.querySelector(".member-name").value,
+    instrument: row.querySelector(".member-instrument").value,
+    sings: row.querySelector(".member-sings-checkbox").checked,
+  }));
+  current.push({ id: memberId(), name: "", instrument: "", sings: false });
+  renderBandMembers(current);
+  bandMembersList.lastElementChild?.querySelector(".member-name")?.focus();
+});
+document.querySelector("#rehearsal-create-song").addEventListener("click", () => {
+  returnToRehearsalAfterSave = true;
+  setMasterMode("songs");
+  startNewSong();
+});
+document.querySelector("#rehearsal-import-song").addEventListener("click", () => {
+  returnToRehearsalAfterSave = true;
+  setMasterMode("songs");
+  songFileInput.click();
+});
+document.querySelector("#edit-rehearsal-song").addEventListener("click", () => {
+  const songId = rehearsalSongSelect.value;
+  if (!songId) return;
+  setMasterMode("songs");
+  openSong(songId);
+});
+document.querySelector("#rehearsal-add-song").addEventListener("click", () => openSongPicker("rehearsal"));
+rehearsalSongSelect.addEventListener("change", async () => {
+  try {
+    await requestJson("/api/rehearsal", { method: "POST", body: JSON.stringify({ action: "select-song", song_id: rehearsalSongSelect.value }) });
+    await refreshRehearsalMaster();
+    refreshLiveState();
+  } catch (error) { rehearsalMasterStatus.textContent = error.message; }
+});
+for (const [id, action] of [["rehearsal-move-up", "move-up"], ["rehearsal-move-down", "move-down"], ["rehearsal-remove-song", "remove-song"]]) {
+  document.querySelector(`#${id}`).addEventListener("click", async () => {
+    try {
+      await requestJson("/api/rehearsal", { method: "POST", body: JSON.stringify({ action, song_id: rehearsalSongSelect.value }) });
+      await refreshRehearsalMaster();
+      refreshLiveState();
+    } catch (error) { rehearsalMasterStatus.textContent = error.message; }
+  });
+}
+document.querySelector("#copy-rehearsal-url").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(rehearsalJoinUrl.href);
+    rehearsalMasterStatus.textContent = "Rehearsal join link copied. Share it with musicians on the same Wi-Fi.";
+  } catch {
+    rehearsalMasterStatus.textContent = `Share this rehearsal link: ${rehearsalJoinUrl.href}`;
+  }
+});
 activeSetlistSelect.addEventListener("change", () => sendLiveAction("activate-setlist", { setlist_id: activeSetlistSelect.value }));
 liveSongSelect.addEventListener("change", () => sendLiveAction("select-song", { song_id: liveSongSelect.value }));
-addOpenSongButton.addEventListener("click", () => sendLiveAction("add-song", { song_id: activeSongId }));
+addOpenSongButton.addEventListener("click", () => openSongPicker("live"));
 document.querySelector("#previous-song").addEventListener("click", () => sendLiveAction("previous"));
 document.querySelector("#next-song").addEventListener("click", () => sendLiveAction("next"));
 document.querySelector("#move-song-up").addEventListener("click", () => sendLiveAction("move-up", { song_id: liveSongSelect.value }));
@@ -675,6 +1518,20 @@ document.querySelector("#open-changelog").addEventListener("click", openChangelo
 document.querySelector("#slave-open-changelog").addEventListener("click", openChangelog);
 document.querySelector("#close-changelog").addEventListener("click", () => changelogDialog.close());
 saveButton.addEventListener("click", saveSong);
+deleteSongButton.addEventListener("click", deleteSong);
+chordproInput.addEventListener("contextmenu", showSectionTagMenu);
+sectionTagMenu.querySelectorAll("[data-section-tag]").forEach((button) => {
+  button.addEventListener("click", () => addSectionTagsToSelection(button.dataset.sectionTag));
+});
+document.addEventListener("pointerdown", (event) => {
+  if (!sectionTagMenu.hidden && !sectionTagMenu.contains(event.target)) sectionTagMenu.hidden = true;
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !sectionTagMenu.hidden) {
+    sectionTagMenu.hidden = true;
+    chordproInput.focus();
+  }
+});
 chordproInput.addEventListener("input", () => {
   if (isNewSong || activeSongId) {
     setSaveStatus("Unsaved changes");
@@ -683,6 +1540,10 @@ chordproInput.addEventListener("input", () => {
   if (slavePreviewDialog.open) renderPreview(chordproInput.value);
 });
 
+let savedMode = "live";
+try { savedMode = localStorage.getItem("rpcs.masterMode") || "live"; } catch { /* Start in Live if browser storage is unavailable. */ }
+setMasterMode(savedMode);
+loadBandSettings();
 refreshSongs(true);
 refreshLiveState();
 setInterval(refreshLiveState, 3000);

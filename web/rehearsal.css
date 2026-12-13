@@ -1,0 +1,57 @@
+.rehearsal-page { background: #101114; }
+.chart-rehearsal-notes { display: grid; gap: 5px; margin: 8px 0 11px; padding: 8px 10px; border-left: 3px solid #79aaff; border-radius: 0 7px 7px 0; background: #1c2736; color: #e5edf8; font: 13px/1.4 "Segoe UI", system-ui, sans-serif; white-space: normal; }
+.chart-rehearsal-notes-heading { color: #9ebce7; font-size: 9px; letter-spacing: .08em; text-transform: uppercase; }
+.chart-rehearsal-note { display: grid; gap: 2px; }
+.chart-rehearsal-note-author { color: #a9c8f5; font-size: 9px; font-weight: 700; }
+.chart-rehearsal-note-text { color: #f0f3f8; font-size: 13px; }
+.chart-preview[data-lighting="bright-room"] .chart-rehearsal-notes { border-left-color: #376fae; background: #e3ebf5; color: #182332; }
+.chart-preview[data-lighting="bright-room"] .chart-rehearsal-notes-heading, .chart-preview[data-lighting="bright-room"] .chart-rehearsal-note-author { color: #315d8c; }
+.chart-preview[data-lighting="bright-room"] .chart-rehearsal-note-text { color: #182332; }
+.rehearsal-main { width: min(1120px, 100%); margin: 0 auto; padding: clamp(14px, 3vw, 36px); }
+.join-panel, .note-entry { width: min(620px, 100%); margin: 24px auto; padding: clamp(20px, 4vw, 34px); border: 1px solid #292d35; border-radius: 14px; background: #17191e; }
+.join-panel h1, .participant-heading h1 { margin: 0; color: #eef2f8; font-size: clamp(24px, 5vw, 34px); }
+.intro, .note-entry > p { max-width: 62ch; color: #9da6b4; font-size: 14px; line-height: 1.65; }
+#join-form { display: grid; gap: 14px; margin-top: 24px; }
+#join-form label { display: grid; gap: 7px; color: #b6bfcd; font-size: 12px; font-weight: 600; }
+#join-form input, #join-form select, #note-text { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid #394150; border-radius: 8px; outline: 0; background: #101114; color: #f0f3f8; font-size: 15px; }
+#join-form input:focus, #join-form select:focus, #note-text:focus { border-color: #79aaff; box-shadow: 0 0 0 2px #79aaff24; }
+#join-form input[name="pin"] { font-size: 24px; letter-spacing: .3em; font-weight: 700; }
+#note-location { width: 100%; min-height: 40px; margin: 0 0 10px; padding: 8px; border: 1px solid #394150; border-radius: 8px; background: #101114; color: #f0f3f8; }
+.line-note-button { margin-left: 12px; padding: 4px 7px; border: 1px solid #394150; border-radius: 6px; background: #202630; color: #a9c8f5; font: 600 10px/1.2 "Segoe UI", system-ui, sans-serif; vertical-align: middle; }
+.line-note-button:focus-visible { outline: 2px solid #79aaff; outline-offset: 2px; }
+.live-join-page .line-note-button { display: none; }
+.join-button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 8px; background: #79aaff; color: #102033; cursor: pointer; font-size: 13px; font-weight: 750; }
+.join-button:disabled { opacity: .5; cursor: wait; }
+.message { min-height: 18px; color: #e2a577; font-size: 12px; }
+.session-panel[hidden], .join-panel[hidden] { display: none; }
+.participant-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 14px; }
+.participant-heading > button { padding: 8px 11px; }
+.song-status { margin: 0 0 12px; color: #9da6b4; font-size: 13px; }
+.member-display-settings { margin: 0 0 12px; color: #b6bfcd; font-size: 12px; }
+.member-display-settings summary { width: fit-content; color: #a9c8f5; cursor: pointer; }
+.member-display-controls { display: flex; flex-wrap: wrap; gap: 12px; padding: 10px 0; }
+.member-display-controls label { display: grid; gap: 5px; color: #9da6b4; font-size: 11px; }
+.member-display-controls select { min-height: 34px; padding: 0 9px; border: 1px solid #394150; border-radius: 7px; background: #101114; color: #f0f3f8; }
+.session-panel .chart-preview { min-height: 45vh; }
+.note-entry { width: 100%; margin: 18px auto; padding: clamp(17px, 3vw, 24px); }
+.note-entry h2 { margin: 0; color: #eef2f8; font-size: 18px; }
+.note-entry > p { margin: 7px 0 16px; font-size: 12px; }
+#note-text { min-height: 110px; resize: vertical; font: 14px/1.5 "Segoe UI", system-ui, sans-serif; }
+.note-actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 8px; }
+.note-actions .message { flex: 1; }
+.my-notes { display: grid; gap: 8px; margin-top: 17px; }
+.my-notes-heading { margin: 18px 0 0; color: #dce5f2; font-size: 14px; }
+.my-note-card { padding: 12px; border: 1px solid #292d35; border-radius: 8px; background: #101114; }
+.my-note-card strong { display: block; color: #dce5f2; font-size: 12px; }
+.my-note-card p { margin: 7px 0; color: #c1c9d5; font-size: 13px; white-space: pre-wrap; }
+.my-note-location { display: block; margin-top: 5px; color: #94b9ed; font-size: 11px; font-weight: 700; }
+.note-edit-button { margin-top: 8px; color: #a9c8f5; }
+.note-delete-button { margin-left: 7px; color: #e2a577; }
+.note-cancel { background: #30343c; color: #e7eaf0; }
+.my-note-status { color: #79aaff; font-size: 10px; }
+@media (max-width: 640px) {
+  .participant-heading { align-items: flex-start; }
+  .session-panel .chart-preview { min-height: 36vh; padding: 18px 12px; }
+  .note-actions { align-items: flex-start; flex-direction: column; }
+  .note-actions .join-button { width: 100%; }
+}

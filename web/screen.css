@@ -22,16 +22,24 @@ main { padding: clamp(10px, 2vw, 24px); }
 .chart-preview[data-lighting="bright-room"] .chart-section-label { background: #e2e7ec; color: #5f6b78; }
 .chart-title { margin: 0 0 6px; color: #f0f2f6; font-family: Georgia, "Times New Roman", serif; font-size: clamp(22px, 4vw, 34px); text-align: center; }
 .chart-artist { margin: 0 0 24px; color: #9ba5b4; font-family: Georgia, "Times New Roman", serif; font-size: 14px; text-align: center; }
-.chart-line { min-height: 1.8em; color: #d4d8e0; font-family: Georgia, "Times New Roman", serif; font-size: clamp(16px, 2vw, 20px); line-height: 1.65; white-space: pre; }
+.chart-line { min-height: 0; margin-bottom: max(0px, calc(var(--screen-line-spacing, 0px) - max(.65em, 12px))); color: #d4d8e0; font-family: Georgia, "Times New Roman", serif; font-size: var(--screen-font-size, clamp(16px, 2vw, 20px)); line-height: 1.2; white-space: pre; }
 .chart-line.chorus { padding-left: 12px; border-left: 2px solid #5279ad; }
-.chart-pair { display: inline-grid; grid-template-rows: 1.2em 1.2em; vertical-align: bottom; white-space: pre; }
+.chart-pair { display: inline-grid; grid-template-rows: max(.65em, 12px) 1.2em; vertical-align: top; white-space: pre; }
 .chart-pair.inline { display: inline; white-space: pre-wrap; }
 .chart-pair.inline .chart-chord { display: inline; margin-right: .25em; font-size: .82em; }
 .chart-pair.inline .chart-lyric { display: inline; }
-.chart-chord { min-height: 1.2em; color: #8db8f5; font-size: 12px; font-style: italic; font-weight: 700; line-height: 1.2; }
-.chart-lyric { min-height: 1.2em; line-height: 1.4; }
+.chart-chord { min-height: 0; color: #8db8f5; font-size: clamp(12px, .6em, 20px); font-style: italic; font-weight: 700; line-height: 1; }
+.chart-lyric { min-height: 0; line-height: 1.2; }
 .chart-comment { margin: 12px 0 5px; color: #9aacc2; font-size: 12px; font-style: italic; }
 .chart-section-label { display: inline-block; margin: 18px 0 4px; padding: 2px 6px; border-radius: 3px; background: #282d35; color: #c4cbd5; font-size: 11px; font-weight: 700; text-transform: uppercase; }
+.screen-note-group { display: grid; gap: 5px; margin: 8px 0 10px; padding: 8px 10px; border-left: 3px solid #79aaff; border-radius: 0 7px 7px 0; background: #1c2736; font: 13px/1.35 "Segoe UI", system-ui, sans-serif; white-space: normal; }
+.screen-note-heading { color: #9ebce7; font-size: 9px; letter-spacing: .08em; text-transform: uppercase; }
+.screen-note { display: grid; gap: 2px; }
+.screen-note-author { color: #a9c8f5; font-size: 9px; font-weight: 700; }
+.screen-note-text { color: #f0f3f8; font-size: 13px; }
+.chart-preview[data-lighting="bright-room"] .screen-note-group { border-left-color: #376fae; background: #e3ebf5; }
+.chart-preview[data-lighting="bright-room"] .screen-note-heading, .chart-preview[data-lighting="bright-room"] .screen-note-author { color: #315d8c; }
+.chart-preview[data-lighting="bright-room"] .screen-note-text { color: #182332; }
 .empty-preview { display: grid; min-height: 70vh; place-items: center; color: #778191; font-size: 16px; text-align: center; }
 dialog { width: min(620px, calc(100vw - 28px)); max-height: 80vh; padding: 20px; border: 1px solid #394150; border-radius: 12px; background: #191c22; color: var(--text); }
 dialog::backdrop { background: #000c; }
@@ -42,4 +50,7 @@ dialog li { margin: 5px 0; color: var(--muted); font-size: 13px; }
 dialog label { display: grid; gap: 7px; margin: 16px 0; color: var(--muted); font-size: 12px; }
 dialog select { min-height: 38px; padding: 0 9px; border: 1px solid #394150; border-radius: 7px; background: #101114; color: var(--text); }
 dialog p { color: var(--muted); font-size: 12px; }
+.display-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 14px 0; }
+.display-options label { display: grid; gap: 6px; margin: 0; }
+.display-options select { min-width: 0; }
 @media (max-width: 640px) { .screen-toolbar { align-items: flex-start; } .toolbar-right { flex-wrap: wrap; justify-content: flex-end; } .chart-preview { min-height: calc(100vh - 120px); } }
