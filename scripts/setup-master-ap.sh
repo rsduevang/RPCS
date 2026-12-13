@@ -46,6 +46,9 @@ if ! id "$RUN_USER" >/dev/null 2>&1; then
   echo "Could not identify the account that should run RPCS." >&2
   exit 1
 fi
+if [[ ! -e /etc/rpcs-admin.env ]]; then
+  (umask 077; python3 -c 'import secrets; print("RPCS_ADMIN_PASSWORD=" + secrets.token_urlsafe(18))' > /etc/rpcs-admin.env)
+fi
 cat > /etc/systemd/system/rpcs.service <<EOF
 [Unit]
 Description=RPCS local song and set-list server
@@ -61,12 +64,15 @@ Restart=on-failure
 RestartSec=2
 Environment=RPCS_HOST=0.0.0.0
 Environment=RPCS_PORT=8000
+EnvironmentFile=/etc/rpcs-admin.env
 
 [Install]
 WantedBy=multi-user.target
 EOF
 systemctl daemon-reload
-systemctl enable --now rpcs.service
+systemctl enable rpcs.service
+systemctl restart rpcs.service
+echo "Remote leader login is admin. Read the password locally with sudo cat /etc/rpcs-admin.env"
 
 echo "RPCS access point is configured: $SSID"
 echo "Master address: http://10.42.0.1:8000"

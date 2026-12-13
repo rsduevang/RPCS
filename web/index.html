@@ -8,6 +8,7 @@
     <link rel="icon" type="image/svg+xml" href="/static/rpcs.svg">
     <link rel="stylesheet" href="/static/app.css">
     <script src="/static/i18n.js" defer></script>
+    <script src="/static/presence.js" defer></script>
     <script src="/static/app.js" defer></script>
   </head>
   <body>
@@ -59,9 +60,30 @@
             <button id="songs-new" class="button button-primary songs-only-action" type="button">＋ <span data-i18n="New song">New song</span></button>
             <button id="open-changelog" class="button button-quiet" type="button">What’s new</button>
           </div>
-          <label class="mode-control"><span>Mode</span><select id="master-mode-select" aria-label="Mode"><option value="live">Live</option><option value="rehearsal">Rehearsal</option><option value="songs">Songs</option><option value="setlists">Setlists</option><option value="settings">Settings</option></select></label>
+          <label class="mode-control"><span>Mode</span><select id="master-mode-select" aria-label="Mode"><option value="live">Live</option><option value="rehearsal">Rehearsal</option><option value="songs">Songs</option><option value="setlists">Setlists</option><option value="connect">Connect</option><option value="settings">Settings</option></select></label>
         </header>
 
+        <section id="connect-view" class="master-view" hidden>
+          <div class="connect-panel">
+            <div class="section-heading"><h3>Connect</h3><button id="rehearsal-toggle" class="button button-primary" type="button">Enable joining</button></div>
+            <p id="connect-status" role="status">Connect on the same Wi-Fi.</p>
+          <div id="rehearsal-invite" class="rehearsal-invite" hidden>
+            <div class="rehearsal-invite-copy">
+              <span class="rehearsal-label">Join link</span>
+              <a id="rehearsal-join-url" href="/rehearsal">Loading local address…</a>
+              <button id="copy-rehearsal-url" class="button button-quiet" type="button">Copy link</button>
+              <span class="rehearsal-label">Session PIN</span>
+              <strong id="rehearsal-pin" class="rehearsal-pin">------</strong>
+              <p>Musicians must be on the same Wi-Fi and enter this PIN. Keep it with the band.</p>
+            </div>
+            <img id="rehearsal-qr" class="rehearsal-qr" alt="QR code for the local rehearsal join page">
+          </div>
+
+            <h3>Paired screens</h3>
+            <p>Match the screen code before assigning a musician. Paired screens reconnect independently of PIN joining.</p>
+            <div id="devices"></div>
+          </div>
+        </section>
         <section id="live-view" class="master-view" aria-label="Live concert controls">
           <section class="live-control-panel" aria-label="Live set controls">
           <label class="live-setlist-control">Active set
@@ -84,19 +106,7 @@
           <span id="live-status" class="live-status" role="status">No active set</span>
           <a class="screen-link" href="/screen/master" target="_blank" rel="noopener">Open musician screen</a>
           </section>
-          <section class="live-join-box" aria-label="Join live on another device">
-            <button id="live-join-toggle" class="button button-quiet" type="button">Enable phone/tablet join</button>
-            <div id="live-join-invite" class="rehearsal-invite live-join-invite" hidden>
-              <div class="rehearsal-invite-copy">
-                <span class="rehearsal-label">Live join link</span>
-                <a id="live-join-url" href="/rehearsal?mode=live">Loading local address…</a>
-                <span class="rehearsal-label">Live PIN</span>
-                <strong id="live-join-pin" class="rehearsal-pin">------</strong>
-                <p id="live-join-status" role="status">Scan the QR code on a device on the same Wi-Fi.</p>
-              </div>
-              <img id="live-join-qr" class="rehearsal-qr" alt="QR code to join the live set">
-            </div>
-          </section>
+
           <section class="live-focus" aria-label="Current live song">
             <div class="live-focus-heading"><div><p class="eyebrow">Now playing</p><h3 id="live-focus-title">Waiting for a song</h3><p id="live-focus-meta"></p><p id="live-set-context" class="live-set-context"></p></div><div class="transpose-controls" data-transpose-panel><button class="button button-quiet" data-transpose-direction="down" type="button" aria-label="Transpose down one semitone">−</button><output data-transpose-label>No song selected</output><button class="button button-quiet" data-transpose-direction="up" type="button" aria-label="Transpose up one semitone">+</button><button class="button button-quiet" data-transpose-direction="reset" type="button">Reset</button></div><a class="screen-link" href="/screen/master" target="_blank" rel="noopener">Open musician display ↗</a></div>
             <article id="live-focus-chart" class="chart-preview live-focus-chart"><div class="empty-preview">Select a song from the set list.</div></article>
@@ -108,21 +118,9 @@
           <div class="rehearsal-master-header">
             <div>
               <p class="eyebrow">Same Wi-Fi · no internet needed</p>
-              <h3 id="rehearsal-heading">Browser rehearsal</h3>
+              <h3 id="rehearsal-heading">Rehearsal songs</h3>
               <p id="rehearsal-master-status" class="rehearsal-master-status" role="status">Start a session to invite musicians from their phones, tablets, or computers.</p>
             </div>
-            <button id="rehearsal-toggle" class="button button-primary" type="button">Start rehearsal</button>
-          </div>
-          <div id="rehearsal-invite" class="rehearsal-invite" hidden>
-            <div class="rehearsal-invite-copy">
-              <span class="rehearsal-label">Join link</span>
-              <a id="rehearsal-join-url" href="/rehearsal">Loading local address…</a>
-              <button id="copy-rehearsal-url" class="button button-quiet" type="button">Copy link</button>
-              <span class="rehearsal-label">Session PIN</span>
-              <strong id="rehearsal-pin" class="rehearsal-pin">------</strong>
-              <p>Musicians must be on the same Wi-Fi and enter this PIN. Keep it with the band.</p>
-            </div>
-            <img id="rehearsal-qr" class="rehearsal-qr" alt="QR code for the local rehearsal join page">
           </div>
           <div id="rehearsal-song-controls" class="rehearsal-song-controls">
             <label>Rehearsal song<select id="rehearsal-song-select"></select></label>
@@ -216,6 +214,7 @@
 
 [C]Add lyrics with [G]chords in brackets…" disabled></textarea>
             <div id="section-tag-menu" class="section-tag-menu" role="menu" aria-label="Add ChordPro section tags" hidden>
+              <button id="repeat-tags" type="button" role="menuitem">Apply to all matches…</button>
               <span class="section-tag-menu-title">Wrap selected lines as</span>
               <button type="button" role="menuitem" data-section-tag="chorus">Chorus</button>
               <button type="button" role="menuitem" data-section-tag="verse">Verse</button>
@@ -319,6 +318,13 @@
       </main>
     </div>
 
+    <dialog id="repeat-dialog" class="app-dialog">
+      <h2>Apply to all matches</h2>
+      <select id="repeat-kind" aria-label="Directive"><option value="comment">Comment</option><option value="highlight">Highlight</option></select>
+      <p id="repeat-count"></p>
+      <textarea id="repeat-source" readonly aria-label="Source preview"></textarea>
+      <div class="dialog-actions"><button class="button button-quiet" id="cancel-repeat">Cancel</button><button class="button button-primary" id="apply-repeat">Apply to draft</button></div>
+    </dialog>
     <dialog id="song-picker-dialog" class="app-dialog song-picker-dialog" aria-labelledby="song-picker-title">
       <header class="dialog-header">
         <div>
@@ -354,6 +360,7 @@
         <div class="dialog-actions">
           <span id="slave-version" class="version-badge">v0.1.0-dev</span>
           <button id="slave-open-changelog" class="button button-quiet" type="button">What’s new</button>
+          <label>Role <select id="preview-role"><option value="">Full chords</option></select></label>
           <button id="close-slave-preview" class="button button-quiet" type="button">Close preview</button>
         </div>
       </header>

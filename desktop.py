@@ -62,6 +62,7 @@ def main() -> None:
         # with this actual port, so phones and tablets can still connect.
         server = rpcs.ThreadingHTTPServer((os.environ["RPCS_HOST"], 0), rpcs.RPCSHandler)
     os.environ["RPCS_PORT"] = str(server.server_address[1])
+    rpcs.connections.discover(server)
     server_thread = threading.Thread(target=server.serve_forever, daemon=True)
     server_thread.start()
     logging.info("RPCS desktop server listening on port %s; data folder %s", server.server_address[1], data_dir)

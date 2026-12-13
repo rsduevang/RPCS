@@ -27,12 +27,6 @@ const midiImportSummary = document.querySelector("#midi-import-summary");
 const midiTrackDetails = document.querySelector("#midi-track-details");
 const midiNoteDetails = document.querySelector("#midi-note-details");
 const activeSetlistSelect = document.querySelector("#active-setlist");
-const liveJoinInvite = document.querySelector("#live-join-invite");
-const liveJoinToggle = document.querySelector("#live-join-toggle");
-const liveJoinUrl = document.querySelector("#live-join-url");
-const liveJoinPin = document.querySelector("#live-join-pin");
-const liveJoinQr = document.querySelector("#live-join-qr");
-const liveJoinStatus = document.querySelector("#live-join-status");
 const rehearsalToggle = document.querySelector("#rehearsal-toggle");
 const rehearsalMasterStatus = document.querySelector("#rehearsal-master-status");
 const rehearsalInvite = document.querySelector("#rehearsal-invite");
@@ -151,7 +145,7 @@ function setSaveStatus(message, kind = "") {
 }
 
 function setMasterMode(mode) {
-  const modes = ["live", "rehearsal", "songs", "setlists", "settings"];
+  const modes = ["live", "rehearsal", "songs", "setlists", "settings", "connect"];
   const selected = modes.includes(mode) ? mode : "live";
   document.body.classList.remove(...modes.map(name => "master-mode-" + name));
   document.body.classList.add(`master-mode-${selected}`);
@@ -160,9 +154,11 @@ function setMasterMode(mode) {
   rehearsalView.hidden = selected !== "rehearsal";
   songsView.hidden = selected !== "songs";
   setlistsView.hidden = selected !== "setlists";
+  document.querySelector("#connect-view").hidden = selected !== "connect";
   settingsView.hidden = selected !== "settings";
   document.querySelector("#workspace-title").textContent = selected[0].toUpperCase() + selected.slice(1);
   try { localStorage.setItem("rpcs.masterMode", selected); } catch { /* Keep the current mode for this page session. */ }
+  publishView();
   if (selected === "songs" && chordproInput.value) renderPreview(chordproInput.value);
 }
 
@@ -592,7 +588,7 @@ function renderChartInto(target, text, emptyMessage) {
         label.dataset.noteLocation = section;
         setLocalizedSectionLabel(label, section);
         target.append(label);
-      } else if (["c", "comment"].includes(name) && value) {
+      } else if (["c", "comment", "highlight"].includes(name) && value) {
         const comment = document.createElement("div");
         comment.className = "chart-comment";
         comment.textContent = value;
@@ -648,6 +644,7 @@ function showChartNotes(target, songId) {
 }
 
 function renderPreview(text) {
+  publishView();
   const metadata = renderChartInto(preview, text, "Add ChordPro text to preview the chart.");
   updatePreviewNoteControls();
   showChartNotes(preview, activeSongId);
@@ -705,7 +702,23 @@ function renderTransposeControls(data) {
   }
 }
 
-function syncSlavePreview() {
+let previewSequence = 0;
+document.querySelector("#preview-role").addEventListener("change", syncSlavePreview);
+async function syncSlavePreview() {
+  const seq = ++previewSequence;
+  const role = document.querySelector("#preview-role").value;
+  if (role && slavePreviewDialog.open) {
+    try {
+      const song = await control("preview", { role, text: chordproInput.value });
+      if (seq !== previewSequence) return;
+      renderChartInto(slaveChartPreview, song.text, "");
+      showChartNotes(slaveChartPreview, activeSongId);
+      return;
+    } catch (error) {
+      if (seq === previewSequence) slaveChartPreview.textContent = error.message;
+      return;
+    }
+  }
   slaveChartPreview.replaceChildren(...Array.from(preview.childNodes, (node) => node.cloneNode(true)));
   slaveChartPreview.querySelectorAll('[data-private="true"], .gap-note-button').forEach(node => node.remove());
 }
@@ -914,7 +927,7 @@ function renderLiveState(data) {
     }
   }
   const hasSelection = Boolean(active && liveSongSelect.value);
-  updateMasterCharts(data.gig_song || data.song);
+  updateMasterCharts(data.gig_song);
   for (const id of ["move-song-up", "move-song-down", "remove-set-song"]) document.querySelector(`#${id}`).disabled = !hasSelection;
   for (const id of ["previous-song", "next-song"]) document.querySelector(`#${id}`).disabled = !active?.song_ids.length;
   document.querySelector("#new-setlist").disabled = false;
@@ -1009,40 +1022,11 @@ async function refreshLiveState() {
     renderLiveState(data);
     applySlaveLighting(data.lighting_mode || "auto", false, data.lighting_palette);
     refreshRehearsalMaster();
-    refreshLiveJoin();
+    publishView();
   } catch (error) {
     liveStatus.textContent = `Live controls unavailable: ${error.message}`;
   }
 }
-
-async function refreshLiveJoin() {
-  try {
-    const data = await requestJson("/api/live/join");
-    liveJoinInvite.hidden = !data.active;
-    liveJoinToggle.textContent = data.active ? "Stop phone/tablet join" : "Enable phone/tablet join";
-    liveJoinToggle.classList.toggle("button-danger", data.active);
-    if (data.active) {
-      liveJoinUrl.href = data.join_url;
-      liveJoinUrl.textContent = data.join_url;
-      liveJoinPin.textContent = data.pin || "------";
-      liveJoinQr.src = `/api/live/qr.svg?session=${encodeURIComponent(data.pin || "")}`;
-      const connected = data.participants?.length ? data.participants.map((member) => `${member.name} (${member.instrument})`).join(", ") : "No phones connected yet.";
-      liveJoinStatus.textContent = `Join on the same Wi-Fi · ${connected}`;
-    }
-  } catch (error) {
-    liveJoinStatus.textContent = `Live join unavailable: ${error.message}`;
-  }
-}
-
-liveJoinToggle.addEventListener("click", async () => {
-  liveJoinToggle.disabled = true;
-  try {
-    const current = await requestJson("/api/live/join");
-    await requestJson("/api/live/join", { method: "POST", body: JSON.stringify({ action: current.active ? "stop" : "start" }) });
-    await refreshLiveJoin();
-  } catch (error) { liveJoinStatus.textContent = error.message; }
-  finally { liveJoinToggle.disabled = false; }
-});
 
 function renderRehearsalNotes(container, notes) {
   container.replaceChildren();
@@ -1138,6 +1122,8 @@ document.querySelector("#add-role").addEventListener("click", () => {
 });
 
 function renderRoles() {
+  const rolePreview = document.querySelector("#preview-role");
+  rolePreview.replaceChildren(new Option("Full chords", ""), ...(bandSettings.roles || []).map(role => new Option(role.name, role.name)));
   roleList.replaceChildren();
   const roles = [...(bandSettings.roles || [])];
   for (const {instrument} of bandSettings.members) {
@@ -1275,7 +1261,9 @@ function renderLeaderNoteMembers() {
 async function refreshRehearsalMaster() {
   try {
     const data = await requestJson("/api/rehearsal/master");
-    rehearsalToggle.textContent = data.active ? "End rehearsal" : "Start rehearsal";
+    rehearsalToggle.dataset.enabled = String(data.active);
+    rehearsalToggle.textContent = data.active ? "Stop joining" : "Enable joining";
+    renderDevices(data.devices || []);
     rehearsalToggle.classList.toggle("button-danger", data.active);
     rehearsalInvite.hidden = !data.active;
     rehearsalSongControls.hidden = false;
@@ -1294,7 +1282,7 @@ async function refreshRehearsalMaster() {
       syncSlavePreview();
       for (const target of [liveFocusChart, rehearsalMasterChart]) showChartNotes(target, target.dataset.songId);
     }
-    updateMasterCharts(liveState?.gig_song || liveState?.song, data.song);
+    updateMasterCharts(liveState?.gig_song, data.song);
     const hasRehearsalSong = Boolean(rehearsalSongSelect.value);
     openLeaderNoteButton.disabled = !hasRehearsalSong;
     for (const id of ["rehearsal-move-up", "rehearsal-move-down", "rehearsal-remove-song"]) document.querySelector(`#${id}`).disabled = !hasRehearsalSong;
@@ -1302,18 +1290,13 @@ async function refreshRehearsalMaster() {
       rehearsalJoinUrl.href = data.join_url;
       rehearsalJoinUrl.textContent = data.join_url;
       rehearsalPin.textContent = data.pin || "------";
-      rehearsalQr.src = `/api/rehearsal/qr.svg?session=${encodeURIComponent(data.pin || "")}`;
-      rehearsalMasterStatus.textContent = data.song
-        ? "Session is active. Share the link and PIN, or let the band scan the QR code."
-        : "Session is active. Select a current song, then share the link and PIN or QR code.";
-    } else {
-      rehearsalMasterStatus.textContent = data.song
-        ? "Arrange the practice list and play through songs here. Start a session when you want band members to join."
-        : "Choose a song from the library to build the practice list. Start a session when you want band members to join.";
+      if (rehearsalQr.dataset.pin !== data.pin) {
+        rehearsalQr.dataset.pin = data.pin;
+        rehearsalQr.src = "/api/rehearsal/qr.svg?session=" + encodeURIComponent(data.pin);
+      }
     }
-    rehearsalRoster.textContent = data.participants?.length
-      ? `Connected: ${data.participants.map((person) => `${person.name} (${person.instrument})`).join(", ")}`
-      : "No musicians connected.";
+    rehearsalMasterStatus.textContent = "Use Connect to invite musicians.";
+    rehearsalRoster.textContent = (liveState?.connected_screens || []).join(" · ");
     rehearsalKeptCount.textContent = String(data.kept.length);
     if (!rehearsalKept.contains(document.activeElement)) renderRehearsalNotes(rehearsalKept, data.kept);
   } catch (error) {
@@ -1324,10 +1307,10 @@ async function refreshRehearsalMaster() {
 async function toggleRehearsal() {
   rehearsalToggle.disabled = true;
   try {
-    const data = await requestJson("/api/rehearsal", { method: "POST", body: JSON.stringify({ action: rehearsalToggle.textContent === "End rehearsal" ? "stop" : "start" }) });
+    const data = await requestJson("/api/rehearsal", { method: "POST", body: JSON.stringify({ action: rehearsalToggle.dataset.enabled === "true" ? "stop" : "start" }) });
     await refreshRehearsalMaster();
   } catch (error) {
-    rehearsalMasterStatus.textContent = error.message;
+    document.querySelector("#connect-status").textContent = error.message;
   } finally { rehearsalToggle.disabled = false; }
 }
 
@@ -1607,7 +1590,7 @@ document.querySelector("#create-setlist").addEventListener("click", async () => 
   if (!name?.trim()) return;
   await updateSetlist("create", { name: name.trim() });
 });
-manageSetlistSelect.addEventListener("change", renderSetlistManager);
+manageSetlistSelect.addEventListener("change", () => { renderSetlistManager(); publishView(); });
 document.querySelector("#rename-setlist").addEventListener("click", async () => {
   const selected = liveState?.setlists.find((entry) => entry.id === manageSetlistSelect.value);
   if (!selected) return;
@@ -1799,9 +1782,9 @@ for (const [id, action] of [["rehearsal-move-up", "move-up"], ["rehearsal-move-d
 document.querySelector("#copy-rehearsal-url").addEventListener("click", async () => {
   try {
     await navigator.clipboard.writeText(rehearsalJoinUrl.href);
-    rehearsalMasterStatus.textContent = "Rehearsal join link copied. Share it with musicians on the same Wi-Fi.";
+    document.querySelector("#connect-status").textContent = "Rehearsal join link copied. Share it with musicians on the same Wi-Fi.";
   } catch {
-    rehearsalMasterStatus.textContent = `Share this rehearsal link: ${rehearsalJoinUrl.href}`;
+    document.querySelector("#connect-status").textContent = `Share this rehearsal link: ${rehearsalJoinUrl.href}`;
   }
 });
 activeSetlistSelect.addEventListener("change", () => sendLiveAction("activate-setlist", { setlist_id: activeSetlistSelect.value }));
@@ -1816,6 +1799,7 @@ previewButton.addEventListener("click", () => {
   renderPreview(chordproInput.value);
   validationMessage.textContent = validateForSave(chordproInput.value);
   slavePreviewDialog.showModal();
+  syncSlavePreview();
 });
 document.querySelector("#close-slave-preview").addEventListener("click", () => slavePreviewDialog.close());
 slaveLightingMode.addEventListener("change", () => applySlaveLighting(slaveLightingMode.value, true));
@@ -1861,6 +1845,130 @@ chordproInput.addEventListener("input", () => {
   }
   renderPreview(chordproInput.value);
 });
+
+function control(action, fields) {
+  return requestJson("/api/control", {method: "POST", body: JSON.stringify({action, ...fields})});
+}
+
+let published = "";
+let publishing = false;
+async function publishView() {
+  const mode = masterModeSelect.value;
+  if (publishing || !["songs", "setlists", "rehearsal", "live"].includes(mode)) return;
+  const selection = mode === "songs" ? activeSongId || "" : mode === "setlists" ? manageSetlistSelect.value : "";
+  const key = JSON.stringify([mode, selection]);
+  if (key === published) return;
+  publishing = true;
+  try {
+    await control("follow", {mode, selection});
+    published = key;
+    publishing = false;
+    publishView();
+  } catch (error) {
+    publishing = false;
+    liveStatus.textContent = error.message;
+  }
+}
+
+let deviceKey = "";
+function renderDevices(devices) {
+  const list = document.querySelector("#devices");
+  const key = JSON.stringify([devices, bandSettings.members]);
+  if (key === deviceKey || list.contains(document.activeElement)) return;
+  deviceKey = key;
+  list.replaceChildren();
+  if (!devices.length) list.textContent = "Waiting for screens…";
+  for (const device of devices) {
+    const row = document.createElement("div");
+    row.className = "device-row";
+    const code = document.createElement("strong");
+    code.textContent = device.id.slice(0, 6).toUpperCase() + (device.online ? " •" : " (offline)");
+    const name = document.createElement("input");
+    name.value = device.name;
+    name.maxLength = 48;
+    name.setAttribute("aria-label", "Screen name");
+    const select = document.createElement("select");
+    select.append(new Option("Choose a member", ""));
+    for (const m of bandSettings.members) select.append(new Option(m.name + " · " + m.instrument, m.id));
+    select.value = device.member || "";
+    row.append(code, name, select);
+    for (const action of device.member ? ["assign", "revoke"] : ["assign"]) {
+      const button = document.createElement("button");
+      button.className = "button button-quiet";
+      button.textContent = action === "assign" ? "Assign" : "Revoke";
+      button.onclick = async () => {
+        try {
+          await control(action, {id:device.id, name:name.value, member:select.value});
+          button.blur();
+          deviceKey = "";
+          await refreshRehearsalMaster();
+        } catch (error) { document.querySelector("#connect-status").textContent = error.message; }
+      };
+      row.append(button);
+    }
+    list.append(row);
+  }
+}
+
+const repeatDialog = document.querySelector("#repeat-dialog");
+const repeatKind = document.querySelector("#repeat-kind");
+const repeatSource = document.querySelector("#repeat-source");
+const applyRepeat = document.querySelector("#apply-repeat");
+for (const button of sectionTagMenu.querySelectorAll("[data-section-tag]")) {
+  repeatKind.append(new Option(button.textContent, button.dataset.sectionTag.replaceAll("-", "_")));
+}
+let originalSource = "";
+let phrase = "";
+function previewRepeatedTags() {
+  const kind = repeatKind.value;
+  const section = !["comment", "highlight"].includes(kind);
+  let count = 0;
+  let depth = 0;
+  const result = originalSource.split("\n").map(line => {
+    const trimmed = line.trim();
+    if (/^\{(?:start_of_|soc\})/i.test(trimmed)) depth++;
+    if (/^\{(?:end_of_|eoc\})/i.test(trimmed)) depth = Math.max(0, depth - 1);
+    if (!phrase || /^[{#]/.test(trimmed)) return line;
+    const lyric = line.replace(/\[[^\]]+\]/g, "");
+    const words = phrase.replace(/\[[^\]]+\]/g, "").trim();
+    if (section) {
+      if (depth || (trimmed !== phrase && (!words || lyric.trim() !== words))) return line;
+      count++;
+      return "{start_of_" + kind + "}\n" + line + "\n{end_of_" + kind + "}";
+    }
+    if (trimmed === phrase && !/[\[\]{}]/.test(phrase)) {
+      count++;
+      return "{" + kind + ": " + phrase + "}";
+    }
+    // A standalone directive cannot replace a fragment of a lyric line.
+    // Annotate the matching line and retain its chord positions and words.
+    if (!words || /[{}\[\]]/.test(words) || !lyric.includes(words)) return line;
+    const matches = lyric.split(words).length - 1;
+    count += matches;
+    return ("{" + kind + ": " + words + "}\n").repeat(matches) + line;
+  }).join("\n");
+  repeatSource.value = result;
+  document.querySelector("#repeat-count").textContent = count + (section ? " matching untagged lines" : " matches") + " · Review before applying.";
+  applyRepeat.disabled = !count || new Blob([result]).size > 256 * 1024;
+}
+document.querySelector("#repeat-tags").onclick = () => {
+  if (!sectionTagSelection) return;
+  originalSource = chordproInput.value;
+  phrase = originalSource.slice(sectionTagSelection.start, sectionTagSelection.end).trim();
+  sectionTagMenu.hidden = true;
+  sectionTagSelection = null;
+  previewRepeatedTags();
+  repeatDialog.showModal();
+};
+repeatKind.onchange = previewRepeatedTags;
+document.querySelector("#cancel-repeat").onclick = () => repeatDialog.close();
+applyRepeat.onclick = () => {
+  if (originalSource === chordproInput.value) {
+    chordproInput.value = repeatSource.value;
+    chordproInput.dispatchEvent(new Event("input"));
+  }
+  repeatDialog.close();
+};
 
 let savedMode = "live";
 try { savedMode = localStorage.getItem("rpcs.masterMode") || "live"; } catch { /* Start in Live if browser storage is unavailable. */ }

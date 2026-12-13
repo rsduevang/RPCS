@@ -4,7 +4,7 @@ A local-first song and set-list system for rehearsals and gigs. One master contr
 
 Track feature requests and delivery versions in [GitHub Issues](https://github.com/rsduevang/RPCS/issues) and [Milestones](https://github.com/rsduevang/RPCS/milestones).
 
-## First-version behavior
+## Using RPCS
 
 - The master selects a set list and advances or returns to a song.
 - Every connected slave screen changes to the same song in real time.
@@ -17,9 +17,11 @@ Track feature requests and delivery versions in [GitHub Issues](https://github.c
 - The master can choose Auto, Stage dark, or Bright room lighting for the slave preview; Auto currently falls back to stage-dark until a master sensor is connected.
 - The master page shows the current app version and an offline-readable changelog; the slave-style preview provides the same access.
 - The master can create and reorder set lists, choose the current song, and advance or go back; musician screens follow the active song.
-- Start a rehearsal on the master and invite band members using a six-digit PIN, a local join URL, or a QR code generated on the master; phones, tablets, and computers can join over the same Wi-Fi.
+- Choose **Mode → Connect → Enable joining**. Share the QR code (PIN included) or local link and six-digit PIN. Musicians select a configured profile. **Stop joining** ends PIN sessions. Hover over or focus **Connected** to see names and roles. Inactive screens disappear after about 15 seconds.
 - In Rehearsal, the leader can right-click a song line or section to add a note for every member or one musician; section-level notes appear at the start of that section on musician screens.
-- In Live mode, enable phone/tablet joining and share its separate PIN and QR code; joined devices follow the gig set's current song without starting rehearsal.
+- Connected browsers follow Live, Rehearsal, the saved chart in Songs, and running order in Setlists. Connect and Settings leave the previous shared view in place.
+- Under **Settings → Roles**, choose full chords or Root note and set the instrument offset in semitones. Root notes are suggestions. For example, Em gives E and D/F# gives F#. Check the arrangement in Songs with **Preview as slave** and the role selector.
+- Highlight a phrase in Songs, right-click and choose **Apply to all matches**. Check the count and preview, then apply to the draft. Section tags wrap whole matching lines outside existing sections. Comments on partial lines preserve the lyric and chords. Save explicitly.
 - Musicians can submit instrument/voice notes from their browser; notes are saved immediately and remain separate from the shared chart. Private notes are visible only to that member, and public leader notes are visible to everyone.
 - Rehearsal notes can target lyric lines; musicians can edit or delete their own notes, and the band leader can add or remove notes for one member or everyone.
 - Band settings choose English or Danish for the master, rehearsal join, and musician pages.
@@ -91,7 +93,7 @@ python3 -m pip install -r requirements.txt
 python3 app.py
 ```
 
-For a laptop-only tryout, open `http://127.0.0.1:8000` in your browser. To use the master from a phone, tablet, or computer on the same Wi-Fi, open `http://<laptop-address>:8000` on that device. The master page displays a rehearsal join URL and QR code when a session is active. The server stores ChordPro files in `data/songs/`; `data/` is excluded from Git so song files are not pushed with the application code. Set `RPCS_HOST`, `RPCS_PORT`, or `RPCS_DATA_DIR` to override the defaults.
+For a laptop-only tryout, open `http://127.0.0.1:8000` in your browser. Use Connect to invite musicians on the same Wi-Fi. The server stores ChordPro files in `data/songs/`; `data/` is excluded from Git so song files are not pushed with the application code. Set `RPCS_HOST`, `RPCS_PORT`, or `RPCS_DATA_DIR` to override the defaults.
 
 For an offline Raspberry Pi, install the package in `requirements.txt` before taking the Pi offline, or download its wheel and transfer it with the application over USB. Rehearsal, the local join page, and QR generation do not need internet access once installed.
 
@@ -108,6 +110,20 @@ To check the main flow, select **New song**, paste this sample, preview it, and 
 Search for “Test Song” in the library, open it again, and confirm the chart is still there. Press `Ctrl+C` in the terminal to stop the server.
 
 The displayed development version is read from `VERSION`. Add dated release entries to `CHANGELOG.md`; create a GitHub Release when publishing a version.
+
+## Preparing charts at home
+
+Run `py -3 prepare.py` on Windows or `python3 prepare.py` on Linux or macOS from the source folder with Tk installed. This separate tool needs internet only for searches. The master and screens do no online song lookup.
+
+1. Enter a title and/or artist. Leave the catalog blank for [LRCLIB lyrics](https://lrclib.net/docs), or enter the HTTPS address of a band-approved JSON chart catalog. Search downloads the catalog (up to 8 MB) and filters by title and artist locally.
+2. Select a result and choose **Preview**. For LRCLIB, **Preview lyrics with MIDI** lets you select a local MIDI file. Suggestions are distributed across lines in order. Check chord positions, key, authorship and permissions before export.
+3. Edit the draft, choose **Export reviewed ChordPro**, and transfer the .cho file by USB. In Songs on the master, choose **Import song file**, review and save.
+
+A catalog is a JSON array with this structure. Author, license and source URL are optional. There is no bundled commercial chart service. Use sources you have permission to use. You can also paste your own chart directly into the draft.
+
+```json
+[{"title":"Example","artist":"My band","chordpro":"[C]One [G]two","author":"Band","license":"Band use only","url":"https://example.org/song"}]
+```
 
 ## Native desktop master (CORE-07)
 
@@ -151,11 +167,13 @@ sudo bash scripts/setup-slave.sh bass
 
 The slave uses NetworkManager auto-connect and, when Chromium is already installed, opens `/screen/bass` in kiosk mode after the desktop starts. If not, open `http://10.42.0.1:8000/screen/bass` manually. Local Wi-Fi drops are handled by NetworkManager reconnecting and the screen polling the master for the current song again. Use the fixed IP; normal operation does not rely on internet DNS.
 
-This first version has no login or pairing yet. Run it only on a trusted private network until musician profiles and screen pairing are implemented.
+On startup the kiosk looks for RPCS via UDP broadcast on port 39843 and falls back to 10.42.0.1:8000. Re-run the slave setup to install discovery on older kiosks. Under **Connect**, match the six-character screen code, name it, select a member and choose **Assign**. Use **Revoke** to remove access. Pairing is independent of PIN sessions and stored per browser profile, screen address and master origin. Clearing browser storage or changing the master IP requires pairing again.
 
 ## Privacy boundary
 
-Notes are private to the musician profile in the app's display and delivery logic: a screen token is bound to one profile, and the server returns only that profile's notes to that screen. This is privacy within the band's local system, not end-to-end encryption or protection from someone with physical/admin access to the master. The system is intended for a trusted, isolated band network; it is not an internet-hosted multi-tenant service. The master should require a local admin PIN before editing shared songs, set lists, or profiles. A musician should be able to edit only their own notes from their assigned screen.
+Use trusted, isolated Wi-Fi. RPCS uses local HTTP. The shared PIN lets any holder choose any configured profile. Private notes are filtered by profile, and the leader can manage saved notes. This is not individual identity verification. Keep the PIN and QR code within the band.
+
+Leader controls are available on the master via 127.0.0.1. For a remote leader, set RPCS_ADMIN_PASSWORD before startup and sign in as admin. The Pi master setup generates a password in /etc/rpcs-admin.env, readable locally with `sudo cat /etc/rpcs-admin.env`. Keep that password separate from the session PIN.
 
 ## License
 

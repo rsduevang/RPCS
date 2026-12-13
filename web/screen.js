@@ -273,7 +273,7 @@ function renderChart(text, format = "stacked", notes = []) {
         setLocalizedSectionLabel(label, section);
         chart.append(label);
         appendNotes(lineNotes.get(section) || []);
-      } else if (["c", "comment"].includes(name) && value && !value.startsWith("MIDI notes")) {
+      } else if (["c", "comment", "highlight"].includes(name) && value && !value.startsWith("MIDI notes")) {
         const comment = document.createElement("div");
         comment.className = "chart-comment";
         comment.textContent = value;
@@ -315,8 +315,6 @@ function memberNoteToken() {
   try {
     const saved = JSON.parse(localStorage.getItem(privateNoteSessionKey) || "null");
     if (saved?.memberId === screenPreferences.memberId && typeof saved.token === "string") return saved.token;
-    const liveToken = localStorage.getItem("rpcs.liveJoinSession");
-    if (liveToken) return liveToken;
   } catch { /* Private note visibility falls back to public notes only. */ }
   return "";
 }
@@ -510,15 +508,34 @@ document.querySelector("#cancel-private-note-edit").addEventListener("click", ()
   document.querySelector("#cancel-private-note-edit").hidden = true;
 });
 
+let deviceKey = "";
+try {
+  const name = "rpcs.device." + screenId;
+  deviceKey = localStorage.getItem(name) || Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, "0")).join("");
+  localStorage.setItem(name, deviceKey);
+} catch { /* Without browser storage only the PIN session is available. */ }
+let pairedId = "";
 async function pollMaster() {
   try {
-    const response = await fetch(`/api/live?screen_id=${encodeURIComponent(screenId)}&member_id=${encodeURIComponent(screenPreferences.memberId)}&note_token=${encodeURIComponent(memberNoteToken())}`, { cache: "no-store" });
+    const response = await fetch(`/api/live?screen_id=${encodeURIComponent(screenId)}&member_id=${encodeURIComponent(screenPreferences.memberId)}`, { cache: "no-store", headers: {"X-RPCS-Session": memberNoteToken(), "X-RPCS-Device": deviceKey} });
     if (!response.ok) throw new Error("Master is unavailable");
     const data = await response.json();
     window.RPCS?.setLanguage(data.language);
     document.querySelector("#screen-band-name").textContent = data.band_name || "Band setup";
     connectionStatus.dataset.state = "online";
-    connectionStatus.textContent = "Connected to master";
+    const paired = data.pairing?.member;
+    const profile = document.querySelector("#screen-member-profile");
+    profile.disabled = Boolean(paired);
+    if (pairedId !== (paired?.id || "")) {
+      pairedId = paired?.id || "";
+      screenPreferences.memberId = pairedId;
+      profile.value = pairedId;
+      rehearsalToken = "";
+      lastRevision = -1;
+      applyScreenIdentity();
+    }
+    if (paired) document.querySelector("#screen-identity").textContent = paired.name + " · " + paired.instrument;
+    connectionStatus.textContent = [data.mode, paired ? "Paired" : data.pairing?.code].filter(Boolean).join(" · ");
     versionBadge.textContent = `v${data.version || "0.1.0-dev"}`;
     masterPalette = data.lighting_palette || "stage-dark";
     applyScreenPreferences();
@@ -532,7 +549,7 @@ async function pollMaster() {
     const memberChanged = lastRenderedMemberId !== screenPreferences.memberId;
     const notes = Array.isArray(data.notes) ? data.notes : [];
     const notesKey = JSON.stringify(notes.map((note) => [note.id, note.location, note.note, note.created_by, note.visibility]));
-    if (memberChanged || data.revision !== lastRevision || notesKey !== lastNotesKey) {
+    if (memberChanged || data.revision !== lastRevision || notesKey !== lastNotesKey || currentSongText !== (data.song?.text || "")) {
       lastRevision = data.revision;
       lastNotesKey = notesKey;
       lastRenderedMemberId = screenPreferences.memberId;

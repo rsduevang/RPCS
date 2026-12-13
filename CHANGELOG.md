@@ -2,10 +2,14 @@
 
 All notable changes to RPCS - Rehearsal, Performance & Chord System are recorded here. Published versions are also tagged and documented with GitHub Releases. This file is served locally so it remains available on the band's Wi-Fi without internet access.
 
-## [Unreleased] - 2026-12-13
+## [0.3.0] - 2026-12-13
 
 ### Added
-- Open Settings from the Mode selector to manage musicians, roles, band name, language, screen lighting and updates. Roles can show full chords or bass notes and apply an instrument transposition.
+- Connect phones and computers once by QR or PIN. They follow Live, Rehearsal, Songs and Setlists. Hover over Connected to see the roster.
+- Discover the master on local Wi-Fi and assign persistent screens by code in Connect. Revoke or reassign screens there.
+- Open Settings from the Mode selector to manage musicians, roles, band name, language, screen lighting and updates. Preview full chords, root notes and instrument transposition in Songs.
+- Select text in Songs and right-click to preview repeated ChordPro changes before applying them to the draft.
+- Prepare charts at home with prepare.py using an HTTPS ChordPro catalog or LRCLIB lyrics with optional MIDI suggestions. Export a reviewed .cho file for the offline master.
 - Add shared or member-specific notes from Chart preview on a saved song. Right-click a line, heading or gap between sections to place a cue.
 - Added master controls to transpose the active song by semitones during rehearsal or live performance, with the updated chart and key shared to musician screens while preserving the saved source.
 - Added source transposition controls in Songs. They update the ChordPro draft and only change the library when Save song is pressed.
