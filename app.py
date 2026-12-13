@@ -933,6 +933,31 @@ class RPCSHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         request = urlsplit(self.path)
+        if request.path == "/api/import-lyrics":
+            # Never hold the performance state lock during an online search.
+            if not ipaddress.ip_address(self.client_address[0]).is_loopback or self.headers.get("X-RPCS-Home") != "search":
+                self.send_json(403, {"error": "Search on the master computer using localhost."})
+                return
+            from chart_sources import make_draft, search
+            try:
+                data = self.read_json()
+                title = str(data.get("title", "")).strip()
+                artist = str(data.get("artist", "")).strip()
+                midi = data.get("midi", "")
+                if not isinstance(midi, str) or max(len(title), len(artist)) > 160:
+                    raise SongError("Check the search fields.")
+                rows = search(title, artist)
+                results = []
+                for entry in rows[:20]:
+                    draft = make_draft(entry, midi)
+                    if len(draft.encode("utf-8")) <= MAX_SONG_BYTES:
+                        results.append({"title": entry[0], "artist": entry[1], "credit": entry[2], "text": draft})
+                self.send_json(200, {"results": results})
+            except (OSError, json.JSONDecodeError, UnicodeError):
+                self.send_json(502, {"error": "LRCLIB is unavailable. Check your internet connection and try again."})
+            except ValueError as exc:
+                self.send_json(400, {"error": str(exc)})
+            return
         if request.path != "/api/rehearsal" and not self.local_master():
             return
         with WRITE_LOCK:

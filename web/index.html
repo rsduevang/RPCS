@@ -57,6 +57,7 @@
             <span id="app-version" class="version-badge">v0.1.0-dev</span>
             <button id="songs-browse" class="button button-quiet songs-only-action" type="button" data-i18n="Browse library">Browse library</button>
             <button id="songs-import" class="button button-quiet songs-only-action" type="button" data-i18n="Import song file">Import song file</button>
+            <button id="songs-lyrics" class="button button-quiet songs-only-action" type="button">Import from LRCLIB</button>
             <button id="songs-new" class="button button-primary songs-only-action" type="button">＋ <span data-i18n="New song">New song</span></button>
             <button id="open-changelog" class="button button-quiet" type="button">What’s new</button>
           </div>
@@ -318,6 +319,29 @@
       </main>
     </div>
 
+    <dialog id="lyrics-dialog" class="app-dialog" aria-labelledby="lyrics-heading">
+      <header class="dialog-header">
+        <h2 id="lyrics-heading">Import from LRCLIB</h2>
+        <button type="button" id="lyrics-close" class="button button-quiet">Cancel</button>
+      </header>
+      <p>Online search sends only the title and artist to LRCLIB. MIDI stays on this computer.</p>
+      <form id="lyrics-search">
+        <div class="lyrics-fields">
+          <label>Song title<input name="title" maxlength="160" required></label>
+          <label>Artist (optional)<input name="artist" maxlength="160"></label>
+          <button type="submit" class="button button-primary">Search</button>
+        </div>
+        <label id="lyrics-midi-option" hidden><input type="checkbox" name="combine"> Use chords from the current MIDI draft</label>
+      </form>
+      <p id="lyrics-status" role="status"></p>
+      <div id="lyrics-review" hidden>
+        <label>Choose a recording<select id="lyrics-results"></select></label>
+        <p id="lyrics-credit"></p>
+        <textarea id="lyrics-preview" aria-label="ChordPro preview" readonly></textarea>
+        <p>Review the lyrics, chord placement and permissions before saving.</p>
+        <button id="lyrics-apply" type="button" class="button button-primary">Open in Song source</button>
+      </div>
+    </dialog>
     <dialog id="repeat-dialog" class="app-dialog">
       <h2>Apply to all matches</h2>
       <select id="repeat-kind" aria-label="Directive"><option value="comment">Comment</option><option value="highlight">Highlight</option></select>

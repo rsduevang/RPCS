@@ -1543,23 +1543,94 @@ async function importSongFile(file) {
       midiImportDetails.hidden = true;
     }
     text = normalizeImportedChordPro(text);
-    activeSongId = null;
-    isNewSong = true;
-    chordproInput.value = text;
-    const metadata = parseMetadata(text);
-    workspaceTitle.textContent = metadata.title || "Imported song draft";
-    validationMessage.textContent = "Review the imported draft before saving. Existing songs are never replaced automatically.";
-    setEditorEnabled(true);
-    renderSongList();
-    renderPreview(text);
-    rememberDraft();
-    setSaveStatus(summary);
+    openImportDraft(text, summary);
   } catch (error) {
     setSaveStatus(`Could not import file: ${error.message}`, "error");
   } finally {
     songFileInput.value = "";
   }
 }
+
+function openImportDraft(text, summary) {
+  activeSongId = null;
+  isNewSong = true;
+  chordproInput.value = text;
+  workspaceTitle.textContent = parseMetadata(text).title || "Imported song draft";
+  validationMessage.textContent = "Review the imported draft before saving. Existing songs are never replaced automatically.";
+  setEditorEnabled(true);
+  renderSongList();
+  renderPreview(text);
+  rememberDraft();
+  setSaveStatus(summary);
+}
+
+const lyricsDialog = document.querySelector("#lyrics-dialog");
+const lyricsForm = document.querySelector("#lyrics-search");
+const lyricsStatus = document.querySelector("#lyrics-status");
+const lyricsReview = document.querySelector("#lyrics-review");
+const lyricsResults = document.querySelector("#lyrics-results");
+const lyricsPreview = document.querySelector("#lyrics-preview");
+let lyricsRows = [];
+let lyricsRequest;
+function resetLyricsResults() {
+  lyricsRequest?.abort();
+  lyricsReview.hidden = true;
+  lyricsStatus.textContent = "";
+  lyricsRows = [];
+  lyricsResults.replaceChildren();
+  lyricsPreview.value = "";
+}
+document.querySelector("#songs-lyrics").onclick = () => {
+  const text = chordproInput.value;
+  const metadata = parseMetadata(text);
+  const midi = /\{comment: MIDI draft/i.test(text) && /\[[^\]\n]+\]/.test(text);
+  document.querySelector("#lyrics-midi-option").hidden = !midi;
+  lyricsForm.elements.combine.checked = midi;
+  lyricsForm.elements.title.value = midi ? metadata.title.replace(/[-_]+/g, " ") : "";
+  lyricsForm.elements.artist.value = midi ? metadata.artist || "" : "";
+  lyricsDialog.showModal();
+  lyricsForm.elements.title.select();
+};
+document.querySelector("#lyrics-close").onclick = () => lyricsDialog.close();
+lyricsDialog.addEventListener("close", resetLyricsResults);
+lyricsForm.addEventListener("input", resetLyricsResults);
+lyricsResults.onchange = () => {
+  const row = lyricsRows[lyricsResults.selectedIndex];
+  if (!row) return;
+  document.querySelector("#lyrics-credit").textContent = row.credit;
+  lyricsPreview.value = normalizeImportedChordPro(row.text);
+  lyricsPreview.scrollTop = 0;
+};
+lyricsForm.onsubmit = async event => {
+  event.preventDefault();
+  resetLyricsResults();
+  const controller = lyricsRequest = new AbortController();
+  const {title, artist, combine} = lyricsForm.elements;
+  lyricsStatus.textContent = "Searching LRCLIB…";
+  try {
+    const data = await requestJson("/api/import-lyrics", {
+      method: "POST", signal: controller.signal,
+      headers: {"Content-Type": "application/json", "X-RPCS-Home": "search"},
+      body: JSON.stringify({title: title.value, artist: artist.value, midi: combine.checked ? chordproInput.value : ""})
+    });
+    if (controller.signal.aborted) return;
+    lyricsRows = data.results;
+    lyricsStatus.textContent = lyricsRows.length ? "" : "No lyrics found. Try the title alone.";
+    for (const row of lyricsRows) lyricsResults.append(new Option(row.title + " · " + row.artist));
+    lyricsReview.hidden = !lyricsRows.length;
+    lyricsResults.onchange();
+  } catch (error) {
+    if (!controller.signal.aborted) lyricsStatus.textContent = error.message;
+  }
+};
+document.querySelector("#lyrics-apply").onclick = () => {
+  if (!lyricsPreview.value) return;
+  if (chordproInput.value && !window.confirm(window.RPCS.t("Replace the editor contents with this draft? Unsaved edits will be lost."))) return;
+  midiImportDetails.hidden = true;
+  openImportDraft(lyricsPreview.value, "LRCLIB draft · Review before saving.");
+  lyricsDialog.close();
+  chordproInput.focus();
+};
 
 searchInput.addEventListener("input", renderSongList);
 pickerSearchInput.addEventListener("input", () => {

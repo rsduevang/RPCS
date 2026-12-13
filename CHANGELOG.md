@@ -2,6 +2,11 @@
 
 All notable changes to RPCS - Rehearsal, Performance & Chord System are recorded here. Published versions are also tagged and documented with GitHub Releases. This file is served locally so it remains available on the band's Wi-Fi without internet access.
 
+## [0.3.1] - 2026-12-13
+
+### Added
+- Search LRCLIB directly from Songs on the master computer, preview a recording, then open the lyrics as an editable draft. Import MIDI first to optionally combine its chord suggestions with the lyrics. Save song remains a separate step.
+
 ## [0.3.0] - 2026-12-13
 
 ### Added
