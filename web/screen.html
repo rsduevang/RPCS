@@ -18,6 +18,7 @@
       <div class="toolbar-right">
         <span id="app-version" class="version-badge">v0.1.0-dev</span>
         <button id="open-changelog" type="button">What’s new</button>
+        <button id="open-private-notes" type="button">My private notes</button>
         <button id="open-settings" type="button">Display settings</button>
         <span id="connection-status" class="connection-status">Connecting…</span>
       </div>
@@ -61,6 +62,24 @@
         </select>
       </label>
       <p>These preferences stay on this musician screen and override the master only here.</p>
+    </dialog>
+    <dialog id="private-notes-dialog">
+      <header><h2>My private notes</h2><button id="close-private-notes" type="button">Done</button></header>
+      <p id="private-notes-song">Notes are saved directly and appear only for your member profile.</p>
+      <label>Rehearsal PIN
+        <input id="private-notes-pin" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="Six-digit PIN">
+      </label>
+      <button id="private-notes-join" type="button">Connect to rehearsal</button>
+      <p id="private-notes-status" role="status"></p>
+      <form id="private-note-form" hidden>
+        <label>Where in the song?
+          <select id="private-note-location"><option value="Whole song">Whole song</option></select>
+        </label>
+        <label>Note<textarea id="private-note-text" maxlength="2000" rows="3" required></textarea></label>
+        <div class="note-dialog-actions"><button id="cancel-private-note-edit" type="button" hidden>Cancel edit</button><button type="submit">Save private note</button></div>
+      </form>
+      <h3>Your saved notes for this song</h3>
+      <div id="private-note-list"><p>Join the rehearsal to load your private notes.</p></div>
     </dialog>
   </body>
 </html>

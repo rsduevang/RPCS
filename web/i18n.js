@@ -74,7 +74,27 @@
     "Choose a lyric line or section so the master knows exactly where your cue belongs.": "Vælg en tekstlinje eller sektion, så masteren ved præcis, hvor dit cue hører til.",
     "Where in the song?": "Hvor i sangen?",
     "Whole song": "Hele sangen",
-    "Send note to master": "Send note til masteren",
+    "Save private note": "Gem privat note",
+    "Update private note": "Opdater privat note",
+    "Private note saved and shown on your chart.": "Privat note gemt og vist på din node.",
+    "Private note updated and shown on your chart.": "Privat note opdateret og vist på din node.",
+    "Connected. Your notes are saved automatically and need no approval.": "Tilsluttet. Dine noter gemmes automatisk uden godkendelse.",
+    "My private notes": "Mine private noter",
+    "Rehearsal PIN": "Øvningens PIN-kode",
+    "Connect to rehearsal": "Tilslut til øvning",
+    "Reconnect to rehearsal": "Tilslut til øvning igen",
+    "Your saved notes for this song": "Dine gemte noter til denne sang",
+    "No private notes for this song yet.": "Der er endnu ingen private noter til denne sang.",
+    "Private note deleted.": "Privat note slettet.",
+    "Notes are saved directly and appear only for your member profile.": "Noter gemmes direkte og vises kun for din medlemsprofil.",
+    "Enter the current rehearsal PIN to manage private notes.": "Indtast øvningens aktuelle PIN-kode for at administrere private noter.",
+    "Choose your musician profile in Display settings first.": "Vælg først din musikerprofil under skærmindstillinger.",
+    "Rehearsal song:": "Øvesang:",
+    "Notes save immediately and are private to your member profile.": "Noter gemmes med det samme og er private for din medlemsprofil.",
+    "The leader has not selected a rehearsal song yet.": "Lederen har endnu ikke valgt en øvesang.",
+    "Join the rehearsal to load your private notes.": "Deltag i øvningen for at hente dine private noter.",
+    "Edit": "Rediger",
+    "Rehearsal ended. Enter the new PIN to manage notes again.": "Øvningen er afsluttet. Indtast den nye PIN-kode for at administrere noter igen.",
     "Cancel edit": "Annuller redigering",
     "Your rehearsal notes": "Dine øvenoter",
     "My display": "Min skærm",
@@ -100,8 +120,6 @@
     "Edit note": "Rediger note",
     "Delete note": "Slet note",
     "Kept by the master": "Gemt af masteren",
-    "Waiting for the master to review": "Afventer masterens gennemgang",
-    "No notes waiting for review.": "Ingen noter afventer gennemgang.",
     "No notes have been kept yet.": "Der er ikke gemt nogen noter endnu.",
     "Add a note for a member": "Tilføj note til et medlem",
     "This note is saved directly to the selected member’s rehearsal notes for the current song.": "Noten gemmes direkte blandt det valgte medlems øvenoter til den aktuelle sang.",
@@ -110,8 +128,6 @@
     "Where in the song?": "Hvor i sangen?",
     "Note": "Note",
     "Save for member": "Gem til medlem",
-    "Review and edit submissions before keeping them with the song.": "Gennemse og rediger noter, før de gemmes til sangen.",
-    "Notes for review": "Noter til gennemgang",
     "Kept rehearsal notes": "Gemte øvenoter",
     "Play through together": "Spil sangene sammen",
     "Current rehearsal song": "Aktuel øvesang",
@@ -240,8 +256,6 @@
     ,"The master needs to add band members in Settings before anyone can join.": "Masteren skal tilføje bandmedlemmer i indstillingerne, før nogen kan deltage."
     ,"That rehearsal PIN is incorrect or the session has ended.": "Øvningens PIN-kode er forkert, eller sessionen er afsluttet."
     ,"Your rehearsal session ended. Join again with the current PIN.": "Øvesessionen er afsluttet. Deltag igen med den aktuelle PIN-kode."
-    ,"Sent to the master for review. It now appears under Your rehearsal notes.": "Sendt til masteren til gennemgang. Noten vises nu under Dine øvenoter."
-    ,"Updated note sent to the master for review.": "Den opdaterede note er sendt til masteren til gennemgang."
     ,"Note deleted.": "Note slettet."
     ,"Saved to every member’s notes for this song.": "Gemt i alle medlemmers noter til denne sang."
     ,"Saved to that member’s notes for this song.": "Gemt i dette medlems noter til sangen."

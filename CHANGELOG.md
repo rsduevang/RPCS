@@ -5,7 +5,9 @@ All notable RPCS software changes are recorded here. Published versions are also
 ## [Unreleased] - 2026-12-13
 
 ### Added
-- Started CORE-07: added a native desktop launcher around the existing local master, with OS-specific persistent data folders and Windows, macOS, and Linux installer builds planned through GitHub Actions.
+- Completed CORE-07: added a native desktop launcher around the local master, OS-specific persistent data folders, and Windows, macOS, and Linux installer builds through GitHub Actions.
+- Completed CORE-05: added private note editing from a musician screen, immediate save without approval, member-token checks for private note delivery, and public leader notes visible to all screens.
+- Added musician-screen note tools for creating, editing, and deleting private notes at whole-song or lyric-line locations. Notes stay separate from the shared ChordPro source.
 
 ## [0.2.0] - 2026-12-13
 

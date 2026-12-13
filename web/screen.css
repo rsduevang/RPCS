@@ -50,6 +50,13 @@ dialog li { margin: 5px 0; color: var(--muted); font-size: 13px; }
 dialog label { display: grid; gap: 7px; margin: 16px 0; color: var(--muted); font-size: 12px; }
 dialog select { min-height: 38px; padding: 0 9px; border: 1px solid #394150; border-radius: 7px; background: #101114; color: var(--text); }
 dialog p { color: var(--muted); font-size: 12px; }
+dialog input, dialog textarea { width: 100%; padding: 9px; border: 1px solid #394150; border-radius: 7px; background: #101114; color: var(--text); font: inherit; }
+dialog textarea { resize: vertical; }
+.note-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.private-note-item { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); }
+.private-note-item strong { color: #9ebce7; font-size: 11px; }
+.private-note-item p { grid-column: 1 / -1; margin: 0; color: var(--text); white-space: pre-wrap; }
+.private-note-item button { min-width: 56px; }
 .display-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 14px 0; }
 .display-options label { display: grid; gap: 6px; margin: 0; }
 .display-options select { min-width: 0; }
