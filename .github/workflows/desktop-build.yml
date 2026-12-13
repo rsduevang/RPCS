@@ -38,6 +38,13 @@ jobs:
       - name: Install desktop dependencies
         run: python -m pip install -r requirements-desktop.txt
 
+      - name: Generate native application icons
+        run: python scripts/generate_app_icons.py
+
+      - name: Build macOS application icon
+        if: runner.os == 'macOS'
+        run: iconutil -c icns assets/rpcs.iconset -o assets/rpcs.icns
+
       - name: Build native app bundle
         run: python -m PyInstaller --noconfirm --clean rpcs-desktop.spec
 
@@ -66,8 +73,9 @@ jobs:
           mkdir -p artifacts
           version="$(tr -d '\r\n' < VERSION)"
           root="build/deb-root"
-          mkdir -p "$root/DEBIAN" "$root/usr/lib/rpcs" "$root/usr/bin" "$root/usr/share/applications"
+          mkdir -p "$root/DEBIAN" "$root/usr/lib/rpcs" "$root/usr/bin" "$root/usr/share/applications" "$root/usr/share/icons/hicolor/512x512/apps"
           cp -R dist/RPCS/. "$root/usr/lib/rpcs/"
+          cp assets/rpcs.png "$root/usr/share/icons/hicolor/512x512/apps/rpcs.png"
           cat > "$root/DEBIAN/control" <<EOF
           Package: rpcs
           Version: ${version}
@@ -76,7 +84,7 @@ jobs:
           Architecture: amd64
           Depends: libegl1, libgl1, libxkbcommon-x11-0, libxcb-cursor0
           Maintainer: Rasmus Sülau Duevang <rasmus@sulau.dk>
-          Description: Offline-first Raspberry Pi Concert System desktop master
+          Description: Offline-first band rehearsal and live performance system
           EOF
           cat > "$root/usr/bin/rpcs" <<'EOF'
           #!/bin/sh
@@ -85,11 +93,12 @@ jobs:
           cat > "$root/usr/share/applications/rpcs.desktop" <<'EOF'
           [Desktop Entry]
           Type=Application
-          Name=RPCS
-          Comment=Offline-first band song and set-list master
+          Name=RPCS - Rehearsal, Performance & Chord System
+          Comment=Offline-first band song, rehearsal, and live set-list system
           Exec=rpcs
           Terminal=false
           Categories=AudioVideo;Audio;
+          Icon=rpcs
           EOF
           chmod 755 "$root/usr/bin/rpcs"
           dpkg-deb --build --root-owner-group "$root" "artifacts/rpcs_${version}_amd64.deb"
@@ -102,6 +111,9 @@ jobs:
           if-no-files-found: error
 
   publish-release:
+    permissions:
+      contents: write
+      issues: write
     name: Attach desktop builds to GitHub Release
     if: startsWith(github.ref, 'refs/tags/')
     needs: package
@@ -119,3 +131,15 @@ jobs:
           generate_release_notes: true
           files: release-assets/*
           fail_on_unmatched_files: true
+
+      - name: Close the completed release milestone
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME%.*}"
+          api="repos/$GITHUB_REPOSITORY/milestones"
+          gh api "$api?state=open" --paginate | jq -r --arg v "$version" \
+            '.[] | select((.title | split(" ")[0]) == $v and .open_issues == 0) | .number' |
+          while read -r number; do
+            gh api --method PATCH "$api/$number" -f state=closed --silent
+          done

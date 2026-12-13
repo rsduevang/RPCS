@@ -4,16 +4,18 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#101114">
-    <title>Join RPCS rehearsal</title>
+    <title>Join RPCS - Rehearsal, Performance &amp; Chord System</title>
+    <link rel="icon" type="image/svg+xml" href="/static/rpcs.svg">
     <link rel="stylesheet" href="/static/screen.css">
     <link rel="stylesheet" href="/static/rehearsal.css">
+    <script src="/static/presence.js" defer></script>
     <script src="/static/i18n.js" defer></script>
     <script src="/static/rehearsal.js" defer></script>
   </head>
   <body class="rehearsal-page">
     <header class="screen-toolbar">
       <div>
-        <p class="eyebrow">RPCS · <span id="rehearsal-band-name">Band rehearsal</span></p>
+        <p class="eyebrow">RPCS - Rehearsal, Performance &amp; Chord System · <span id="rehearsal-band-name">Band rehearsal</span></p>
         <span class="screen-identity">Join from this device</span>
       </div>
       <span id="rehearsal-connection" class="connection-status">Connecting…</span>
@@ -21,12 +23,12 @@
     <main class="rehearsal-main">
       <section id="join-panel" class="join-panel">
         <p class="eyebrow">Same Wi-Fi as the master</p>
-        <h1>Join rehearsal</h1>
+        <h1>Join RPCS</h1>
         <p class="intro">Enter the PIN shown on the master screen. Once connected, you can follow the current song and send notes for your part.</p>
         <form id="join-form">
           <label>Who are you?<select id="join-member" name="member_id" required disabled><option value="">Loading band members…</option></select></label>
           <label>Six-digit PIN<input name="pin" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
-          <button class="join-button" type="submit">Join rehearsal</button>
+          <button class="join-button" type="submit">Join RPCS</button>
         </form>
         <p id="join-message" class="message" role="status"></p>
       </section>

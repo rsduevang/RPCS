@@ -1,6 +1,22 @@
 (() => {
   const da = {
-    "Raspberry Pi Concert System": "Raspberry Pi Koncertsystem",
+    "Connect": "Forbind",
+    "Join RPCS": "Deltag i RPCS",
+    "Enable joining": "Åbn for tilslutning",
+    "Stop joining": "Afbryd session",
+    "Use Connect to invite musicians.": "Inviter musikere under Forbind.",
+    "Connect on the same Wi-Fi.": "Brug samme wi-fi.",
+    "Paired screens": "Parrede skærme",
+    "Waiting for screens…": "Venter på skærme…",
+    "Match the screen code before assigning a musician. Paired screens reconnect independently of PIN joining.": "Kontrollér skærmens kode, før du tildeler en musiker. Parrede skærme forbindes igen uden PIN-kode.",
+    "Assign": "Tildel",
+    "Revoke": "Fjern parring",
+    "Apply to all matches…": "Anvend på alle forekomster…",
+    "Apply to all matches": "Anvend på alle forekomster",
+    "Apply to draft": "Anvend på kladde",
+    "Comment": "Kommentar",
+    "Highlight": "Fremhæv",
+    "RPCS - Rehearsal, Performance & Chord System": "RPCS - System til øvning, optræden og akkorder",
     "RPCS Song Library": "RPCS Sangbibliotek",
     "Join RPCS rehearsal": "Deltag i RPCS-øvning",
     "RPCS Musician Screen": "RPCS Musikskærm",
@@ -20,6 +36,41 @@
     "What's new": "Nyheder",
     "What’s new": "Nyheder",
     "Save song": "Gem sang",
+    "＋ Add note": "＋ Tilføj note",
+    "Roles": "Roller",
+    "Settings": "Indstillinger",
+    "Add members in Settings → Musicians.": "Tilføj medlemmer under Indstillinger → Musikere.",
+    "Default settings": "Standardindstillinger",
+    "Root note shows the chord root, or the note after the slash for slash chords. Semitones shift the chart for this role.": "Grundtone viser akkordens grundtone eller tonen efter skråstregen i skråstregsakkorder. Halvtoner transponerer sangen for denne rolle.",
+    "Role name": "Rollenavn",
+    "＋ Add role": "＋ Tilføj rolle",
+    "Choose a role": "Vælg en rolle",
+    "Chart display": "Akkordvisning",
+    "Full chords": "Alle akkorder",
+    "Root note": "Grundtone",
+    "Semitones": "Halvtoner",
+    "Reassign members before removing this role.": "Vælg en anden rolle til medlemmerne, før du fjerner denne rolle.",
+    "Save the song before adding notes.": "Gem sangen, før du tilføjer noter.",
+    "Right-click a line, heading or gap to add a note.": "Højreklik på en linje, overskrift eller et mellemrum for at tilføje en note.",
+    "Set up members in Band settings": "Tilføj medlemmer i bandindstillingerne",
+    "Right-click the title for a whole-song note, or a line, heading or gap for a specific cue.": "Højreklik på titlen for at tilføje en note til hele sangen eller på en linje, overskrift eller et mellemrum for at placere noten dér.",
+    "Add a rehearsal note": "Tilføj en øvenote",
+    "Add note here": "Tilføj note her",
+    "Add a note to this location": "Tilføj en note her",
+    "Save note": "Gem note",
+    "Chorus": "Omkvæd",
+    "Verse": "Vers",
+    "Bridge": "Bro",
+    "Pre-chorus": "Før-omkvæd",
+    "Pre Chorus": "Før-omkvæd",
+    "Intro": "Intro",
+    "Outro": "Outro",
+    "Instrumental": "Mellemspil",
+    "Transpose chords in source": "Transponér akkorder i kilden",
+    "− Semitone": "− Halvtone",
+    "+ Semitone": "+ Halvtone",
+    "Source transposed up by one semitone. Review the draft, then save the song.": "Kilden er transponeret én halvtone op. Gennemgå kladden, og gem derefter sangen.",
+    "Source transposed down by one semitone. Review the draft, then save the song.": "Kilden er transponeret én halvtone ned. Gennemgå kladden, og gem derefter sangen.",
     "Delete song": "Slet sang",
     "Song deleted": "Sang slettet",
     "Saved song": "Sang gemt",
@@ -266,7 +317,7 @@
   const originalAttributes = new WeakMap();
   let language = "en";
   const originalTitle = document.title;
-  const protectedSelector = "textarea, input, .chart-preview .chart-title, .chart-preview .chart-artist, .chart-preview .chart-chord, .chart-preview .chart-lyric, .chart-preview .chart-comment, .rehearsal-note-text, .my-note-card p, .song-title, .song-artist, #band-name, #master-band-name, #rehearsal-band-name, #screen-identity, #participant-label";
+  const protectedSelector = "textarea, input, [data-i18n], [data-section-label], .chart-preview .chart-title, .chart-preview .chart-artist, .chart-preview .chart-chord, .chart-preview .chart-lyric, .chart-preview .chart-comment, .rehearsal-note-text, .my-note-card p, .song-title, .song-artist, #band-name, #master-band-name, #rehearsal-band-name, #screen-identity, #participant-label";
 
   function localize(value) {
     if (language !== "da") return value;
@@ -290,6 +341,15 @@
       const translated = localize(originalText.get(node) || "");
       if (node.nodeValue !== translated) node.nodeValue = translated;
       lastWritten.set(node, translated);
+    }
+    for (const element of document.querySelectorAll("[data-i18n]")) {
+      const translated = localize(element.dataset.i18n || "");
+      if (element.textContent !== translated) element.textContent = translated;
+    }
+    for (const element of document.querySelectorAll("[data-section-label]")) {
+      const count = element.dataset.sectionCount;
+      const translated = `${localize(element.dataset.sectionLabel || "")}${count ? ` ${count}` : ""}`;
+      if (element.textContent !== translated) element.textContent = translated;
     }
     for (const element of document.querySelectorAll("input[placeholder], textarea[placeholder], [aria-label], [alt], option")) {
       for (const attribute of ["placeholder", "aria-label", "alt"]) {

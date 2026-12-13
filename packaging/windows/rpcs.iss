@@ -4,8 +4,9 @@
 
 [Setup]
 AppId={{8F9CF3A3-91C0-43D3-AD65-697D465789CF}
-AppName=RPCS
+AppName=RPCS - Rehearsal, Performance & Chord System
 AppVersion={#RPCSVersion}
+SetupIconFile=..\..\assets\rpcs.ico
 AppPublisher=Rasmus Sülau Duevang
 DefaultDirName={autopf}\RPCS
 DefaultGroupName=RPCS

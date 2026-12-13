@@ -53,11 +53,12 @@ fi
 if [[ -n "$CHROMIUM" && -n "$RUN_HOME" ]]; then
   AUTOSTART_DIR="$RUN_HOME/.config/autostart"
   install -d -o "$RUN_USER" -g "$(id -gn "$RUN_USER")" "$AUTOSTART_DIR"
+  install -m 755 "$(dirname "$0")/find_master.py" /usr/local/bin/rpcs-find-master
   cat > "$AUTOSTART_DIR/rpcs-screen.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Name=RPCS Musician Screen
-Exec=$CHROMIUM --kiosk --no-first-run --disable-infobars http://10.42.0.1:8000/screen/$SCREEN_ID
+Exec=/usr/bin/python3 /usr/local/bin/rpcs-find-master $CHROMIUM $SCREEN_ID
 X-GNOME-Autostart-enabled=true
 EOF
   chown "$RUN_USER:$(id -gn "$RUN_USER")" "$AUTOSTART_DIR/rpcs-screen.desktop"

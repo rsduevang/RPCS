@@ -102,15 +102,24 @@ function applyScreenPreferences() {
 }
 
 function parseMetadata(text) {
-  const result = { title: "", artist: "" };
+  const result = { title: "", artist: "", key: "" };
   for (const line of text.split(/\r?\n/)) {
-    const match = line.match(/^\s*\{\s*(title|t|artist)\s*:\s*([^}]*)\}\s*$/i);
+    const match = line.match(/^\s*\{\s*(title|t|artist|key)\s*:\s*([^}]*)\}\s*$/i);
     if (match) {
       const field = match[1].toLowerCase() === "t" ? "title" : match[1].toLowerCase();
       if (!result[field]) result[field] = match[2].trim();
     }
   }
   return result;
+}
+
+function setLocalizedSectionLabel(element, section) {
+  const match = String(section).match(/^(.*?)(?:\s+(\d+))?$/);
+  const label = match?.[1] || String(section);
+  const count = match?.[2] || "";
+  element.dataset.sectionLabel = label;
+  if (count) element.dataset.sectionCount = count;
+  element.textContent = `${window.RPCS?.t(label) || label}${count ? ` ${count}` : ""}`;
 }
 
 function addChordPair(line, chord, lyric, format) {
@@ -159,7 +168,13 @@ function renderChart(text, format = "stacked", notes = []) {
     artist.textContent = metadata.artist;
     chart.append(artist);
   }
-  const topNotes = notes.filter((note) => note.created_by === "band-leader" || !note.location || note.location === "Whole song");
+  if (metadata.key) {
+    const key = document.createElement("p");
+    key.className = "chart-key";
+    key.textContent = `Key ${metadata.key}`;
+    chart.append(key);
+  }
+  const topNotes = notes.filter((note) => !note.location || note.location === "Whole song");
   const lineNotes = new Map();
   for (const note of notes) {
     if (topNotes.includes(note)) continue;
@@ -167,7 +182,7 @@ function renderChart(text, format = "stacked", notes = []) {
     bucket.push(note);
     lineNotes.set(note.location, bucket);
   }
-  const appendNotes = (entries, heading = "") => {
+  const appendNotes = (entries, heading = "", parent = chart) => {
     if (!entries.length) return;
     const group = document.createElement("aside");
     group.className = "screen-note-group";
@@ -189,11 +204,13 @@ function renderChart(text, format = "stacked", notes = []) {
       item.append(author, body);
       group.append(item);
     }
-    chart.append(group);
+    parent.append(group);
   };
-  appendNotes(topNotes, "Whole song & band leader notes");
+  appendNotes(topNotes, "Whole song");
   let chorus = false;
+  let chorusBlock = null;
   let section = "";
+  let lastSection = "";
   let sectionLine = 0;
   let verseNumber = 0;
   let genericLine = 0;
@@ -204,17 +221,34 @@ function renderChart(text, format = "stacked", notes = []) {
       const name = directive[1].trim().toLowerCase();
       const value = (directive[2] || "").trim();
       if (["soc", "start_of_chorus"].includes(name)) {
+        const previousSection = section || lastSection;
         chorus = true;
         const count = (sectionCounts.get("Chorus") || 0) + 1;
         sectionCounts.set("Chorus", count);
         section = count > 1 ? `Chorus ${count}` : "Chorus";
+        if (previousSection && previousSection !== section) {
+          const gap = document.createElement("div");
+          gap.className = "chart-section-gap";
+          gap.dataset.noteLocation = `Between ${previousSection} and ${section}`;
+          appendNotes(lineNotes.get(gap.dataset.noteLocation) || [], "", gap);
+          chart.append(gap);
+        }
+        lastSection = section;
         sectionLine = 0;
         const label = document.createElement("div");
         label.className = "chart-section-label";
-        label.textContent = "Chorus";
+        label.dataset.noteLocation = section;
+        setLocalizedSectionLabel(label, "Chorus");
         chart.append(label);
-      } else if (["eoc", "end_of_chorus"].includes(name)) { chorus = false; section = ""; }
+        chorusBlock = document.createElement("div");
+        chorusBlock.className = "chart-chorus";
+        chart.append(chorusBlock);
+        appendNotes(lineNotes.get(section) || [], "", chorusBlock);
+      } else if (["eoc", "end_of_chorus"].includes(name)) { lastSection = section || lastSection; chorus = false; section = ""; chorusBlock = null; }
       else if (name.startsWith("start_of_")) {
+        const previousSection = section || lastSection;
+        chorus = false;
+        chorusBlock = null;
         const rawSection = name.slice(9).replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
         if (rawSection.toLowerCase() === "verse") {
           verseNumber += 1;
@@ -224,12 +258,22 @@ function renderChart(text, format = "stacked", notes = []) {
           sectionCounts.set(rawSection, count);
           section = count > 1 ? `${rawSection} ${count}` : rawSection;
         }
+        if (previousSection && previousSection !== section) {
+          const gap = document.createElement("div");
+          gap.className = "chart-section-gap";
+          gap.dataset.noteLocation = `Between ${previousSection} and ${section}`;
+          appendNotes(lineNotes.get(gap.dataset.noteLocation) || [], "", gap);
+          chart.append(gap);
+        }
+        lastSection = section;
         sectionLine = 0;
         const label = document.createElement("div");
         label.className = "chart-section-label";
-        label.textContent = section;
+        label.dataset.noteLocation = section;
+        setLocalizedSectionLabel(label, section);
         chart.append(label);
-      } else if (["c", "comment"].includes(name) && value && !value.startsWith("MIDI notes")) {
+        appendNotes(lineNotes.get(section) || []);
+      } else if (["c", "comment", "highlight"].includes(name) && value && !value.startsWith("MIDI notes")) {
         const comment = document.createElement("div");
         comment.className = "chart-comment";
         comment.textContent = value;
@@ -243,11 +287,15 @@ function renderChart(text, format = "stacked", notes = []) {
       if (section) sectionLine += 1;
       else genericLine += 1;
       location = section ? `${section} · line ${sectionLine}` : `Line ${genericLine}`;
-      appendNotes(lineNotes.get(location) || []);
+      appendNotes(lineNotes.get(location) || [], "", chorusBlock || chart);
     }
     const renderedLine = lyricLine(raw, chorus, format);
     if (location) renderedLine.dataset.noteLocation = location;
-    chart.append(renderedLine);
+    (chorusBlock || chart).append(renderedLine);
+  }
+  const placed = new Set(Array.from(chart.querySelectorAll("[data-note-location]"), node => node.dataset.noteLocation));
+  for (const [location, entries] of lineNotes) {
+    if (!placed.has(location)) appendNotes(entries, location);
   }
 }
 
@@ -267,8 +315,6 @@ function memberNoteToken() {
   try {
     const saved = JSON.parse(localStorage.getItem(privateNoteSessionKey) || "null");
     if (saved?.memberId === screenPreferences.memberId && typeof saved.token === "string") return saved.token;
-    const liveToken = localStorage.getItem("rpcs.liveJoinSession");
-    if (liveToken) return liveToken;
   } catch { /* Private note visibility falls back to public notes only. */ }
   return "";
 }
@@ -276,6 +322,7 @@ function memberNoteToken() {
 function locationsIn(text) {
   const locations = ["Whole song"];
   let section = "";
+  let lastSection = "";
   let sectionLine = 0;
   let verse = 0;
   let genericLine = 0;
@@ -284,14 +331,18 @@ function locationsIn(text) {
     const directive = raw.trim().match(/^\{\s*([^}:]+)\s*(?::\s*([^}]*))?\s*\}$/);
     if (directive) {
       const name = directive[1].trim().toLowerCase();
-      if (["eoc", "end_of_chorus"].includes(name)) section = "";
+      if (["eoc", "end_of_chorus"].includes(name)) { lastSection = section || lastSection; section = ""; }
       else if (["soc", "start_of_chorus"].includes(name)) {
+        const previousSection = section || lastSection;
         const label = "Chorus";
         const count = (counts.get(label) || 0) + 1;
         counts.set(label, count);
         section = count > 1 ? `${label} ${count}` : label;
+        if (previousSection && previousSection !== section) locations.push(`Between ${previousSection} and ${section}`);
+        lastSection = section;
         sectionLine = 0;
       } else if (name.startsWith("start_of_")) {
+        const previousSection = section || lastSection;
         const label = name.slice(9).replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
         if (label.toLowerCase() === "verse") {
           verse += 1;
@@ -301,6 +352,8 @@ function locationsIn(text) {
           counts.set(label, count);
           section = count > 1 ? `${label} ${count}` : label;
         }
+        if (previousSection && previousSection !== section) locations.push(`Between ${previousSection} and ${section}`);
+        lastSection = section;
         sectionLine = 0;
       }
       continue;
@@ -455,15 +508,34 @@ document.querySelector("#cancel-private-note-edit").addEventListener("click", ()
   document.querySelector("#cancel-private-note-edit").hidden = true;
 });
 
+let deviceKey = "";
+try {
+  const name = "rpcs.device." + screenId;
+  deviceKey = localStorage.getItem(name) || Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, "0")).join("");
+  localStorage.setItem(name, deviceKey);
+} catch { /* Without browser storage only the PIN session is available. */ }
+let pairedId = "";
 async function pollMaster() {
   try {
-    const response = await fetch(`/api/live?screen_id=${encodeURIComponent(screenId)}&member_id=${encodeURIComponent(screenPreferences.memberId)}&note_token=${encodeURIComponent(memberNoteToken())}`, { cache: "no-store" });
+    const response = await fetch(`/api/live?screen_id=${encodeURIComponent(screenId)}&member_id=${encodeURIComponent(screenPreferences.memberId)}`, { cache: "no-store", headers: {"X-RPCS-Session": memberNoteToken(), "X-RPCS-Device": deviceKey} });
     if (!response.ok) throw new Error("Master is unavailable");
     const data = await response.json();
     window.RPCS?.setLanguage(data.language);
     document.querySelector("#screen-band-name").textContent = data.band_name || "Band setup";
     connectionStatus.dataset.state = "online";
-    connectionStatus.textContent = "Connected to master";
+    const paired = data.pairing?.member;
+    const profile = document.querySelector("#screen-member-profile");
+    profile.disabled = Boolean(paired);
+    if (pairedId !== (paired?.id || "")) {
+      pairedId = paired?.id || "";
+      screenPreferences.memberId = pairedId;
+      profile.value = pairedId;
+      rehearsalToken = "";
+      lastRevision = -1;
+      applyScreenIdentity();
+    }
+    if (paired) document.querySelector("#screen-identity").textContent = paired.name + " · " + paired.instrument;
+    connectionStatus.textContent = [data.mode, paired ? "Paired" : data.pairing?.code].filter(Boolean).join(" · ");
     versionBadge.textContent = `v${data.version || "0.1.0-dev"}`;
     masterPalette = data.lighting_palette || "stage-dark";
     applyScreenPreferences();
@@ -477,7 +549,7 @@ async function pollMaster() {
     const memberChanged = lastRenderedMemberId !== screenPreferences.memberId;
     const notes = Array.isArray(data.notes) ? data.notes : [];
     const notesKey = JSON.stringify(notes.map((note) => [note.id, note.location, note.note, note.created_by, note.visibility]));
-    if (memberChanged || data.revision !== lastRevision || notesKey !== lastNotesKey) {
+    if (memberChanged || data.revision !== lastRevision || notesKey !== lastNotesKey || currentSongText !== (data.song?.text || "")) {
       lastRevision = data.revision;
       lastNotesKey = notesKey;
       lastRenderedMemberId = screenPreferences.memberId;

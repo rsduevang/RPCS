@@ -4,9 +4,11 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#1b1b1b">
-    <title>RPCS Song Library</title>
+    <title>RPCS - Rehearsal, Performance &amp; Chord System</title>
+    <link rel="icon" type="image/svg+xml" href="/static/rpcs.svg">
     <link rel="stylesheet" href="/static/app.css">
     <script src="/static/i18n.js" defer></script>
+    <script src="/static/presence.js" defer></script>
     <script src="/static/app.js" defer></script>
   </head>
   <body>
@@ -15,7 +17,7 @@
         <header class="brand">
           <div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40" focusable="false"><path class="logo-wave" d="M8 14c2.2-2.3 4.7-3.4 7.5-3.4" /><path class="logo-note" d="M22 8v17m0-14 9-2v14" /><ellipse class="logo-notehead" cx="17.5" cy="27" rx="4.5" ry="3.5" transform="rotate(-20 17.5 27)" /><ellipse class="logo-notehead" cx="27.5" cy="24.5" rx="4.5" ry="3.5" transform="rotate(-20 27.5 24.5)" /></svg></div>
           <div>
-            <p class="eyebrow">Raspberry Pi Concert System · <span id="band-name">Band setup</span></p>
+            <p class="eyebrow">RPCS - Rehearsal, Performance &amp; Chord System · <span id="band-name">Band setup</span></p>
             <h1>Song library</h1>
           </div>
         </header>
@@ -28,7 +30,6 @@
           </label>
           <button id="browse-songs" class="button button-quiet" type="button">Browse library</button>
           <button id="import-song" class="button button-quiet" type="button">Import song file</button>
-          <input id="song-file" class="visually-hidden" type="file" accept=".pro,.chopro,.cho,.txt,.onsong,.mid,.midi">
           <button id="new-song" class="button button-primary" type="button">＋ <span>New song</span></button>
         </div>
 
@@ -46,19 +47,43 @@
       </aside>
 
       <main class="workspace">
+        <input id="song-file" class="visually-hidden" type="file" accept=".pro,.chopro,.cho,.txt,.onsong,.mid,.midi">
         <header class="topbar">
           <div>
-            <p class="eyebrow master-band-line">RPCS · <span id="master-band-name">Band setup</span></p>
+            <p class="eyebrow master-band-line">RPCS - Rehearsal, Performance &amp; Chord System · <span id="master-band-name">Band setup</span></p>
             <h2 id="workspace-title">Choose a song or create one</h2>
           </div>
           <div class="topbar-actions">
             <span id="app-version" class="version-badge">v0.1.0-dev</span>
-            <label class="mode-control"><span>Mode</span><select id="master-mode-select" aria-label="Mode"><option value="live">Live</option><option value="rehearsal">Rehearsal</option><option value="songs">Songs</option><option value="setlists">Setlists</option></select></label>
-            <button id="open-settings" class="button button-quiet" type="button">Band settings</button>
+            <button id="songs-browse" class="button button-quiet songs-only-action" type="button" data-i18n="Browse library">Browse library</button>
+            <button id="songs-import" class="button button-quiet songs-only-action" type="button" data-i18n="Import song file">Import song file</button>
+            <button id="songs-new" class="button button-primary songs-only-action" type="button">＋ <span data-i18n="New song">New song</span></button>
             <button id="open-changelog" class="button button-quiet" type="button">What’s new</button>
           </div>
+          <label class="mode-control"><span>Mode</span><select id="master-mode-select" aria-label="Mode"><option value="live">Live</option><option value="rehearsal">Rehearsal</option><option value="songs">Songs</option><option value="setlists">Setlists</option><option value="connect">Connect</option><option value="settings">Settings</option></select></label>
         </header>
 
+        <section id="connect-view" class="master-view" hidden>
+          <div class="connect-panel">
+            <div class="section-heading"><h3>Connect</h3><button id="rehearsal-toggle" class="button button-primary" type="button">Enable joining</button></div>
+            <p id="connect-status" role="status">Connect on the same Wi-Fi.</p>
+          <div id="rehearsal-invite" class="rehearsal-invite" hidden>
+            <div class="rehearsal-invite-copy">
+              <span class="rehearsal-label">Join link</span>
+              <a id="rehearsal-join-url" href="/rehearsal">Loading local address…</a>
+              <button id="copy-rehearsal-url" class="button button-quiet" type="button">Copy link</button>
+              <span class="rehearsal-label">Session PIN</span>
+              <strong id="rehearsal-pin" class="rehearsal-pin">------</strong>
+              <p>Musicians must be on the same Wi-Fi and enter this PIN. Keep it with the band.</p>
+            </div>
+            <img id="rehearsal-qr" class="rehearsal-qr" alt="QR code for the local rehearsal join page">
+          </div>
+
+            <h3>Paired screens</h3>
+            <p>Match the screen code before assigning a musician. Paired screens reconnect independently of PIN joining.</p>
+            <div id="devices"></div>
+          </div>
+        </section>
         <section id="live-view" class="master-view" aria-label="Live concert controls">
           <section class="live-control-panel" aria-label="Live set controls">
           <label class="live-setlist-control">Active set
@@ -81,21 +106,9 @@
           <span id="live-status" class="live-status" role="status">No active set</span>
           <a class="screen-link" href="/screen/master" target="_blank" rel="noopener">Open musician screen</a>
           </section>
-          <section class="live-join-box" aria-label="Join live on another device">
-            <button id="live-join-toggle" class="button button-quiet" type="button">Enable phone/tablet join</button>
-            <div id="live-join-invite" class="rehearsal-invite live-join-invite" hidden>
-              <div class="rehearsal-invite-copy">
-                <span class="rehearsal-label">Live join link</span>
-                <a id="live-join-url" href="/rehearsal?mode=live">Loading local address…</a>
-                <span class="rehearsal-label">Live PIN</span>
-                <strong id="live-join-pin" class="rehearsal-pin">------</strong>
-                <p id="live-join-status" role="status">Scan the QR code on a device on the same Wi-Fi.</p>
-              </div>
-              <img id="live-join-qr" class="rehearsal-qr" alt="QR code to join the live set">
-            </div>
-          </section>
+
           <section class="live-focus" aria-label="Current live song">
-            <div class="live-focus-heading"><div><p class="eyebrow">Now playing</p><h3 id="live-focus-title">Waiting for a song</h3><p id="live-focus-meta"></p><p id="live-set-context" class="live-set-context"></p></div><a class="screen-link" href="/screen/master" target="_blank" rel="noopener">Open musician display ↗</a></div>
+            <div class="live-focus-heading"><div><p class="eyebrow">Now playing</p><h3 id="live-focus-title">Waiting for a song</h3><p id="live-focus-meta"></p><p id="live-set-context" class="live-set-context"></p></div><div class="transpose-controls" data-transpose-panel><button class="button button-quiet" data-transpose-direction="down" type="button" aria-label="Transpose down one semitone">−</button><output data-transpose-label>No song selected</output><button class="button button-quiet" data-transpose-direction="up" type="button" aria-label="Transpose up one semitone">+</button><button class="button button-quiet" data-transpose-direction="reset" type="button">Reset</button></div><a class="screen-link" href="/screen/master" target="_blank" rel="noopener">Open musician display ↗</a></div>
             <article id="live-focus-chart" class="chart-preview live-focus-chart"><div class="empty-preview">Select a song from the set list.</div></article>
           </section>
         </section>
@@ -105,21 +118,9 @@
           <div class="rehearsal-master-header">
             <div>
               <p class="eyebrow">Same Wi-Fi · no internet needed</p>
-              <h3 id="rehearsal-heading">Browser rehearsal</h3>
+              <h3 id="rehearsal-heading">Rehearsal songs</h3>
               <p id="rehearsal-master-status" class="rehearsal-master-status" role="status">Start a session to invite musicians from their phones, tablets, or computers.</p>
             </div>
-            <button id="rehearsal-toggle" class="button button-primary" type="button">Start rehearsal</button>
-          </div>
-          <div id="rehearsal-invite" class="rehearsal-invite" hidden>
-            <div class="rehearsal-invite-copy">
-              <span class="rehearsal-label">Join link</span>
-              <a id="rehearsal-join-url" href="/rehearsal">Loading local address…</a>
-              <button id="copy-rehearsal-url" class="button button-quiet" type="button">Copy link</button>
-              <span class="rehearsal-label">Session PIN</span>
-              <strong id="rehearsal-pin" class="rehearsal-pin">------</strong>
-              <p>Musicians must be on the same Wi-Fi and enter this PIN. Keep it with the band.</p>
-            </div>
-            <img id="rehearsal-qr" class="rehearsal-qr" alt="QR code for the local rehearsal join page">
           </div>
           <div id="rehearsal-song-controls" class="rehearsal-song-controls">
             <label>Rehearsal song<select id="rehearsal-song-select"></select></label>
@@ -135,22 +136,32 @@
           <div class="rehearsal-roster-wrap">
             <p id="rehearsal-roster" class="rehearsal-roster">No musicians connected.</p>
           </div>
-          <form id="leader-note-form" class="leader-note-form">
-            <h4>Add a note for a member</h4>
-            <p>Choose one member for a private note, or All members to share a public note. Notes appear on the chart immediately.</p>
-            <label>Member<select id="leader-note-member" required></select></label>
-            <label>Where in the song?<input id="leader-note-location" maxlength="120" placeholder="Verse 3 · line 2"></label>
-            <label>Note<textarea id="leader-note-text" maxlength="2000" rows="3" required placeholder="Example: stay in B"></textarea></label>
-            <div class="leader-note-actions"><span id="leader-note-status" role="status"></span><button class="button button-primary" type="submit">Save for member</button></div>
-          </form>
+          <div class="leader-note-toolbar">
+            <p>Right-click the title for a whole-song note, or a line, heading or gap for a specific cue.</p>
+            <button id="open-leader-note" class="button button-quiet" type="button">＋ Add note</button>
+          </div>
+          <dialog id="leader-note-dialog" class="leader-note-dialog">
+            <form id="leader-note-form" class="leader-note-form">
+              <header class="leader-note-dialog-heading"><h3>Add a rehearsal note</h3><button id="close-leader-note" class="button button-quiet" type="button">Close</button></header>
+              <p>Choose one member for a private note, or All members to share a public note.</p>
+              <label>Member<select id="leader-note-member" required></select></label>
+              <label>Where in the song?<input id="leader-note-location" list="chart-locations" maxlength="120" placeholder="Verse 3 · line 2"></label>
+              <datalist id="chart-locations"></datalist>
+              <label>Note<textarea id="leader-note-text" maxlength="2000" rows="3" required placeholder="Example: stay in B"></textarea></label>
+              <div class="leader-note-actions"><span id="leader-note-status" role="status"></span><button class="button button-primary" type="submit">Save note</button></div>
+            </form>
+          </dialog>
           <details class="rehearsal-kept-details" open>
             <summary>Member notes · Private and public <span id="rehearsal-kept-count">0</span></summary>
             <div id="rehearsal-kept" class="rehearsal-note-list"></div>
           </details>
           </section>
           <section class="rehearsal-chart-panel">
-            <div class="rehearsal-master-header"><div><p class="eyebrow">Play through together</p><h3>Current rehearsal song</h3><span id="rehearsal-chart-title" class="rehearsal-chart-title"></span></div><button id="edit-rehearsal-song" class="button button-quiet" type="button">Edit chart in Songs</button></div>
+            <div class="rehearsal-master-header"><div><p class="eyebrow">Play through together</p><h3>Current rehearsal song</h3><span id="rehearsal-chart-title" class="rehearsal-chart-title"></span></div><div class="transpose-controls" data-transpose-panel><button class="button button-quiet" data-transpose-direction="down" type="button" aria-label="Transpose down one semitone">−</button><output data-transpose-label>No song selected</output><button class="button button-quiet" data-transpose-direction="up" type="button" aria-label="Transpose up one semitone">+</button><button class="button button-quiet" data-transpose-direction="reset" type="button">Reset</button></div><button id="edit-rehearsal-song" class="button button-quiet" type="button">Edit chart in Songs</button></div>
             <article id="rehearsal-master-chart" class="chart-preview rehearsal-master-chart"><div class="empty-preview">Choose or add a song to the rehearsal.</div></article>
+            <div id="rehearsal-note-menu" class="section-tag-menu" role="menu" aria-label="Add a note to this location" hidden>
+              <button id="add-note-at-location" type="button" role="menuitem">Add note here</button>
+            </div>
           </section>
         </section>
 
@@ -176,6 +187,7 @@
             <div class="section-heading">
               <div>
                 <h3 id="editor-heading">Song source</h3>
+                <p id="editor-song-title"></p>
                 <p>Paste/edit ChordPro or import OnSong, MIDI, and ChordPro files. Imports open as drafts for review.</p>
               </div>
               <div class="editor-actions">
@@ -189,6 +201,12 @@
               <label>Add this saved song to a set list<select id="song-target-setlist"></select></label>
               <button id="song-add-to-setlist" class="button button-quiet" type="button" disabled>Add to set list</button>
             </div>
+            <div class="source-transpose-controls" role="group" aria-label="Transpose chords in source">
+              <span data-i18n="Transpose chords in source">Transpose chords in source</span>
+              <button class="button button-quiet" type="button" data-source-transpose="-1" data-i18n="− Semitone" disabled>− Semitone</button>
+              <button class="button button-quiet" type="button" data-source-transpose="1" data-i18n="+ Semitone" disabled>+ Semitone</button>
+              <span id="source-transpose-status" role="status"></span>
+            </div>
             <label for="chordpro" class="visually-hidden">ChordPro song text</label>
             <textarea id="chordpro" spellcheck="false" placeholder="{title: Song name}
 {artist: Artist}
@@ -196,6 +214,7 @@
 
 [C]Add lyrics with [G]chords in brackets…" disabled></textarea>
             <div id="section-tag-menu" class="section-tag-menu" role="menu" aria-label="Add ChordPro section tags" hidden>
+              <button id="repeat-tags" type="button" role="menuitem">Apply to all matches…</button>
               <span class="section-tag-menu-title">Wrap selected lines as</span>
               <button type="button" role="menuitem" data-section-tag="chorus">Chorus</button>
               <button type="button" role="menuitem" data-section-tag="verse">Verse</button>
@@ -225,7 +244,9 @@
                 <p>What the musician screens will render.</p>
               </div>
               <div id="song-meta" class="meta-chips" aria-label="Song metadata"></div>
+              <button id="preview-add-note" class="button button-quiet" type="button" disabled>＋ Add note</button>
             </div>
+            <p id="preview-note-hint" class="rehearsal-master-status" role="status">Save the song before adding notes.</p>
             <div class="preview-settings">
               <label class="lighting-control" for="slave-lighting-mode">
                 <span>Slave lighting</span>
@@ -247,9 +268,63 @@
           </section>
         </div>
         </section>
+        <section id="settings-view" class="master-view" hidden>
+          <nav class="settings-nav" aria-label="Settings">
+            <button type="button" data-panel="defaults">Default settings</button>
+            <button type="button" data-panel="musicians">Musicians</button>
+            <button type="button" data-panel="roles">Roles</button>
+            <button type="button" data-panel="updates">Application updates</button>
+          </nav>
+          <form id="band-settings-form">
+            <section id="defaults">
+              <h3>Default settings</h3>
+        <label class="band-name-field">Band name<input id="band-name-input" maxlength="100" placeholder="Your band name"></label>
+        <label class="band-name-field">Language<select id="band-language"><option value="en">English</option><option value="da">Dansk</option></select></label>
+              <label class="band-name-field">Slave lighting<select id="default-lighting"><option value="auto">Auto (master sensor)</option><option value="stage-dark">Stage dark</option><option value="bright-room">Bright room</option></select></label>
+            </section>
+            <section id="musicians" hidden>
+        <div class="members-heading">
+          <div><h3>Musicians</h3><p>Add each member's instrument or role and whether they also sing.</p></div>
+          <button id="add-band-member" class="button button-quiet" type="button">＋ Add member</button>
+        </div>
+        <div id="band-members" class="band-members"></div>
+            </section>
+            <section id="roles" hidden>
+              <h3>Roles</h3>
+              <p>Root note shows the chord root, or the note after the slash for slash chords. Semitones shift the chart for this role.</p>
+          <div id="role-list"></div>
+          <button type="button" class="button button-quiet" id="add-role">＋ Add role</button>
+        <template id="role-template">
+          <div class="role-row">
+            <label>Role name<input maxlength="60" required class="role-name"></label>
+            <label>Chart display<select class="role-display"><option value="chords">Full chords</option><option value="bass">Root note</option></select></label>
+            <label>Semitones<input type="number" min="-12" max="12" value="0" required class="role-offset"></label>
+            <button type="button" class="button button-quiet">Remove</button>
+          </div>
+        </template>
+            </section>
+      <section class="update-section" id="updates" hidden aria-labelledby="update-heading">
+        <h3 id="update-heading">Application updates</h3>
+        <p>Check GitHub only when you choose. A downloaded release archive is saved locally in <code>data/updates/</code> for this computer or USB transfer.</p>
+        <div class="update-actions"><button id="check-updates" class="button button-quiet" type="button">Check for updates</button><button id="download-update" class="button button-primary" type="button" hidden>Download latest release</button></div>
+        <p id="update-status" role="status">Updates are not checked automatically.</p>
+      </section>
+        <div class="settings-actions">
+          <span id="band-settings-status" class="save-status" role="status"></span>
+          <button id="save-band-settings" class="button button-primary" type="submit">Save settings</button>
+        </div>
+          </form>
+        </section>
       </main>
     </div>
 
+    <dialog id="repeat-dialog" class="app-dialog">
+      <h2>Apply to all matches</h2>
+      <select id="repeat-kind" aria-label="Directive"><option value="comment">Comment</option><option value="highlight">Highlight</option></select>
+      <p id="repeat-count"></p>
+      <textarea id="repeat-source" readonly aria-label="Source preview"></textarea>
+      <div class="dialog-actions"><button class="button button-quiet" id="cancel-repeat">Cancel</button><button class="button button-primary" id="apply-repeat">Apply to draft</button></div>
+    </dialog>
     <dialog id="song-picker-dialog" class="app-dialog song-picker-dialog" aria-labelledby="song-picker-title">
       <header class="dialog-header">
         <div>
@@ -285,6 +360,7 @@
         <div class="dialog-actions">
           <span id="slave-version" class="version-badge">v0.1.0-dev</span>
           <button id="slave-open-changelog" class="button button-quiet" type="button">What’s new</button>
+          <label>Role <select id="preview-role"><option value="">Full chords</option></select></label>
           <button id="close-slave-preview" class="button button-quiet" type="button">Close preview</button>
         </div>
       </header>
@@ -303,33 +379,5 @@
       <div id="changelog-entries" class="changelog-entries" aria-live="polite">Loading release notes…</div>
     </dialog>
 
-    <dialog id="band-settings-dialog" class="app-dialog band-settings-dialog" aria-labelledby="band-settings-title">
-      <header class="dialog-header">
-        <div>
-          <p class="eyebrow">Master setup</p>
-          <h2 id="band-settings-title">Band settings</h2>
-        </div>
-        <button id="close-band-settings" class="button button-quiet" type="button">Close</button>
-      </header>
-      <form id="band-settings-form">
-        <label class="band-name-field">Band name<input id="band-name-input" maxlength="100" placeholder="Your band name"></label>
-        <label class="band-name-field">Language<select id="band-language"><option value="en">English</option><option value="da">Dansk</option></select></label>
-        <div class="members-heading">
-          <div><h3>Musicians</h3><p>Add each member's instrument or role and whether they also sing.</p></div>
-          <button id="add-band-member" class="button button-quiet" type="button">＋ Add member</button>
-        </div>
-        <div id="band-members" class="band-members"></div>
-        <div class="settings-actions">
-          <span id="band-settings-status" class="save-status" role="status"></span>
-          <button id="save-band-settings" class="button button-primary" type="submit">Save settings</button>
-        </div>
-      </form>
-      <section class="update-section" aria-labelledby="update-heading">
-        <h3 id="update-heading">Application updates</h3>
-        <p>Check GitHub only when you choose. A downloaded release archive is saved locally in <code>data/updates/</code> for this computer or USB transfer.</p>
-        <div class="update-actions"><button id="check-updates" class="button button-quiet" type="button">Check for updates</button><button id="download-update" class="button button-primary" type="button" hidden>Download latest release</button></div>
-        <p id="update-status" role="status">Updates are not checked automatically.</p>
-      </section>
-    </dialog>
   </body>
 </html>

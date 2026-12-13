@@ -2,3 +2,4 @@
 pywebview>=5,<7; sys_platform != "linux"
 pywebview[qt]>=5,<7; sys_platform == "linux"
 pyinstaller>=6,<7
+Pillow>=11,<13

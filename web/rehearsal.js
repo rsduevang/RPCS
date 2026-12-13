@@ -12,9 +12,10 @@ const noteMessage = document.querySelector("#note-message");
 const myNotes = document.querySelector("#my-notes");
 const submitNoteButton = document.querySelector("#submit-note");
 const cancelNoteEditButton = document.querySelector("#cancel-note-edit");
-const liveMode = new URLSearchParams(location.search).get("mode") === "live";
+let liveMode = false;
 const noteEntry = document.querySelector(".note-entry");
-const sessionStorageKey = liveMode ? "rpcs.liveJoinSession" : "rpcs.rehearsalSession";
+const sessionStorageKey = "rpcs.rehearsalSession";
+let sharedSongId = "";
 let token = "";
 let currentChartText = "";
 let currentNotesKey = "";
@@ -22,14 +23,7 @@ let bandMembers = [];
 let editingNoteId = "";
 let currentMemberId = "";
 const qrPin = new URLSearchParams(location.search).get("pin") || "";
-if (liveMode) {
-  document.body.classList.add("live-join-page");
-  document.querySelector(".screen-identity").textContent = "Join the live set";
-  document.querySelector("#join-panel h1").textContent = "Join live set";
-  document.querySelector("#join-panel .intro").textContent = "Enter the PIN shown by the leader. Your device will follow the song selected in Live.";
-  document.querySelector("#join-form button[type=submit]").textContent = "Join live set";
-  noteEntry.hidden = true;
-}
+
 if (/^\d{6}$/.test(qrPin)) joinForm.elements.pin.value = qrPin;
 
 async function loadBandMembers() {
@@ -83,13 +77,13 @@ async function loadBandMembers() {
 }
 
 async function request(action, values = {}) {
-  const response = await fetch(liveMode ? "/api/live/join" : "/api/rehearsal", {
+  const response = await fetch("/api/rehearsal", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ action, ...values }),
   });
   const data = await response.json();
-  if (!response.ok) throw new Error(data.error || `Request failed (${response.status}).`);
+  if (!response.ok) throw Object.assign(new Error(data.error || "Disconnected"), {status: response.status});
   return data;
 }
 
@@ -199,7 +193,7 @@ function renderChart(text, notes = []) {
     artist.textContent = metadata.artist;
     chart.append(artist);
   }
-  const topNotes = notes.filter((note) => note.created_by === "band-leader" || !note.location || note.location === "Whole song");
+  const topNotes = notes.filter((note) => !note.location || note.location === "Whole song");
   const lineNotes = new Map();
   for (const note of notes) {
     if (topNotes.includes(note)) continue;
@@ -231,7 +225,19 @@ function renderChart(text, notes = []) {
     }
     parent.append(group);
   }
-  appendNoteGroup(chart, topNotes, "Whole song & band leader notes");
+  appendNoteGroup(chart, topNotes, "Whole song");
+  let previousSection = "";
+  function appendHeading(label, section) {
+    if (previousSection) {
+      const gap = `Between ${previousSection} and ${section}`;
+      appendNoteGroup(chart, lineNotes.get(gap) || []);
+      lineNotes.delete(gap);
+    }
+    chart.append(label);
+    appendNoteGroup(chart, lineNotes.get(section) || []);
+    lineNotes.delete(section);
+    previousSection = section;
+  }
   let chorus = false;
   let section = "";
   let sectionLine = 0;
@@ -252,7 +258,7 @@ function renderChart(text, notes = []) {
         const label = document.createElement("div");
         label.className = "chart-section-label";
         label.textContent = "Chorus";
-        chart.append(label);
+        appendHeading(label, section);
       } else if (["eoc", "end_of_chorus"].includes(name)) { chorus = false; section = ""; }
       else if (name.startsWith("start_of_")) {
         const rawSection = name.slice(9).replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
@@ -268,8 +274,8 @@ function renderChart(text, notes = []) {
         const label = document.createElement("div");
         label.className = "chart-section-label";
         label.textContent = section;
-        chart.append(label);
-      } else if (["c", "comment"].includes(name) && value) {
+        appendHeading(label, section);
+      } else if (["c", "comment", "highlight"].includes(name) && value) {
         const comment = document.createElement("div");
         comment.className = "chart-comment";
         comment.textContent = value;
@@ -282,6 +288,7 @@ function renderChart(text, notes = []) {
     else genericLine += 1;
     const location = section ? `${section} · line ${sectionLine}` : `Line ${genericLine}`;
     appendNoteGroup(chart, lineNotes.get(location) || []);
+    lineNotes.delete(location);
     const option = document.createElement("option");
     option.value = location;
     option.textContent = location;
@@ -298,6 +305,7 @@ function renderChart(text, notes = []) {
     line.append(addNote);
     chart.append(line);
   }
+  for (const [location, entries] of lineNotes) appendNoteGroup(chart, entries, location);
 }
 
 function renderNotes(notes) {
@@ -371,8 +379,16 @@ chart.addEventListener("click", (event) => {
 async function refreshSession() {
   if (!token) return;
   try {
+    const requestedToken = token;
     const data = await request("state", { token });
+    if (token !== requestedToken) return;
     window.RPCS?.setLanguage(data.language);
+    liveMode = data.mode !== "rehearsal";
+    document.body.classList.toggle("live-join-page", liveMode);
+    noteEntry.hidden = liveMode;
+    sharedSongId = data.song?.id;
+    const modeTitle = data.mode[0].toUpperCase() + data.mode.slice(1);
+    document.querySelector(".screen-identity").textContent = window.RPCS?.t(modeTitle) || modeTitle;
     showSession(data.participant);
     const notes = (data.notes || []).filter((note) => note.song_id === data.song?.id);
     const notesKey = JSON.stringify(notes.map((note) => [note.id, note.location, note.note, note.created_by, note.visibility]));
@@ -382,10 +398,11 @@ async function refreshSession() {
       renderChart(currentChartText, notes);
     }
     document.querySelector("#song-status").textContent = data.song
-      ? `${liveMode ? "Live song" : "Current rehearsal song"}: ${data.song.title}${data.song.key ? ` · Key ${data.song.key}` : ""}`
+      ? `${modeTitle}: ${data.song.title}${data.song.key ? ` · Key ${data.song.key}` : ""}`
       : "Waiting for the master to select a song…";
     renderNotes(notes.filter((note) => note.participant_id === data.participant.id && note.created_by !== "band-leader"));
   } catch (error) {
+    if (error.status !== 401) { connection.textContent = "Reconnecting…"; return; }
     token = "";
     try { localStorage.removeItem(sessionStorageKey); } catch { /* Local recovery is optional. */ }
     showJoin(error.message);
@@ -426,7 +443,7 @@ noteForm.addEventListener("submit", async (event) => {
       cancelNoteEditButton.hidden = true;
       noteMessage.textContent = "Private note updated and shown on your chart.";
     } else {
-      await request("submit", { token, note: noteText.value, location: noteLocation.value });
+      await request("submit", { token, song_id: sharedSongId, note: noteText.value, location: noteLocation.value });
       noteMessage.textContent = "Private note saved and shown on your chart.";
     }
     noteText.value = "";
@@ -445,7 +462,7 @@ cancelNoteEditButton.addEventListener("click", () => {
 });
 
 document.querySelector("#leave-session").addEventListener("click", () => {
-  if (liveMode && token) request("leave", { token }).catch(() => {});
+  if (token) request("leave", { token }).catch(() => {});
   token = "";
   try { localStorage.removeItem(sessionStorageKey); } catch { /* Ignore unavailable storage. */ }
   currentChartText = "";
