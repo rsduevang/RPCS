@@ -46,6 +46,7 @@ STATIC_FILES = {
     "/static/rehearsal.js": ("rehearsal.js", "text/javascript; charset=utf-8"),
     "/static/rehearsal.css": ("rehearsal.css", "text/css; charset=utf-8"),
     "/static/i18n.js": ("i18n.js", "text/javascript; charset=utf-8"),
+    "/static/rpcs.svg": ("rpcs.svg", "image/svg+xml; charset=utf-8"),
 }
 
 

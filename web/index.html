@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#1b1b1b">
     <title>RPCS - Rehearsal, Performance &amp; Chord System</title>
+    <link rel="icon" type="image/svg+xml" href="/static/rpcs.svg">
     <link rel="stylesheet" href="/static/app.css">
     <script src="/static/i18n.js" defer></script>
     <script src="/static/app.js" defer></script>
@@ -28,7 +29,6 @@
           </label>
           <button id="browse-songs" class="button button-quiet" type="button">Browse library</button>
           <button id="import-song" class="button button-quiet" type="button">Import song file</button>
-          <input id="song-file" class="visually-hidden" type="file" accept=".pro,.chopro,.cho,.txt,.onsong,.mid,.midi">
           <button id="new-song" class="button button-primary" type="button">＋ <span>New song</span></button>
         </div>
 
@@ -46,6 +46,7 @@
       </aside>
 
       <main class="workspace">
+        <input id="song-file" class="visually-hidden" type="file" accept=".pro,.chopro,.cho,.txt,.onsong,.mid,.midi">
         <header class="topbar">
           <div>
             <p class="eyebrow master-band-line">RPCS - Rehearsal, Performance &amp; Chord System · <span id="master-band-name">Band setup</span></p>
@@ -54,6 +55,9 @@
           <div class="topbar-actions">
             <span id="app-version" class="version-badge">v0.1.0-dev</span>
             <label class="mode-control"><span>Mode</span><select id="master-mode-select" aria-label="Mode"><option value="live">Live</option><option value="rehearsal">Rehearsal</option><option value="songs">Songs</option><option value="setlists">Setlists</option></select></label>
+            <button id="songs-browse" class="button button-quiet songs-only-action" type="button" data-i18n="Browse library">Browse library</button>
+            <button id="songs-import" class="button button-quiet songs-only-action" type="button" data-i18n="Import song file">Import song file</button>
+            <button id="songs-new" class="button button-primary songs-only-action" type="button">＋ <span data-i18n="New song">New song</span></button>
             <button id="open-settings" class="button button-quiet" type="button">Band settings</button>
             <button id="open-changelog" class="button button-quiet" type="button">What’s new</button>
           </div>

@@ -18,6 +18,8 @@ if sys.platform.startswith("linux"):
     desktop_binaries += qt_binaries
     desktop_hiddenimports += qt_hiddenimports
 
+app_icon = "assets/rpcs.ico" if sys.platform == "win32" else "assets/rpcs.icns" if sys.platform == "darwin" else None
+
 analysis = Analysis(
     ["desktop.py"],
     pathex=[],
@@ -37,6 +39,7 @@ executable = EXE(
     [],
     exclude_binaries=True,
     name="RPCS",
+    icon=app_icon,
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -59,4 +62,5 @@ if sys.platform == "darwin":
         collection,
         name="RPCS.app",
         bundle_identifier="dk.sulau.rpcs",
+        icon="assets/rpcs.icns",
     )

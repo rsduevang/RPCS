@@ -330,9 +330,14 @@ code { color: #b8d8ff; font-family: "DM Mono", Consolas, monospace; font-size: .
 }
 
 /* Full-screen master workspaces keep the stage controls and song charts readable. */
-body.master-mode-live .app-shell, body.master-mode-rehearsal .app-shell, body.master-mode-setlists .app-shell { display: block; min-height: 100vh; }
-body.master-mode-live .library-panel, body.master-mode-rehearsal .library-panel, body.master-mode-setlists .library-panel { display: none; }
-body.master-mode-live .workspace, body.master-mode-rehearsal .workspace, body.master-mode-setlists .workspace { width: 100%; max-width: none; min-height: 100vh; margin: 0; padding: 20px clamp(12px, 2.5vw, 36px); }
+body.master-mode-live .app-shell, body.master-mode-rehearsal .app-shell, body.master-mode-songs .app-shell, body.master-mode-setlists .app-shell { display: block; min-height: 100vh; }
+body.master-mode-live .library-panel, body.master-mode-rehearsal .library-panel, body.master-mode-songs .library-panel, body.master-mode-setlists .library-panel { display: none; }
+body.master-mode-live .workspace, body.master-mode-rehearsal .workspace, body.master-mode-songs .workspace, body.master-mode-setlists .workspace { width: 100%; max-width: none; min-height: 100vh; margin: 0; padding: 20px clamp(12px, 2.5vw, 36px); }
+.songs-only-action { display: none; }
+body.master-mode-songs .songs-only-action { display: inline-flex; }
+body.master-mode-songs .topbar { padding-bottom: 12px; }
+body.master-mode-songs .topbar .master-band-line { display: none; }
+body.master-mode-songs .topbar h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .12em; color: var(--blue); }
 body.master-mode-live .topbar { padding-bottom: 12px; }
 body.master-mode-live #open-settings, body.master-mode-live #open-changelog { display: none; }
 body.master-mode-live #new-setlist { display: none; }
@@ -390,7 +395,8 @@ body.master-mode-rehearsal .rehearsal-master-chart { min-height: calc(100vh - 24
   body.master-mode-rehearsal .rehearsal-master-chart { min-height: 380px; }
 }
 @media (max-width: 760px) {
-  body.master-mode-live .workspace, body.master-mode-rehearsal .workspace, body.master-mode-setlists .workspace { padding: 12px 10px; }
+  body.master-mode-live .workspace, body.master-mode-rehearsal .workspace, body.master-mode-songs .workspace, body.master-mode-setlists .workspace { padding: 12px 10px; }
+  body.master-mode-songs .topbar-actions { flex-direction: row; align-items: center; justify-content: flex-start; flex-wrap: wrap; }
   .workspace { overflow-x: clip; }
   .topbar { align-items: stretch; flex-wrap: wrap; gap: 10px; }
   .topbar > div:first-child { flex: 1 1 100%; }

@@ -160,7 +160,7 @@ function setMasterMode(mode) {
       ? "Rehearsal"
       : selected === "setlists"
         ? "Setlists"
-        : (activeSongId || isNewSong ? workspaceTitle.textContent : "Song library");
+        : "Songs";
   try { localStorage.setItem("rpcs.masterMode", selected); } catch { /* Keep the current mode for this page session. */ }
   if (selected === "songs" && chordproInput.value) renderPreview(chordproInput.value);
 }
@@ -788,6 +788,7 @@ async function deleteSong() {
 }
 
 let liveState = null;
+let liveActivationPending = false;
 
 function renderLiveState(data) {
   liveState = data;
@@ -918,7 +919,16 @@ async function updateSetlist(action, values = {}) {
 
 async function refreshLiveState() {
   try {
-    const data = await requestJson("/api/live");
+    let data = await requestJson("/api/live");
+    const activeSetlist = data.setlists?.find((setlist) => setlist.id === data.active_setlist_id);
+    if (document.body.classList.contains("master-mode-live") && !data.current_song_id && activeSetlist?.song_ids?.length && !liveActivationPending) {
+      liveActivationPending = true;
+      try {
+        data = await requestJson("/api/live", { method: "POST", body: JSON.stringify({ action: "activate-setlist", setlist_id: activeSetlist.id }) });
+      } finally {
+        liveActivationPending = false;
+      }
+    }
     renderLiveState(data);
     applySlaveLighting(data.lighting_mode || "auto", false, data.lighting_palette);
     refreshRehearsalMaster();
@@ -1441,6 +1451,9 @@ pickerSort.addEventListener("change", () => {
   renderSongPicker();
 });
 browseSongsButton.addEventListener("click", () => openSongPicker());
+document.querySelector("#songs-browse").addEventListener("click", () => openSongPicker());
+document.querySelector("#songs-import").addEventListener("click", () => songFileInput.click());
+document.querySelector("#songs-new").addEventListener("click", startNewSong);
 importSongButton.addEventListener("click", () => songFileInput.click());
 songFileInput.addEventListener("change", () => importSongFile(songFileInput.files?.[0]));
 document.querySelector("#close-song-picker").addEventListener("click", () => songPickerDialog.close());
@@ -1488,7 +1501,10 @@ document.querySelector("#rehearsal-add-to-setlist").addEventListener("click", ()
   updateSetlist("add-song", { setlist_id: rehearsalTargetSetlist.value, song_id: rehearsalSongSelect.value });
 });
 rehearsalToggle.addEventListener("click", toggleRehearsal);
-masterModeSelect.addEventListener("change", () => setMasterMode(masterModeSelect.value));
+masterModeSelect.addEventListener("change", () => {
+  setMasterMode(masterModeSelect.value);
+  if (masterModeSelect.value === "live") refreshLiveState();
+});
 document.querySelector("#open-settings").addEventListener("click", async () => {
   await loadBandSettings();
   bandSettingsDialog.showModal();

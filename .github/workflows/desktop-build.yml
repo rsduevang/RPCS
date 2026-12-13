@@ -38,6 +38,13 @@ jobs:
       - name: Install desktop dependencies
         run: python -m pip install -r requirements-desktop.txt
 
+      - name: Generate native application icons
+        run: python scripts/generate_app_icons.py
+
+      - name: Build macOS application icon
+        if: runner.os == 'macOS'
+        run: iconutil -c icns assets/rpcs.iconset -o assets/rpcs.icns
+
       - name: Build native app bundle
         run: python -m PyInstaller --noconfirm --clean rpcs-desktop.spec
 
@@ -66,8 +73,9 @@ jobs:
           mkdir -p artifacts
           version="$(tr -d '\r\n' < VERSION)"
           root="build/deb-root"
-          mkdir -p "$root/DEBIAN" "$root/usr/lib/rpcs" "$root/usr/bin" "$root/usr/share/applications"
+          mkdir -p "$root/DEBIAN" "$root/usr/lib/rpcs" "$root/usr/bin" "$root/usr/share/applications" "$root/usr/share/icons/hicolor/512x512/apps"
           cp -R dist/RPCS/. "$root/usr/lib/rpcs/"
+          cp assets/rpcs.png "$root/usr/share/icons/hicolor/512x512/apps/rpcs.png"
           cat > "$root/DEBIAN/control" <<EOF
           Package: rpcs
           Version: ${version}
@@ -90,6 +98,7 @@ jobs:
           Exec=rpcs
           Terminal=false
           Categories=AudioVideo;Audio;
+          Icon=rpcs
           EOF
           chmod 755 "$root/usr/bin/rpcs"
           dpkg-deb --build --root-owner-group "$root" "artifacts/rpcs_${version}_amd64.deb"
