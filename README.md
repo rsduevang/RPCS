@@ -154,3 +154,7 @@ This first version has no login or pairing yet. Run it only on a trusted private
 ## Privacy boundary
 
 Notes are private to the musician profile in the app's display and delivery logic: a screen token is bound to one profile, and the server returns only that profile's notes to that screen. This is privacy within the band's local system, not end-to-end encryption or protection from someone with physical/admin access to the master. The system is intended for a trusted, isolated band network; it is not an internet-hosted multi-tenant service. The master should require a local admin PIN before editing shared songs, set lists, or profiles. A musician should be able to edit only their own notes from their assigned screen.
+
+## License
+
+RPCS is licensed under the MIT License. You may use, modify, and redistribute it, including commercially, subject to the attribution and warranty terms in [LICENSE](LICENSE).
