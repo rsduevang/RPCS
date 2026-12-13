@@ -1,0 +1,121 @@
+name: Desktop builds
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - "feature/**"
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    name: Package ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-22.04]
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Linux desktop libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1 libxkbcommon-x11-0 libxcb-cursor0
+
+      - name: Install desktop dependencies
+        run: python -m pip install -r requirements-desktop.txt
+
+      - name: Build native app bundle
+        run: python -m PyInstaller --noconfirm --clean rpcs-desktop.spec
+
+      - name: Package Windows app
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force artifacts | Out-Null
+          $version = (Get-Content VERSION -Raw).Trim()
+          choco install innosetup -y --no-progress
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          & $iscc "/DRPCSVersion=$version" "packaging/windows/rpcs.iss"
+
+      - name: Package macOS app
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p artifacts
+          mkdir -p dmg-stage
+          cp -R dist/RPCS.app dmg-stage/
+          ln -s /Applications dmg-stage/Applications
+          hdiutil create -volname RPCS -srcfolder dmg-stage -ov -format UDZO "artifacts/RPCS-macOS-${RUNNER_ARCH}.dmg"
+
+      - name: Package Linux app
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p artifacts
+          version="$(tr -d '\r\n' < VERSION)"
+          root="build/deb-root"
+          mkdir -p "$root/DEBIAN" "$root/usr/lib/rpcs" "$root/usr/bin" "$root/usr/share/applications"
+          cp -R dist/RPCS/. "$root/usr/lib/rpcs/"
+          cat > "$root/DEBIAN/control" <<EOF
+          Package: rpcs
+          Version: ${version}
+          Section: sound
+          Priority: optional
+          Architecture: amd64
+          Depends: libegl1, libgl1, libxkbcommon-x11-0, libxcb-cursor0
+          Maintainer: Rasmus Sülau Duevang <rasmus@sulau.dk>
+          Description: Offline-first Raspberry Pi Concert System desktop master
+          EOF
+          cat > "$root/usr/bin/rpcs" <<'EOF'
+          #!/bin/sh
+          exec /usr/lib/rpcs/RPCS "$@"
+          EOF
+          cat > "$root/usr/share/applications/rpcs.desktop" <<'EOF'
+          [Desktop Entry]
+          Type=Application
+          Name=RPCS
+          Comment=Offline-first band song and set-list master
+          Exec=rpcs
+          Terminal=false
+          Categories=AudioVideo;Audio;
+          EOF
+          chmod 755 "$root/usr/bin/rpcs"
+          dpkg-deb --build --root-owner-group "$root" "artifacts/rpcs_${version}_amd64.deb"
+
+      - name: Upload desktop bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: RPCS-${{ runner.os }}-${{ runner.arch }}
+          path: artifacts/*
+          if-no-files-found: error
+
+  publish-release:
+    name: Attach desktop builds to GitHub Release
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: package
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download platform bundles
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Create release and attach platform installers
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: release-assets/*
+          fail_on_unmatched_files: true

@@ -107,6 +107,32 @@ Search for “Test Song” in the library, open it again, and confirm the chart 
 
 The displayed development version is read from `VERSION`. Add dated release entries to `CHANGELOG.md`; create a GitHub Release when publishing a version.
 
+## Native desktop master (CORE-07)
+
+The desktop launcher opens the same local master interface in a native window and starts its local server automatically. The server listens on the computer's network interfaces so musicians on the same Wi-Fi can still join using the URL, QR code, and PIN. The app itself and all song/session data work without internet access. Allow RPCS through the operating system firewall when prompted if musician devices need to connect.
+
+For a development launch, install the desktop dependencies and start the native window:
+
+```bash
+# Windows
+py -3 -m pip install -r requirements-desktop.txt
+py -3 desktop.py
+
+# macOS or Linux
+python3 -m pip install -r requirements-desktop.txt
+python3 desktop.py
+```
+
+Desktop data is stored separately from the program so replacing/upgrading the app keeps the band's data:
+
+- Windows: `%LOCALAPPDATA%\RPCS`
+- macOS: `~/Library/Application Support/RPCS`
+- Linux: `$XDG_DATA_HOME/rpcs`, or `~/.local/share/rpcs`
+
+If the desktop launcher finds an existing `data/` folder beside a source checkout and the desktop data folder is empty, it copies the existing data once. It never merges over an existing desktop data folder. Raspberry Pi installations continue to run `app.py` as a local web server and use browser-based musician screens; they do not need the desktop GUI dependencies.
+
+GitHub Actions builds a Windows installer, macOS disk image, and Linux `.deb` package for version tags and attaches them to the matching GitHub Release. macOS uses the system WebKit view, Windows needs the WebView2 runtime, and Linux uses the Qt web engine with the libraries listed by the package. Prepare these GUI runtimes before taking a computer offline. macOS builds are not code-signed yet, so Gatekeeper may require opening RPCS from Finder with **Open** the first time. Linux desktop builds target 64-bit Debian/Ubuntu systems and need a graphical session.
+
 ## Raspberry Pi Wi-Fi setup
 
 On Raspberry Pi OS with NetworkManager available, run the master setup script locally on the master Pi. It creates a WPA2 access point, starts RPCS at boot, and uses the master's fixed local address `10.42.0.1`; it does not install packages or need internet access:

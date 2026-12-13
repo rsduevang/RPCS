@@ -9,6 +9,7 @@ import io
 import ipaddress
 import secrets
 import socket
+import sys
 import tempfile
 import threading
 import time
@@ -21,11 +22,12 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 
 ROOT = Path(__file__).resolve().parent
-WEB_DIR = ROOT / "web"
+RESOURCE_DIR = Path(getattr(sys, "_MEIPASS", ROOT))
+WEB_DIR = RESOURCE_DIR / "web"
 DATA_DIR = Path(os.environ.get("RPCS_DATA_DIR", ROOT / "data"))
 SONGS_DIR = DATA_DIR / "songs"
-VERSION_FILE = ROOT / "VERSION"
-CHANGELOG_FILE = ROOT / "CHANGELOG.md"
+VERSION_FILE = RESOURCE_DIR / "VERSION"
+CHANGELOG_FILE = RESOURCE_DIR / "CHANGELOG.md"
 STATE_FILE = DATA_DIR / "state.json"
 MAX_SONG_BYTES = 256 * 1024
 MAX_MIDI_BYTES = 16 * 1024 * 1024

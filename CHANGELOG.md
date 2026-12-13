@@ -2,6 +2,11 @@
 
 All notable RPCS software changes are recorded here. Published versions are also tagged and documented with GitHub Releases. This file is served locally so it remains available on the band's Wi-Fi without internet access.
 
+## [Unreleased] - 2026-12-13
+
+### Added
+- Started CORE-07: added a native desktop launcher around the existing local master, with OS-specific persistent data folders and Windows, macOS, and Linux installer builds planned through GitHub Actions.
+
 ## [0.2.0] - 2026-12-13
 
 ### Added
