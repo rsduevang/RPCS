@@ -29,7 +29,6 @@
             <input id="search" type="search" placeholder="Find a song" autocomplete="off">
           </label>
           <button id="browse-songs" class="button button-quiet" type="button">Browse library</button>
-          <button id="import-song" class="button button-quiet" type="button">Import song file</button>
           <button id="new-song" class="button button-primary" type="button">＋ <span>New song</span></button>
         </div>
 
@@ -56,7 +55,7 @@
           <div class="topbar-actions">
             <span id="app-version" class="version-badge">v0.1.0-dev</span>
             <button id="songs-browse" class="button button-quiet songs-only-action" type="button" data-i18n="Browse library">Browse library</button>
-            <button id="songs-import" class="button button-quiet songs-only-action" type="button" data-i18n="Import song file">Import song file</button>
+            <button id="songs-import" class="button button-quiet songs-only-action" type="button" aria-haspopup="dialog">Import</button>
             <button id="songs-new" class="button button-primary songs-only-action" type="button">＋ <span data-i18n="New song">New song</span></button>
             <button id="open-changelog" class="button button-quiet" type="button">What’s new</button>
           </div>
@@ -126,7 +125,7 @@
             <label>Rehearsal song<select id="rehearsal-song-select"></select></label>
             <button id="rehearsal-add-song" class="button button-quiet" type="button">Browse songs</button>
             <button id="rehearsal-create-song" class="button button-quiet" type="button">New song</button>
-            <button id="rehearsal-import-song" class="button button-quiet" type="button">Import file</button>
+            <button id="rehearsal-import-song" class="button button-quiet" type="button" aria-haspopup="dialog">Import</button>
             <button id="rehearsal-move-up" class="button button-quiet" type="button" aria-label="Move rehearsal song up">↑</button>
             <button id="rehearsal-move-down" class="button button-quiet" type="button" aria-label="Move rehearsal song down">↓</button>
             <button id="rehearsal-remove-song" class="button button-quiet" type="button">Remove song</button>
@@ -318,6 +317,66 @@
       </main>
     </div>
 
+    <dialog id="import-menu" class="app-dialog" aria-labelledby="import-heading">
+      <header class="dialog-header"><h2 id="import-heading">Import</h2><button class="button button-quiet" id="import-cancel">Cancel</button></header>
+      <button id="import-song" class="button button-quiet">Song file</button>
+      <button id="songs-lyrics" class="button button-quiet">LRCLIB search</button>
+      <button id="songs-list-import" class="button button-quiet">LRCLIB song list</button>
+    </dialog>
+    <dialog id="batch-dialog" class="app-dialog" aria-labelledby="batch-heading">
+      <header class="dialog-header"><h2 id="batch-heading">LRCLIB song list</h2><button id="batch-close" class="button button-quiet">Close</button></header>
+      <div id="batch-entry">
+        <p>Paste one title per line. Numbers, keys and notes are optional. Only song titles go to LRCLIB.</p>
+        <textarea id="batch-input" aria-label="Song list" rows="7" placeholder="1. Black Velvet - Em&#10;2. Proud Mary - D (D → E)"></textarea>
+        <button id="batch-fetch" class="button button-primary">Fetch songs</button>
+      </div>
+      <p role="status" id="batch-status"></p>
+      <div id="batch-queue" hidden>
+        <div class="dialog-actions">
+          <button class="button button-quiet" id="batch-edit">Edit list</button>
+          <button class="button button-quiet" id="batch-stop">Stop search</button>
+          <button class="button button-primary" id="batch-resume" hidden>Resume search</button>
+        </div>
+        <label>Song list<select id="batch-songs"></select></label>
+        <div class="lyrics-fields">
+          <label>Song title<input id="batch-query" maxlength="160"></label>
+          <button class="button button-quiet" id="batch-retry">Search again</button>
+        </div>
+        <p id="batch-message" role="status"></p>
+        <div id="batch-review" hidden>
+          <label>Choose a recording<select id="batch-recordings"></select></label>
+          <textarea id="batch-draft" aria-label="ChordPro draft" spellcheck="false"></textarea>
+          <p>Check the recording and permissions. The key is a label and does not transpose the music.</p>
+        </div>
+        <div class="dialog-actions">
+          <button id="batch-next" class="button button-quiet">Next song</button>
+          <button id="batch-save" class="button button-primary">Save song and continue</button>
+        </div>
+      </div>
+    </dialog>
+    <dialog id="lyrics-dialog" class="app-dialog" aria-labelledby="lyrics-heading">
+      <header class="dialog-header">
+        <h2 id="lyrics-heading">Import from LRCLIB</h2>
+        <button type="button" id="lyrics-close" class="button button-quiet">Cancel</button>
+      </header>
+      <p>Search by song title, artist, or both. Only your search terms go to LRCLIB. MIDI stays on this computer.</p>
+      <form id="lyrics-search">
+        <div class="lyrics-fields">
+          <label>Song title<input name="title" maxlength="160"></label>
+          <label>Artist<input name="artist" maxlength="160"></label>
+          <button type="submit" class="button button-primary">Search</button>
+        </div>
+        <label id="lyrics-midi-option" hidden><input type="checkbox" name="combine"> Use chords from the current MIDI draft</label>
+      </form>
+      <p id="lyrics-status" role="status"></p>
+      <div id="lyrics-review" hidden>
+        <label>Choose a recording<select id="lyrics-results"></select></label>
+        <p id="lyrics-credit"></p>
+        <textarea id="lyrics-preview" aria-label="ChordPro preview" readonly></textarea>
+        <p>Review the lyrics, chord placement and permissions before saving.</p>
+        <button id="lyrics-apply" type="button" class="button button-primary">Open in Song source</button>
+      </div>
+    </dialog>
     <dialog id="repeat-dialog" class="app-dialog">
       <h2>Apply to all matches</h2>
       <select id="repeat-kind" aria-label="Directive"><option value="comment">Comment</option><option value="highlight">Highlight</option></select>

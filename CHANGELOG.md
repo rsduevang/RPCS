@@ -2,6 +2,13 @@
 
 All notable changes to RPCS - Rehearsal, Performance & Chord System are recorded here. Published versions are also tagged and documented with GitHub Releases. This file is served locally so it remains available on the band's Wi-Fi without internet access.
 
+## [0.3.1] - Unreleased
+
+### Added
+- New installations include “The Last Bus Home”, an original ChordPro sample with lyrics, chords and band cues. Existing libraries stay unchanged.
+- Open Import from Songs or Rehearsal to choose a file, search LRCLIB or fetch a list of titles. Review each recording and save its draft individually, with optional keys and performance notes.
+- Search LRCLIB by artist, title or both in Songs on the master computer. Preview a recording, then open the lyrics as an editable draft. Import MIDI first to optionally combine its chord suggestions with the lyrics. Save song remains a separate step.
+
 ## [0.3.0] - 2026-12-13
 
 ### Added

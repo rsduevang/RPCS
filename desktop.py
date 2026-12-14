@@ -55,6 +55,7 @@ def main() -> None:
     import webview
     import app as rpcs
 
+    rpcs.initialize_library()
     try:
         server = rpcs.ThreadingHTTPServer((os.environ["RPCS_HOST"], preferred_port), rpcs.RPCSHandler)
     except OSError:
