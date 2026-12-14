@@ -2,7 +2,7 @@
 
 All notable changes to RPCS - Rehearsal, Performance & Chord System are recorded here. Published versions are also tagged and documented with GitHub Releases. This file is served locally so it remains available on the band's Wi-Fi without internet access.
 
-## [0.4.0-dev] - Unreleased
+## [0.4.0] - 2026-12-14
 
 ### Changed
 - Live and Rehearsal show each song’s position and disable moves past either end of the list. Move earlier and Move later keep the same song on screen.
@@ -11,6 +11,9 @@ All notable changes to RPCS - Rehearsal, Performance & Chord System are recorded
 - Jump to marked sections or the start of a song in Live and Rehearsal. Connected screens follow the leader.
 - Add count-in, tempo, tuning, capo, starting musician and ending cues in Song source. Save the draft to share cues.
 - Set up a keyboard-style pedal under Connect → Footswitch, then enable it in Live or Rehearsal. Pedals stop at list boundaries and ignore held or rapid presses.
+- New installations include “The Last Bus Home”, an original ChordPro sample with lyrics, chords and band cues. Existing libraries stay unchanged.
+- Open Import from Songs or Rehearsal to choose a file, search LRCLIB or fetch a list of titles. Review each recording and save its draft individually, with optional keys and performance notes.
+- Search LRCLIB by artist, title or both in Songs on the master computer. Preview a recording, then open the lyrics as an editable draft. Import MIDI first to optionally combine its chord suggestions with the lyrics. Save song remains a separate step.
 
 ## [0.3.0] - 2026-12-13
 

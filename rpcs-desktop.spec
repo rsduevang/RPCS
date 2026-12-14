@@ -5,6 +5,7 @@ from PyInstaller.utils.hooks import collect_all
 webview_datas, webview_binaries, webview_hiddenimports = collect_all("webview")
 desktop_datas = [
     ("web", "web"),
+    ("examples/the-last-bus-home.pro", "examples"),
     ("VERSION", "."),
     ("CHANGELOG.md", "."),
     *webview_datas,

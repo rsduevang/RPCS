@@ -345,6 +345,9 @@ async function requestJson(url, options = {}) {
     ...options,
     headers: { "Content-Type": "application/json", ...(options.headers || {}) },
   });
+  if (response.status === 404 && url === "/api/import-lyrics") {
+    throw new Error("This server has not loaded LRCLIB import. Save your changes, restart RPCS on the master computer, then reload this page.");
+  }
   const contentType = response.headers.get("content-type") || "";
   if (!contentType.toLowerCase().includes("application/json")) {
     const body = await response.text();
@@ -1540,23 +1543,292 @@ async function importSongFile(file) {
       midiImportDetails.hidden = true;
     }
     text = normalizeImportedChordPro(text);
-    activeSongId = null;
-    isNewSong = true;
-    chordproInput.value = text;
-    const metadata = parseMetadata(text);
-    workspaceTitle.textContent = metadata.title || "Imported song draft";
-    validationMessage.textContent = "Review the imported draft before saving. Existing songs are never replaced automatically.";
-    setEditorEnabled(true);
-    renderSongList();
-    renderPreview(text);
-    rememberDraft();
-    setSaveStatus(summary);
+    openImportDraft(text, summary);
   } catch (error) {
     setSaveStatus(`Could not import file: ${error.message}`, "error");
   } finally {
     songFileInput.value = "";
   }
 }
+
+function openImportDraft(text, summary) {
+  activeSongId = null;
+  isNewSong = true;
+  chordproInput.value = text;
+  workspaceTitle.textContent = parseMetadata(text).title || "Imported song draft";
+  validationMessage.textContent = "Review the imported draft before saving. Existing songs are never replaced automatically.";
+  setEditorEnabled(true);
+  renderSongList();
+  renderPreview(text);
+  rememberDraft();
+  setSaveStatus(summary);
+}
+
+const lyricsDialog = document.querySelector("#lyrics-dialog");
+const lyricsForm = document.querySelector("#lyrics-search");
+const lyricsStatus = document.querySelector("#lyrics-status");
+const lyricsReview = document.querySelector("#lyrics-review");
+const lyricsResults = document.querySelector("#lyrics-results");
+const lyricsPreview = document.querySelector("#lyrics-preview");
+let lyricsRows = [];
+let lyricsRequest;
+function resetLyricsResults() {
+  lyricsRequest?.abort();
+  lyricsReview.hidden = true;
+  lyricsStatus.textContent = "";
+  lyricsRows = [];
+  lyricsResults.replaceChildren();
+  lyricsPreview.value = "";
+}
+const importMenu = document.querySelector("#import-menu");
+function startSingleImport() {
+  importMenu.close();
+  returnToRehearsalAfterSave = masterModeSelect.value === "rehearsal";
+  if (returnToRehearsalAfterSave) setMasterMode("songs");
+}
+function searchLyrics(title, artist, midi, signal) {
+  return requestJson("/api/import-lyrics", {
+    method: "POST", signal,
+    headers: {"Content-Type": "application/json", "X-RPCS-Home": "search"},
+    body: JSON.stringify({title, artist, midi})
+  });
+}
+document.querySelector("#songs-lyrics").onclick = () => {
+  startSingleImport();
+  const text = chordproInput.value;
+  const metadata = parseMetadata(text);
+  const midi = /\{comment: MIDI draft/i.test(text) && /\[[^\]\n]+\]/.test(text);
+  document.querySelector("#lyrics-midi-option").hidden = !midi;
+  lyricsForm.elements.combine.checked = midi;
+  lyricsForm.elements.title.value = midi ? metadata.title.replace(/[-_]+/g, " ") : "";
+  lyricsForm.elements.artist.value = midi ? metadata.artist || "" : "";
+  lyricsDialog.showModal();
+  lyricsForm.elements.title.select();
+};
+document.querySelector("#lyrics-close").onclick = () => lyricsDialog.close();
+lyricsDialog.addEventListener("close", resetLyricsResults);
+lyricsForm.addEventListener("input", resetLyricsResults);
+lyricsResults.onchange = () => {
+  const row = lyricsRows[lyricsResults.selectedIndex];
+  if (!row) return;
+  document.querySelector("#lyrics-credit").textContent = row.credit;
+  lyricsPreview.value = normalizeImportedChordPro(row.text);
+  lyricsPreview.scrollTop = 0;
+};
+lyricsForm.onsubmit = async event => {
+  event.preventDefault();
+  resetLyricsResults();
+  const controller = lyricsRequest = new AbortController();
+  const {title, artist, combine} = lyricsForm.elements;
+  if (!title.value.trim() && !artist.value.trim()) {
+    lyricsStatus.textContent = "Enter a song title, an artist, or both.";
+    title.focus();
+    return;
+  }
+  lyricsStatus.textContent = "Searching LRCLIB…";
+  try {
+    const data = await searchLyrics(title.value, artist.value, combine.checked ? chordproInput.value : "", controller.signal);
+    if (controller.signal.aborted) return;
+    lyricsRows = data.results;
+    lyricsStatus.textContent = lyricsRows.length ? "" : "No lyrics found. Try a different title or artist.";
+    for (const row of lyricsRows) lyricsResults.append(new Option(row.title + " · " + row.artist));
+    lyricsReview.hidden = !lyricsRows.length;
+    lyricsResults.onchange();
+  } catch (error) {
+    if (!controller.signal.aborted) lyricsStatus.textContent = error.message;
+  }
+};
+document.querySelector("#lyrics-apply").onclick = () => {
+  if (!lyricsPreview.value) return;
+  if (chordproInput.value && !window.confirm(window.RPCS.t("Replace the editor contents with this draft? Unsaved edits will be lost."))) return;
+  midiImportDetails.hidden = true;
+  openImportDraft(lyricsPreview.value, "LRCLIB draft · Review before saving.");
+  lyricsDialog.close();
+  chordproInput.focus();
+};
+
+function parseSongList(source) {
+  const lines = [];
+  for (const raw of source.split(/\r\n?|\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    const previous = lines.at(-1);
+    if (previous && /\([^)]*$/.test(previous) && !/^\d+[.)]\s*/.test(line)) {
+      lines[lines.length - 1] += " " + line;
+    } else {
+      lines.push(line.replace(/^(?:\d+[.)]|[•*-])\s+/, ""));
+    }
+  }
+  return lines.map(line => {
+    const suffix = line.match(/\s+[-–—]\s*([A-Ga-g])([#b♯♭]?)(m?)\s*(?:\((.*)\))?$/);
+    const title = (suffix ? line.slice(0, suffix.index) : line).trim();
+    const key = suffix ? suffix[1].toUpperCase() + suffix[2].replace("♭","b").replace("♯","#") + suffix[3] : "";
+    return {title, key, note: suffix?.[4]?.trim() || ""};
+  });
+}
+
+function listDraft(item, recording) {
+  const lines = recording.text.split("\n");
+  const tags = [];
+  if (item.key) tags.push("{key: " + item.key + "}");
+  if (item.note) tags.push("{comment: " + item.note.replace(/[{}]/g, "") + "}");
+  // LRCLIB drafts start with title and artist directives.
+  lines.splice(2, 0, ...tags);
+  return normalizeImportedChordPro(lines.join("\n"));
+}
+
+function setupListImport() {
+  const ui = id => document.getElementById("batch-" + id);
+  const dialog = ui("dialog");
+  const select = ui("songs");
+  const recordings = ui("recordings");
+  const draft = ui("draft");
+  const t = text => window.RPCS.t(text);
+  let items = [];
+  let worker = null;
+  let saving = false;
+  const current = () => items[select.selectedIndex];
+
+  function progress() {
+    const selected = select.selectedIndex;
+    const complete = items.filter(item => item.done).length;
+    const saved = items.filter(item => item.saved).length;
+    ui("status").textContent = complete + " / " + items.length + " " + t("searched") + " · " + saved + " " + t("saved");
+    select.replaceChildren(...items.map((item, index) => {
+      const status = item.saved ? "✓" : item.rows.length ? item.rows.length + " " + t("matches") : item.done ? "!" : "…";
+      return new Option((index + 1) + ". " + item.title + (item.key ? " · " + item.key : "") + "  —  " + status, index);
+    }));
+    select.selectedIndex = Math.max(0, selected);
+    ui("stop").hidden = !worker;
+    ui("resume").hidden = !!worker || complete === items.length;
+    ui("resume").disabled = saving;
+    ui("retry").disabled = !!worker || saving || !!current()?.saved;
+    ui("edit").disabled = saving;
+  }
+
+  function showItem() {
+    const item = current();
+    if (!item) return;
+    ui("query").value = item.query;
+    ui("query").disabled = saving || !!item.saved;
+    ui("message").textContent = item.saved ? t("Saved") : item.error || (item.done ? "" : t("Waiting for search"));
+    ui("review").hidden = !item.rows.length;
+    recordings.replaceChildren(...item.rows.map(row => new Option(row.title + " · " + row.artist + " · " + row.credit)));
+    recordings.selectedIndex = item.index;
+    draft.value = item.rows[item.index]?.draft || "";
+    draft.readOnly = recordings.disabled = saving || !!item.saved;
+    ui("save").disabled = saving || !!item.saved || !item.rows.length;
+    ui("retry").disabled = !!worker || saving || !!item.saved;
+    ui("next").disabled = saving || items.length < 2;
+    select.disabled = saving;
+  }
+
+  function stop() {
+    worker?.abort();
+    worker = null;
+    if (items.length) progress();
+  }
+
+  async function fetchItems(queue) {
+    const controller = worker = new AbortController();
+    progress();
+    showItem();
+    for (const item of queue) {
+      if (controller.signal.aborted) return;
+      try {
+        const {results} = await searchLyrics(item.query, "", "", controller.signal);
+        if (controller.signal.aborted) return;
+        item.rows = results.map(row => ({...row, draft: listDraft(item, row)}));
+        item.index = 0;
+        item.error = results.length ? "" : t("No lyrics found. Try a different title or artist.");
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        item.error = error.message;
+      }
+      item.done = true;
+      progress();
+      if (item === current()) showItem();
+      if (item !== queue.at(-1)) await new Promise(resolve => setTimeout(resolve, 600));
+    }
+    if (worker === controller) stop();
+  }
+
+  document.querySelector("#songs-list-import").onclick = () => {
+    importMenu.close();
+    dialog.showModal();
+    if (items.length) { progress(); showItem(); }
+    else ui("input").focus();
+  };
+  dialog.addEventListener("close", stop);
+  dialog.addEventListener("cancel", event => { if (saving) event.preventDefault(); });
+  ui("close").onclick = () => dialog.close();
+  ui("stop").onclick = stop;
+  ui("resume").onclick = () => fetchItems(items.filter(item => !item.done));
+  ui("edit").onclick = () => {
+    if (items.some(item => item.edited && !item.saved) && !confirm(t("Discard unsaved list edits?"))) return;
+    stop();
+    items = [];
+    select.replaceChildren();
+    ui("queue").hidden = true;
+    ui("entry").hidden = false;
+    ui("status").textContent = "";
+  };
+  ui("fetch").onclick = () => {
+    const entries = parseSongList(ui("input").value);
+    if (!entries.length || entries.some(row => !row.title || row.title.length > 160)) {
+      ui("status").textContent = "Enter one title per line, up to 160 characters each.";
+      return;
+    }
+    items = entries.map(row => ({...row, query: row.title, rows: [], index: 0}));
+    ui("entry").hidden = true;
+    ui("queue").hidden = false;
+    fetchItems(items);
+  };
+  select.onchange = showItem;
+  ui("query").oninput = () => { current().query = ui("query").value; };
+  ui("retry").onclick = () => {
+    const item = current();
+    if (!item.query.trim()) { ui("query").focus(); return; }
+    if (item.edited && !confirm(t("Discard unsaved list edits?"))) return;
+    Object.assign(item, {rows: [], edited: false, error: "", done: false});
+    fetchItems([item]);
+  };
+  recordings.onchange = () => {
+    current().index = recordings.selectedIndex;
+    draft.value = current().rows[current().index].draft;
+  };
+  draft.oninput = () => {
+    const item = current();
+    item.rows[item.index].draft = draft.value;
+    item.edited = true;
+  };
+  ui("next").onclick = () => {
+    select.selectedIndex = (select.selectedIndex + 1) % items.length;
+    showItem();
+  };
+  ui("save").onclick = async () => {
+    const item = current();
+    const text = draft.value;
+    item.error = validateForSave(text);
+    if (item.error) { showItem(); return; }
+    saving = ui("close").disabled = true;
+    progress();
+    showItem();
+    try {
+      await requestJson("/api/songs", {method:"POST", body:JSON.stringify({text})});
+      item.saved = true;
+      await refreshSongs();
+      if (select.selectedIndex < items.length - 1) select.selectedIndex++;
+    } catch (error) {
+      item.error = error.message;
+    } finally {
+      saving = ui("close").disabled = false;
+      progress();
+      showItem();
+    }
+  };
+}
+setupListImport();
 
 searchInput.addEventListener("input", renderSongList);
 pickerSearchInput.addEventListener("input", () => {
@@ -1569,9 +1841,10 @@ pickerSort.addEventListener("change", () => {
 });
 browseSongsButton.addEventListener("click", () => openSongPicker());
 document.querySelector("#songs-browse").addEventListener("click", () => openSongPicker());
-document.querySelector("#songs-import").addEventListener("click", () => songFileInput.click());
+document.querySelector("#songs-import").onclick = () => importMenu.showModal();
+document.querySelector("#import-cancel").onclick = () => importMenu.close();
 document.querySelector("#songs-new").addEventListener("click", startNewSong);
-importSongButton.addEventListener("click", () => songFileInput.click());
+importSongButton.onclick = () => { startSingleImport(); songFileInput.click(); };
 songFileInput.addEventListener("change", () => importSongFile(songFileInput.files?.[0]));
 document.querySelector("#close-song-picker").addEventListener("click", () => songPickerDialog.close());
 newSongButton.addEventListener("click", startNewSong);
@@ -1748,11 +2021,7 @@ document.querySelector("#rehearsal-create-song").addEventListener("click", () =>
   setMasterMode("songs");
   startNewSong();
 });
-document.querySelector("#rehearsal-import-song").addEventListener("click", () => {
-  returnToRehearsalAfterSave = true;
-  setMasterMode("songs");
-  songFileInput.click();
-});
+document.querySelector("#rehearsal-import-song").onclick = () => importMenu.showModal();
 document.querySelector("#edit-rehearsal-song").addEventListener("click", () => {
   const songId = rehearsalSongSelect.value;
   if (!songId) return;
