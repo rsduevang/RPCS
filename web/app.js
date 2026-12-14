@@ -884,6 +884,18 @@ async function deleteSong() {
 let liveState = null;
 let liveActivationPending = false;
 
+function renderSongOrder(select, ids, currentId, upId, downId, removeId) {
+  const index = ids.indexOf(currentId);
+  select.replaceChildren(...ids.map((id, i) => {
+    const title = songs.find(song => song.id === id)?.title || id;
+    return new Option(`${i + 1}/${ids.length} · ${title}`, id);
+  }));
+  select.selectedIndex = index;
+  document.getElementById(upId).disabled = index <= 0;
+  document.getElementById(downId).disabled = index < 0 || index === ids.length - 1;
+  document.getElementById(removeId).disabled = index < 0;
+}
+
 function renderLiveState(data) {
   liveState = data;
   renderTransposeControls(data);
@@ -919,20 +931,9 @@ function renderLiveState(data) {
   }
   const active = setlists.find((setlist) => setlist.id === data.active_setlist_id);
   const connectedCount = data.connected_screens?.length || 0;
-  liveSongSelect.replaceChildren();
-  if (active) {
-    for (const songId of active.song_ids) {
-      const song = songs.find((entry) => entry.id === songId);
-      const option = document.createElement("option");
-      option.value = songId;
-      option.textContent = song?.title || songId;
-      option.selected = songId === data.current_song_id;
-      liveSongSelect.append(option);
-    }
-  }
-  const hasSelection = Boolean(active && liveSongSelect.value);
+  renderSongOrder(liveSongSelect, active?.song_ids || [], data.current_song_id,
+    "move-song-up", "move-song-down", "remove-set-song");
   updateMasterCharts(data.gig_song);
-  for (const id of ["move-song-up", "move-song-down", "remove-set-song"]) document.querySelector(`#${id}`).disabled = !hasSelection;
   for (const id of ["previous-song", "next-song"]) document.querySelector(`#${id}`).disabled = !active?.song_ids.length;
   document.querySelector("#new-setlist").disabled = false;
   addOpenSongButton.disabled = !active;
@@ -1271,15 +1272,8 @@ async function refreshRehearsalMaster() {
     rehearsalToggle.classList.toggle("button-danger", data.active);
     rehearsalInvite.hidden = !data.active;
     rehearsalSongControls.hidden = false;
-    rehearsalSongSelect.replaceChildren();
-    for (const songId of data.song_ids || []) {
-      const song = songs.find((entry) => entry.id === songId);
-      const option = document.createElement("option");
-      option.value = songId;
-      option.textContent = song?.title || songId;
-      option.selected = songId === data.current_song_id;
-      rehearsalSongSelect.append(option);
-    }
+    renderSongOrder(rehearsalSongSelect, data.song_ids || [], data.current_song_id,
+      "rehearsal-move-up", "rehearsal-move-down", "rehearsal-remove-song");
     if (JSON.stringify(chartNotes) !== JSON.stringify(data.kept)) {
       chartNotes = data.kept;
       showChartNotes(preview, activeSongId);
@@ -1289,7 +1283,6 @@ async function refreshRehearsalMaster() {
     updateMasterCharts(liveState?.gig_song, data.song);
     const hasRehearsalSong = Boolean(rehearsalSongSelect.value);
     openLeaderNoteButton.disabled = !hasRehearsalSong;
-    for (const id of ["rehearsal-move-up", "rehearsal-move-down", "rehearsal-remove-song"]) document.querySelector(`#${id}`).disabled = !hasRehearsalSong;
     if (data.active) {
       rehearsalJoinUrl.href = data.join_url;
       rehearsalJoinUrl.textContent = data.join_url;

@@ -4,6 +4,9 @@ All notable changes to RPCS - Rehearsal, Performance & Chord System are recorded
 
 ## [0.4.0-dev] - Unreleased
 
+### Changed
+- Live and Rehearsal show each song’s position and disable moves past either end of the list. Move earlier and Move later keep the same song on screen.
+
 ### Added
 - Jump to marked sections or the start of a song in Live and Rehearsal. Connected screens follow the leader.
 - Add count-in, tempo, tuning, capo, starting musician and ending cues in Song source. Save the draft to share cues.

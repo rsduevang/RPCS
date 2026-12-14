@@ -1,5 +1,7 @@
 (() => {
   const da = {
+    "↑ Move earlier": "↑ Flyt op",
+    "↓ Move later": "↓ Flyt ned",
     "Count-in": "Optakt",
     "Tempo (BPM)": "Tempo (BPM)",
     "Tuning": "Stemning",
