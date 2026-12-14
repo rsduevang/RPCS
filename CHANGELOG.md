@@ -2,6 +2,13 @@
 
 All notable changes to RPCS - Rehearsal, Performance & Chord System are recorded here. Published versions are also tagged and documented with GitHub Releases. This file is served locally so it remains available on the band's Wi-Fi without internet access.
 
+## [0.4.0-dev] - Unreleased
+
+### Added
+- Jump to marked sections or the start of a song in Live and Rehearsal. Connected screens follow the leader.
+- Add count-in, tempo, tuning, capo, starting musician and ending cues in Song source. Save the draft to share cues.
+- Enable a keyboard-style footswitch on the master. Pedals stop at list boundaries and ignore held or rapid presses.
+
 ## [0.3.0] - 2026-12-13
 
 ### Added

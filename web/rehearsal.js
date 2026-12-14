@@ -193,6 +193,7 @@ function renderChart(text, notes = []) {
     artist.textContent = metadata.artist;
     chart.append(artist);
   }
+  Stage.renderCues(chart, text);
   const topNotes = notes.filter((note) => !note.location || note.location === "Whole song");
   const lineNotes = new Map();
   for (const note of notes) {
@@ -257,7 +258,7 @@ function renderChart(text, notes = []) {
         sectionLine = 0;
         const label = document.createElement("div");
         label.className = "chart-section-label";
-        label.textContent = "Chorus";
+        label.textContent = section;
         appendHeading(label, section);
       } else if (["eoc", "end_of_chorus"].includes(name)) { chorus = false; section = ""; }
       else if (name.startsWith("start_of_")) {
@@ -397,6 +398,7 @@ async function refreshSession() {
       currentNotesKey = notesKey;
       renderChart(currentChartText, notes);
     }
+    Stage.follow(chart, data);
     document.querySelector("#song-status").textContent = data.song
       ? `${modeTitle}: ${data.song.title}${data.song.key ? ` · Key ${data.song.key}` : ""}`
       : "Waiting for the master to select a song…";

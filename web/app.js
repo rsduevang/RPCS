@@ -145,6 +145,7 @@ function setSaveStatus(message, kind = "") {
 }
 
 function setMasterMode(mode) {
+  Stage.disarm();
   const modes = ["live", "rehearsal", "songs", "setlists", "settings", "connect"];
   const selected = modes.includes(mode) ? mode : "live";
   document.body.classList.remove(...modes.map(name => "master-mode-" + name));
@@ -166,6 +167,7 @@ function setEditorEnabled(enabled) {
   chordproInput.disabled = !enabled;
   if (!enabled) sectionTagMenu.hidden = true;
   previewButton.disabled = !enabled;
+  document.querySelector("#edit-cues").disabled = !enabled;
   saveButton.disabled = !enabled;
   deleteSongButton.disabled = !enabled || isNewSong || !activeSongId;
   sourceTransposeButtons.forEach((button) => { button.disabled = !enabled; });
@@ -528,6 +530,7 @@ function renderChartInto(target, text, emptyMessage) {
     target.append(artist);
   }
 
+  Stage.renderCues(target, text);
   let chorus = false;
   let chorusBlock = null;
   let section = "";
@@ -555,7 +558,7 @@ function renderChartInto(target, text, emptyMessage) {
         const label = document.createElement("div");
         label.className = "chart-section-label";
         label.dataset.noteLocation = section;
-        setLocalizedSectionLabel(label, "Chorus");
+        setLocalizedSectionLabel(label, section);
         target.append(label);
         chorusBlock = document.createElement("div");
         chorusBlock.className = "chart-chorus";
@@ -665,6 +668,7 @@ function renderMasterChart(target, song, emptyMessage, previousKey) {
   if (key !== previousKey) {
     renderChartInto(target, text, emptyMessage);
     target.dataset.songId = song?.id || "";
+    Stage.updateSections(target);
     showChartNotes(target, song?.id);
   }
   return key;
@@ -1970,6 +1974,7 @@ applyRepeat.onclick = () => {
   repeatDialog.close();
 };
 
+Stage.setupMaster();
 let savedMode = "live";
 try { savedMode = localStorage.getItem("rpcs.masterMode") || "live"; } catch { /* Start in Live if browser storage is unavailable. */ }
 setMasterMode(savedMode);

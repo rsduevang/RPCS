@@ -8,6 +8,8 @@
     <link rel="icon" type="image/svg+xml" href="/static/rpcs.svg">
     <link rel="stylesheet" href="/static/app.css">
     <script src="/static/i18n.js" defer></script>
+    <link rel="stylesheet" href="/static/stage.css">
+    <script src="/static/stage.js" defer></script>
     <script src="/static/presence.js" defer></script>
     <script src="/static/app.js" defer></script>
   </head>
@@ -109,6 +111,7 @@
 
           <section class="live-focus" aria-label="Current live song">
             <div class="live-focus-heading"><div><p class="eyebrow">Now playing</p><h3 id="live-focus-title">Waiting for a song</h3><p id="live-focus-meta"></p><p id="live-set-context" class="live-set-context"></p></div><div class="transpose-controls" data-transpose-panel><button class="button button-quiet" data-transpose-direction="down" type="button" aria-label="Transpose down one semitone">−</button><output data-transpose-label>No song selected</output><button class="button button-quiet" data-transpose-direction="up" type="button" aria-label="Transpose up one semitone">+</button><button class="button button-quiet" data-transpose-direction="reset" type="button">Reset</button></div><a class="screen-link" href="/screen/master" target="_blank" rel="noopener">Open musician display ↗</a></div>
+            <div class="stage-controls" data-stage="live"></div>
             <article id="live-focus-chart" class="chart-preview live-focus-chart"><div class="empty-preview">Select a song from the set list.</div></article>
           </section>
         </section>
@@ -158,6 +161,7 @@
           </section>
           <section class="rehearsal-chart-panel">
             <div class="rehearsal-master-header"><div><p class="eyebrow">Play through together</p><h3>Current rehearsal song</h3><span id="rehearsal-chart-title" class="rehearsal-chart-title"></span></div><div class="transpose-controls" data-transpose-panel><button class="button button-quiet" data-transpose-direction="down" type="button" aria-label="Transpose down one semitone">−</button><output data-transpose-label>No song selected</output><button class="button button-quiet" data-transpose-direction="up" type="button" aria-label="Transpose up one semitone">+</button><button class="button button-quiet" data-transpose-direction="reset" type="button">Reset</button></div><button id="edit-rehearsal-song" class="button button-quiet" type="button">Edit chart in Songs</button></div>
+            <div class="stage-controls" data-stage="rehearsal"></div>
             <article id="rehearsal-master-chart" class="chart-preview rehearsal-master-chart"><div class="empty-preview">Choose or add a song to the rehearsal.</div></article>
             <div id="rehearsal-note-menu" class="section-tag-menu" role="menu" aria-label="Add a note to this location" hidden>
               <button id="add-note-at-location" type="button" role="menuitem">Add note here</button>
@@ -192,6 +196,7 @@
               </div>
               <div class="editor-actions">
                 <button id="preview-song" class="button button-quiet" type="button" disabled>Preview as slave</button>
+                <button id="edit-cues" class="button button-quiet" type="button" disabled>Performance cues</button>
                 <button id="save-song" class="button button-primary" type="button" disabled>Save song</button>
                 <button id="delete-song" class="button button-danger" type="button" disabled>Delete song</button>
                 <span id="save-status" class="save-status" role="status"></span>
@@ -221,6 +226,7 @@
               <button type="button" role="menuitem" data-section-tag="bridge">Bridge</button>
               <button type="button" role="menuitem" data-section-tag="pre-chorus">Pre-chorus</button>
               <button type="button" role="menuitem" data-section-tag="intro">Intro</button>
+              <button type="button" role="menuitem" data-section-tag="ending">Ending</button>
               <button type="button" role="menuitem" data-section-tag="outro">Outro</button>
               <button type="button" role="menuitem" data-section-tag="instrumental">Instrumental</button>
             </div>
@@ -278,6 +284,12 @@
           <form id="band-settings-form">
             <section id="defaults">
               <h3>Default settings</h3>
+              <label class="band-name-field">Footswitch keys on this master<select id="pedal-keys">
+                <option value="PageUp,PageDown">Page Up / Page Down</option>
+                <option value="ArrowLeft,ArrowRight">← / →</option>
+                <option value="ArrowUp,ArrowDown">↑ / ↓</option>
+              </select></label>
+              <p>Enable the footswitch in Live or Rehearsal. It turns off when you change modes.</p>
         <label class="band-name-field">Band name<input id="band-name-input" maxlength="100" placeholder="Your band name"></label>
         <label class="band-name-field">Language<select id="band-language"><option value="en">English</option><option value="da">Dansk</option></select></label>
               <label class="band-name-field">Slave lighting<select id="default-lighting"><option value="auto">Auto (master sensor)</option><option value="stage-dark">Stage dark</option><option value="bright-room">Bright room</option></select></label>
@@ -318,6 +330,17 @@
       </main>
     </div>
 
+    <dialog id="cue-dialog" class="app-dialog" aria-labelledby="cue-heading">
+      <form id="cue-form">
+        <header class="dialog-header"><h2 id="cue-heading">Performance cues</h2></header>
+        <div id="cue-fields"></div>
+        <p>Visible to the whole band. Use Save song to keep your changes.</p>
+        <div class="dialog-actions">
+          <button type="button" class="button button-quiet" id="cancel-cues">Cancel</button>
+          <button type="submit" class="button button-primary">Apply to draft</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="repeat-dialog" class="app-dialog">
       <h2>Apply to all matches</h2>
       <select id="repeat-kind" aria-label="Directive"><option value="comment">Comment</option><option value="highlight">Highlight</option></select>
