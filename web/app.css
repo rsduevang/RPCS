@@ -274,6 +274,17 @@ code { color: #b8d8ff; font-family: "DM Mono", Consolas, monospace; font-size: .
 #lyrics-preview { height: 32vh; font: 14px/1.6 monospace; }
 #lyrics-midi-option:not([hidden]) { display: block; margin-top: 14px; }
 #lyrics-dialog #lyrics-status { color: var(--blue); }
+#import-menu, #batch-dialog { width: min(660px, 94vw); max-height: 92dvh; padding: clamp(14px, 3vw, 24px); border-radius: 14px; }
+#import-menu { width: min(360px, 94vw); }
+#import-menu > button { width: 100%; justify-content: flex-start; margin-top: 6px; }
+#batch-dialog p { margin: 10px 0; color: var(--quiet); font-size: 13px; line-height: 1.5; }
+#batch-dialog #batch-status, #batch-dialog #batch-message { color: var(--blue); }
+#batch-dialog label { display: block; min-width: 0; font-size: 13px; margin-top: 10px; }
+#batch-dialog select, #batch-dialog textarea { display: block; width: 100%; padding: 9px; margin-top: 5px; background: #171717; color: var(--text); border: 1px solid var(--line); border-radius: 7px; }
+#batch-dialog textarea { margin: 12px 0; font: 14px/1.5 monospace; }
+#batch-draft { height: 26vh; }
+#batch-dialog .dialog-actions { flex-wrap: wrap; justify-content: flex-end; }
+#batch-dialog [hidden] { display: none; }
 .dialog-header, .slave-preview-toolbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 18px; }
 .dialog-header { margin-bottom: 18px; }
 .dialog-header h2, .slave-preview-toolbar h2 { margin: 0; font-size: 20px; font-weight: 650; }

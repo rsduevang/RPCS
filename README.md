@@ -113,7 +113,9 @@ The displayed development version is read from `VERSION`. Add dated release entr
 
 ## Preparing charts at home
 
-On the master computer, open **Songs → Import from LRCLIB**. Enter an artist, a song title or both, select **Search**, choose a recording and review the preview. Select **Open in Song source**, edit the draft and click **Save song**. For chord suggestions, first use **Import song file** with a .mid or .midi file and leave **Use chords from the current MIDI draft** checked. Check the timing and key before saving.
+On the master computer, open **Songs → Import → LRCLIB search**. Enter an artist, a song title or both, select **Search**, choose a recording and review the preview. Select **Open in Song source**, edit the draft and click **Save song**. For chord suggestions, first use **Import → Song file** with a .mid or .midi file and leave **Use chords from the current MIDI draft** checked. Check the timing and key before saving.
+
+For several songs, choose **Import → LRCLIB song list** in Songs or Rehearsal. Paste one title per line, for example `1. Example - Em (pause before chorus)`. Select **Fetch songs**. RPCS searches titles in order and keeps the key and parenthesized note locally as ChordPro directives. The key labels the draft without transposing it. Choose a recording and edit its text before **Save song and continue**. **Next song** skips a draft. Stop the search to retry a title with different spelling, then resume the list. Drafts remain available until you edit the list or reload the page. Saving creates a new library song and leaves existing songs and setlists alone.
 
 Only an explicit search sends the title and artist to LRCLIB. MIDI stays on the computer. Search works in the desktop app or a browser on the master at 127.0.0.1. Offline file import, saved charts and musician screens work without the service.
 
@@ -123,7 +125,7 @@ Run `py -3 prepare.py` on Windows or `python3 prepare.py` on Linux or macOS from
 
 1. Enter a title and/or artist. Leave the catalog blank for [LRCLIB lyrics](https://lrclib.net/docs), or enter the HTTPS address of a band-approved JSON chart catalog. Search downloads the catalog (up to 8 MB) and filters by title and artist locally.
 2. Select a result and choose **Preview**. For LRCLIB, **Preview lyrics with MIDI** lets you select a local MIDI file. Suggestions are distributed across lines in order. Check chord positions, key, authorship and permissions before export.
-3. Edit the draft, choose **Export reviewed ChordPro**, and transfer the .cho file by USB. In Songs on the master, choose **Import song file**, review and save.
+3. Edit the draft, choose **Export reviewed ChordPro**, and transfer the .cho file by USB. In Songs on the master, choose **Import → Song file**, review and save.
 
 A catalog is a JSON array with this structure. Author, license and source URL are optional. There is no bundled commercial chart service. Use sources you have permission to use. You can also paste your own chart directly into the draft.
 
