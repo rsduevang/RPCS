@@ -207,6 +207,9 @@ body.master-mode-live .live-focus-chart .chart-chord { font-size: 14px; }
 .connect-panel { max-width: 900px; margin: 18px auto; padding: clamp(12px, 3vw, 28px); border: 1px solid var(--line); border-radius: 12px; background: #242424; }
 .connect-panel p, #repeat-count { color: var(--quiet); font-size: 13px; line-height: 1.5; margin: 10px 0 20px; }
 .connect-panel h3 { margin: 0; }
+.pedal-setup { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--line); }
+.pedal-setup select { width: min(100%, 300px); min-height: 38px; padding: 0 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--page); color: var(--text); font-size: 13px; }
+.pedal-setup p:last-child { margin-bottom: 0; }
 .connect-panel .rehearsal-invite { margin-bottom: 24px; }
 .device-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
 .device-row strong { color: var(--blue); min-width: 9ch; }

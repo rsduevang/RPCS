@@ -7,7 +7,7 @@ All notable changes to RPCS - Rehearsal, Performance & Chord System are recorded
 ### Added
 - Jump to marked sections or the start of a song in Live and Rehearsal. Connected screens follow the leader.
 - Add count-in, tempo, tuning, capo, starting musician and ending cues in Song source. Save the draft to share cues.
-- Enable a keyboard-style footswitch on the master. Pedals stop at list boundaries and ignore held or rapid presses.
+- Set up a keyboard-style pedal under Connect → Footswitch, then enable it in Live or Rehearsal. Pedals stop at list boundaries and ignore held or rapid presses.
 
 ## [0.3.0] - 2026-12-13
 

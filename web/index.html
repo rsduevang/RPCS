@@ -84,6 +84,16 @@
             <h3>Paired screens</h3>
             <p>Match the screen code before assigning a musician. Paired screens reconnect independently of PIN joining.</p>
             <div id="devices"></div>
+            <section class="pedal-setup" aria-labelledby="pedal-heading">
+              <h3 id="pedal-heading">Footswitch</h3>
+              <p>Connect a USB or Bluetooth pedal that sends keyboard presses. The first key goes back and the second advances.</p>
+              <label class="band-name-field">Footswitch keys on this master<select id="pedal-keys">
+                <option value="PageUp,PageDown">Page Up / Page Down</option>
+                <option value="ArrowLeft,ArrowRight">← / →</option>
+                <option value="ArrowUp,ArrowDown">↑ / ↓</option>
+              </select></label>
+              <p>Enable the footswitch in Live or Rehearsal. It turns off when you change modes.</p>
+            </section>
           </div>
         </section>
         <section id="live-view" class="master-view" aria-label="Live concert controls">
@@ -284,12 +294,6 @@
           <form id="band-settings-form">
             <section id="defaults">
               <h3>Default settings</h3>
-              <label class="band-name-field">Footswitch keys on this master<select id="pedal-keys">
-                <option value="PageUp,PageDown">Page Up / Page Down</option>
-                <option value="ArrowLeft,ArrowRight">← / →</option>
-                <option value="ArrowUp,ArrowDown">↑ / ↓</option>
-              </select></label>
-              <p>Enable the footswitch in Live or Rehearsal. It turns off when you change modes.</p>
         <label class="band-name-field">Band name<input id="band-name-input" maxlength="100" placeholder="Your band name"></label>
         <label class="band-name-field">Language<select id="band-language"><option value="en">English</option><option value="da">Dansk</option></select></label>
               <label class="band-name-field">Slave lighting<select id="default-lighting"><option value="auto">Auto (master sensor)</option><option value="stage-dark">Stage dark</option><option value="bright-room">Bright room</option></select></label>

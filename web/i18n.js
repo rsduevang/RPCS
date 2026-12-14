@@ -13,6 +13,8 @@
     "Song section": "Sangafsnit",
     "Pedal on": "Pedal slået til",
     "Pedal off": "Pedal slået fra",
+    "Footswitch": "Fodpedal",
+    "Connect a USB or Bluetooth pedal that sends keyboard presses. The first key goes back and the second advances.": "Tilslut en USB- eller Bluetooth-pedal, der sender tastetryk. Første tast går til forrige sang, og anden tast går til næste sang.",
     "Footswitch keys on this master": "Pedaltaster på denne master",
     "Enable the footswitch in Live or Rehearsal. It turns off when you change modes.": "Aktivér pedalen i Live eller Øve. Den slås fra ved skift af tilstand.",
     "First song": "Første sang",
