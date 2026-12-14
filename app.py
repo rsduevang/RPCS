@@ -447,6 +447,22 @@ def write_song(song_id: str, text: str) -> None:
             os.unlink(temp_name)
 
 
+def initialize_library() -> None:
+    """Seed only a newly created library. An empty existing library stays empty."""
+    try:
+        SONGS_DIR.mkdir(parents=True)
+    except FileExistsError:
+        if not SONGS_DIR.is_dir():
+            raise
+        return
+    if STATE_FILE.exists():
+        return
+    sample = RESOURCE_DIR / "examples" / "the-last-bus-home.pro"
+    if sample.is_file():
+        text, metadata = validate_song(sample.read_text(encoding="utf-8"))
+        write_song(song_id_for_title(metadata["title"]), text)
+
+
 def list_songs() -> list[dict[str, str]]:
     SONGS_DIR.mkdir(parents=True, exist_ok=True)
     songs = []
@@ -1556,7 +1572,7 @@ class RPCSHandler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
-    SONGS_DIR.mkdir(parents=True, exist_ok=True)
+    initialize_library()
     host = os.environ.get("RPCS_HOST", "0.0.0.0")
     port = int(os.environ.get("RPCS_PORT", "8000"))
     server = ThreadingHTTPServer((host, port), RPCSHandler)
