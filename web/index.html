@@ -8,6 +8,8 @@
     <link rel="icon" type="image/svg+xml" href="/static/rpcs.svg">
     <link rel="stylesheet" href="/static/app.css">
     <script src="/static/i18n.js" defer></script>
+    <link rel="stylesheet" href="/static/stage.css">
+    <script src="/static/stage.js" defer></script>
     <script src="/static/presence.js" defer></script>
     <script src="/static/app.js" defer></script>
   </head>
@@ -81,6 +83,16 @@
             <h3>Paired screens</h3>
             <p>Match the screen code before assigning a musician. Paired screens reconnect independently of PIN joining.</p>
             <div id="devices"></div>
+            <section class="pedal-setup" aria-labelledby="pedal-heading">
+              <h3 id="pedal-heading">Footswitch</h3>
+              <p>Connect a USB or Bluetooth pedal that sends keyboard presses. The first key goes back and the second advances.</p>
+              <label class="band-name-field">Footswitch keys on this master<select id="pedal-keys">
+                <option value="PageUp,PageDown">Page Up / Page Down</option>
+                <option value="ArrowLeft,ArrowRight">← / →</option>
+                <option value="ArrowUp,ArrowDown">↑ / ↓</option>
+              </select></label>
+              <p>Enable the footswitch in Live or Rehearsal. It turns off when you change modes.</p>
+            </section>
           </div>
         </section>
         <section id="live-view" class="master-view" aria-label="Live concert controls">
@@ -94,8 +106,8 @@
           </label>
           <button id="add-open-song" class="button button-quiet" type="button" disabled>Add song from library</button>
           <div class="live-order-actions">
-            <button id="move-song-up" class="button button-quiet" type="button" aria-label="Move song up">↑</button>
-            <button id="move-song-down" class="button button-quiet" type="button" aria-label="Move song down">↓</button>
+            <button id="move-song-up" class="button button-quiet" type="button" disabled>↑ Move earlier</button>
+            <button id="move-song-down" class="button button-quiet" type="button" disabled>↓ Move later</button>
             <button id="remove-set-song" class="button button-quiet" type="button">Remove</button>
           </div>
           <div class="transport-actions">
@@ -108,6 +120,7 @@
 
           <section class="live-focus" aria-label="Current live song">
             <div class="live-focus-heading"><div><p class="eyebrow">Now playing</p><h3 id="live-focus-title">Waiting for a song</h3><p id="live-focus-meta"></p><p id="live-set-context" class="live-set-context"></p></div><div class="transpose-controls" data-transpose-panel><button class="button button-quiet" data-transpose-direction="down" type="button" aria-label="Transpose down one semitone">−</button><output data-transpose-label>No song selected</output><button class="button button-quiet" data-transpose-direction="up" type="button" aria-label="Transpose up one semitone">+</button><button class="button button-quiet" data-transpose-direction="reset" type="button">Reset</button></div><a class="screen-link" href="/screen/master" target="_blank" rel="noopener">Open musician display ↗</a></div>
+            <div class="stage-controls" data-stage="live"></div>
             <article id="live-focus-chart" class="chart-preview live-focus-chart"><div class="empty-preview">Select a song from the set list.</div></article>
           </section>
         </section>
@@ -126,8 +139,8 @@
             <button id="rehearsal-add-song" class="button button-quiet" type="button">Browse songs</button>
             <button id="rehearsal-create-song" class="button button-quiet" type="button">New song</button>
             <button id="rehearsal-import-song" class="button button-quiet" type="button" aria-haspopup="dialog">Import</button>
-            <button id="rehearsal-move-up" class="button button-quiet" type="button" aria-label="Move rehearsal song up">↑</button>
-            <button id="rehearsal-move-down" class="button button-quiet" type="button" aria-label="Move rehearsal song down">↓</button>
+            <button id="rehearsal-move-up" class="button button-quiet" type="button" disabled>↑ Move earlier</button>
+            <button id="rehearsal-move-down" class="button button-quiet" type="button" disabled>↓ Move later</button>
             <button id="rehearsal-remove-song" class="button button-quiet" type="button">Remove song</button>
             <label>Add current song to set list<select id="rehearsal-target-setlist"></select></label>
             <button id="rehearsal-add-to-setlist" class="button button-quiet" type="button">Add to set list</button>
@@ -157,6 +170,7 @@
           </section>
           <section class="rehearsal-chart-panel">
             <div class="rehearsal-master-header"><div><p class="eyebrow">Play through together</p><h3>Current rehearsal song</h3><span id="rehearsal-chart-title" class="rehearsal-chart-title"></span></div><div class="transpose-controls" data-transpose-panel><button class="button button-quiet" data-transpose-direction="down" type="button" aria-label="Transpose down one semitone">−</button><output data-transpose-label>No song selected</output><button class="button button-quiet" data-transpose-direction="up" type="button" aria-label="Transpose up one semitone">+</button><button class="button button-quiet" data-transpose-direction="reset" type="button">Reset</button></div><button id="edit-rehearsal-song" class="button button-quiet" type="button">Edit chart in Songs</button></div>
+            <div class="stage-controls" data-stage="rehearsal"></div>
             <article id="rehearsal-master-chart" class="chart-preview rehearsal-master-chart"><div class="empty-preview">Choose or add a song to the rehearsal.</div></article>
             <div id="rehearsal-note-menu" class="section-tag-menu" role="menu" aria-label="Add a note to this location" hidden>
               <button id="add-note-at-location" type="button" role="menuitem">Add note here</button>
@@ -191,6 +205,7 @@
               </div>
               <div class="editor-actions">
                 <button id="preview-song" class="button button-quiet" type="button" disabled>Preview as slave</button>
+                <button id="edit-cues" class="button button-quiet" type="button" disabled>Performance cues</button>
                 <button id="save-song" class="button button-primary" type="button" disabled>Save song</button>
                 <button id="delete-song" class="button button-danger" type="button" disabled>Delete song</button>
                 <span id="save-status" class="save-status" role="status"></span>
@@ -220,6 +235,7 @@
               <button type="button" role="menuitem" data-section-tag="bridge">Bridge</button>
               <button type="button" role="menuitem" data-section-tag="pre-chorus">Pre-chorus</button>
               <button type="button" role="menuitem" data-section-tag="intro">Intro</button>
+              <button type="button" role="menuitem" data-section-tag="ending">Ending</button>
               <button type="button" role="menuitem" data-section-tag="outro">Outro</button>
               <button type="button" role="menuitem" data-section-tag="instrumental">Instrumental</button>
             </div>
@@ -376,6 +392,17 @@
         <p>Review the lyrics, chord placement and permissions before saving.</p>
         <button id="lyrics-apply" type="button" class="button button-primary">Open in Song source</button>
       </div>
+    </dialog>
+    <dialog id="cue-dialog" class="app-dialog" aria-labelledby="cue-heading">
+      <form id="cue-form">
+        <header class="dialog-header"><h2 id="cue-heading">Performance cues</h2></header>
+        <div id="cue-fields"></div>
+        <p>Visible to the whole band. Use Save song to keep your changes.</p>
+        <div class="dialog-actions">
+          <button type="button" class="button button-quiet" id="cancel-cues">Cancel</button>
+          <button type="submit" class="button button-primary">Apply to draft</button>
+        </div>
+      </form>
     </dialog>
     <dialog id="repeat-dialog" class="app-dialog">
       <h2>Apply to all matches</h2>

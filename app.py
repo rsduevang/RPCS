@@ -42,6 +42,8 @@ METADATA_PATTERN = re.compile(
     r"^\s*\{\s*(title|t|artist|key)\s*:\s*([^}]*)\}\s*$", re.IGNORECASE
 )
 STATIC_FILES = {
+    "/static/stage.js": ("stage.js", "text/javascript; charset=utf-8"),
+    "/static/stage.css": ("stage.css", "text/css; charset=utf-8"),
     "/static/presence.js": ("presence.js", "text/javascript; charset=utf-8"),
     "/static/app.css": ("app.css", "text/css; charset=utf-8"),
     "/static/app.js": ("app.js", "text/javascript; charset=utf-8"),
@@ -400,6 +402,42 @@ def active_song_id(state: dict[str, object]) -> object:
     return state["rehearsal"].get("current_song_id") if state["view"]["mode"] == "rehearsal" else state.get("current_song_id")
 
 
+def performance_action(state, payload):
+    """Only accept commands for the chart the leader is looking at."""
+    mode = state["view"]["mode"]
+    song_id = active_song_id(state)
+    if mode not in ("live", "rehearsal") or mode != payload.get("mode") or not song_id or song_id != payload.get("song_id"):
+        raise SongError("The current song changed. Try again.")
+    if payload["action"] == "jump":
+        index = payload.get("index")
+        song = read_song(song_id)
+        if not song:
+            raise SongError("Select a saved song first.")
+        sections = re.findall(r"(?im)^[ \t]*\{[ \t]*(?:soc|start_of_[^}:\r\n]+?)[ \t]*(?::[^}\r\n]*)?\}[ \t]*$", song[0])
+        if type(index) is not int or not 0 <= index <= len(sections):
+            raise SongError("Unknown song section.")
+        state["jump"] = {"mode": mode, "song_id": song_id, "index": index, "id": secrets.token_hex(8)}
+        return
+    step = payload.get("step")
+    if type(step) is not int or step not in (-1, 1):
+        raise SongError("Invalid pedal direction.")
+    target = state if mode == "live" else state["rehearsal"]
+    if mode == "live":
+        playlist = next((s for s in state["setlists"] if s["id"] == state["active_setlist_id"]), {})
+        if payload.get("setlist_id") != playlist.get("id"):
+            raise SongError("The active set changed. Try again.")
+    else:
+        playlist = target
+    ids = playlist.get("song_ids", [])
+    if song_id not in ids:
+        raise SongError("Select a song in the current list.")
+    position = ids.index(song_id) + step
+    if not 0 <= position < len(ids):
+        raise SongError("First song" if step < 0 else "Last song")
+    target["current_song_id"] = ids[position]
+    reset_transposition_for_song(state, ids[position])
+
+
 def validate_song(value: object) -> tuple[str, dict[str, str]]:
     text = normalize_song_text(value)
     metadata = song_metadata(text)
@@ -584,6 +622,7 @@ def load_state() -> dict[str, object]:
                 members.append({"id": member_id, "name": name, "instrument": instrument, "sings": bool(member.get("sings", False))})
     return {
         "view": value.get("view") or {"mode": "live", "selection": ""},
+        "jump": value.get("jump") if isinstance(value.get("jump"), dict) else None,
         "devices": value.get("devices") or {},
         "setlists": [item for item in setlists if isinstance(item, dict)] if isinstance(setlists, list) else [],
         "active_setlist_id": value.get("active_setlist_id"),
@@ -611,6 +650,9 @@ def load_state() -> dict[str, object]:
 
 
 def save_state(state: dict[str, object]) -> None:
+    jump = state.get("jump")
+    if jump and (jump.get("mode") != state["view"]["mode"] or jump.get("song_id") != active_song_id(state)):
+        state["jump"] = None
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     temp_name = None
     try:
@@ -685,6 +727,7 @@ def live_state() -> dict[str, object]:
         "next_song": next_song,
         "set_position": {"current": set_index + 1 if set_index >= 0 else 0, "total": len(set_song_ids)},
         "song": followed_song(state),
+        "jump": state.get("jump"),
         "mode": state["view"]["mode"],
         "version": app_version(),
         "ambient_lux": lux,
@@ -1001,6 +1044,8 @@ class RPCSHandler(BaseHTTPRequestHandler):
                         return
                     state["view"] = view
                     reset_transposition_for_song(state, active_song_id(state))
+                elif action in ("jump", "pedal"):
+                    performance_action(state, payload)
                 elif action in ("assign", "revoke"):
                     connections.assign(state, payload)
                 elif action == "preview":
@@ -1013,7 +1058,7 @@ class RPCSHandler(BaseHTTPRequestHandler):
                     raise SongError("Unknown action.")
                 state["revision"] += 1
                 save_state(state)
-                self.send_json(200, {"ok": True})
+                self.send_json(200, {"ok": True, "jump": state.get("jump")})
             except ValueError as exc:
                 self.send_json(400, {"error": str(exc)})
             return
@@ -1202,6 +1247,7 @@ class RPCSHandler(BaseHTTPRequestHandler):
                         "token": participant["token"], "mode": state["view"]["mode"],
                         "participant": {k: participant.get(k) for k in ("id", "name", "instrument", "sings")},
                         "song": current_song, "language": state["band"]["language"],
+                        "jump": state.get("jump"),
                         "notes": notes_for_member(state, participant["id"], (current_song or {}).get("id")),
                     })
                     return
@@ -1514,6 +1560,11 @@ class RPCSHandler(BaseHTTPRequestHandler):
             payload = self.read_json()
             text, metadata = validate_song(payload.get("text"))
             write_song(song_id, text)
+            state = load_state()
+            if (state.get("jump") or {}).get("song_id") == song_id:
+                state["jump"] = None
+                state["revision"] += 1
+                save_state(state)
         except SongError as exc:
             self.send_json(400, {"error": str(exc)})
             return

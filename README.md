@@ -34,6 +34,12 @@ Track feature requests and delivery versions in [GitHub Issues](https://github.c
 - The master hosts the private Wi-Fi access point; slaves connect directly to that local network.
 - Normal use is fully offline. When internet is available, the master can manually check GitHub for a release and download its source archive to `data/updates/`; that archive can also be transferred to an offline master by USB.
 
+## Rehearsal tools in v0.4
+
+- **Section jumps** — In Songs, select lines and right-click to mark a section, then save. In Live or Rehearsal, pick a section and press **Jump to section**. Repeated sections have separate entries. Choose **Top of song** to go back. Joined browsers and dedicated screens follow on their next local refresh. You can scroll independently between jumps.
+- **Performance cues** — In **Songs → Song source → Performance cues**, enter the count-in, tempo, tuning, capo, starting musician and ending. Apply to the draft, then save the song. Cues are shared with everyone. The file uses tempo, tuning and capo directives plus ChordPro meta fields named `rpcs_count_in`, `rpcs_starts` and `rpcs_ending`.
+- **Footswitch** — Pair a USB or Bluetooth keyboard-style pedal with the master computer. Select its key pair under **Connect → Footswitch**, below Paired screens. The first key goes back and the second advances. Page Up and Page Down are the defaults. Click **Pedal off** in Live or Rehearsal to arm it. Keep the master window focused. Changing mode or reloading disarms it. Held keys, presses less than 650 ms apart, typing, dialogs and menu interactions are ignored. Pedal navigation stops at either end of the list.
+
 ## Suggested layout
 
 ```text

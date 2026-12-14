@@ -174,6 +174,7 @@ function renderChart(text, format = "stacked", notes = []) {
     key.textContent = `Key ${metadata.key}`;
     chart.append(key);
   }
+  Stage.renderCues(chart, text);
   const topNotes = notes.filter((note) => !note.location || note.location === "Whole song");
   const lineNotes = new Map();
   for (const note of notes) {
@@ -238,7 +239,7 @@ function renderChart(text, format = "stacked", notes = []) {
         const label = document.createElement("div");
         label.className = "chart-section-label";
         label.dataset.noteLocation = section;
-        setLocalizedSectionLabel(label, "Chorus");
+        setLocalizedSectionLabel(label, section);
         chart.append(label);
         chorusBlock = document.createElement("div");
         chorusBlock.className = "chart-chorus";
@@ -568,6 +569,7 @@ async function pollMaster() {
         chart.append(empty);
       }
     }
+    Stage.follow(chart, data);
   } catch {
     connectionStatus.dataset.state = "offline";
     connectionStatus.textContent = "Reconnecting…";
