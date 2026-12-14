@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import shutil
 import sys
 import threading
+import tempfile
 from pathlib import Path
 
 
@@ -39,6 +41,92 @@ def prepare_data_dir() -> Path:
     return data_dir
 
 
+def window_options(path, screens):
+    options = dict(width=1440, height=940, maximized=True)
+    try:
+        saved = json.loads(path.read_text(encoding="utf-8"))
+        if type(saved["maximized"]) is not bool:
+            raise ValueError
+        x, y, w, h = (saved[k] for k in ("x", "y", "width", "height"))
+        if not all(type(v) is int for v in (x, y, w, h)) or min(w, h) <= 0:
+            raise ValueError
+        options.update(maximized=saved["maximized"])
+    except (OSError, ValueError, KeyError, TypeError):
+        x = y = None
+        w, h = options["width"], options["height"]
+    if screens:
+        # A projector or secondary monitor may have been disconnected since the gig.
+        screen = next((s for s in screens if x is not None and
+                       s.x <= x + w // 2 < s.x + s.width and
+                       s.y <= y + h // 2 < s.y + s.height), screens[0])
+        w, h = min(max(900, w), screen.width), min(max(620, h), screen.height)
+        if x is not None:
+            options.update(x=max(screen.x, min(x, screen.x + screen.width - w)),
+                           y=max(screen.y, min(y, screen.y + screen.height - h)))
+    options.update(width=w, height=h, min_size=(min(900, w), min(620, h)))
+    return options
+
+
+def window_snapshot(native, initial):
+    # Read the native frame synchronously on the GUI thread during closing.
+    # Restore bounds avoid saving a minimized position or a maximized window.
+    if sys.platform == "win32":
+        maximized = str(native.WindowState) == "Maximized"
+        rect = native.Bounds if str(native.WindowState) == "Normal" else native.RestoreBounds
+        scale = getattr(native, "_scale", 1) or 1
+        frame = [v / scale for v in (rect.X, rect.Y, rect.Width, rect.Height)]
+    elif sys.platform == "darwin":
+        import AppKit
+        maximized = bool(native.isZoomed())
+        rect = native.frame()
+        content = native.contentRectForFrameRect_(rect)
+        top = AppKit.NSScreen.screens()[0].frame().size.height
+        frame = [rect.origin.x, top - rect.origin.y - rect.size.height, content.size.width, content.size.height]
+        if maximized:
+            frame[2:] = [initial["width"], initial["height"]]
+    else:
+        maximized = native.isMaximized()
+        rect = native.normalGeometry()
+        frame = [rect.x(), rect.y(), rect.width(), rect.height()]
+        if not (maximized or native.isMinimized()):
+            frame = [native.x(), native.y(), native.width(), native.height()]
+    x, y, width, height = map(round, frame)
+    return dict(x=x, y=y, width=width, height=height, maximized=maximized)
+
+
+def remember_window(window, path, initial):
+    before_fullscreen = None
+    lock = threading.Lock()
+
+    def toggle_rpc_fullscreen(exit_only=False):
+        nonlocal before_fullscreen
+        with lock:
+            if before_fullscreen is None:
+                if exit_only:
+                    return
+                before_fullscreen = window_snapshot(window.native, initial)
+                if before_fullscreen["maximized"] and sys.platform == "win32":
+                    window.restore()
+                window.toggle_fullscreen()
+            else:
+                window.toggle_fullscreen()
+                if before_fullscreen["maximized"] and sys.platform != "darwin":
+                    window.maximize()
+                before_fullscreen = None
+
+    def save():
+        try:
+            state = before_fullscreen or window_snapshot(window.native, initial)
+            with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as tmp:
+                json.dump(state, tmp)
+            os.replace(tmp.name, path)
+        except Exception:
+            logging.exception("Could not save desktop window position")
+
+    window.events.closing += save
+    window.expose(toggle_rpc_fullscreen)
+
+
 def main() -> None:
     data_dir = prepare_data_dir()
     logging.basicConfig(
@@ -69,13 +157,14 @@ def main() -> None:
     logging.info("RPCS desktop server listening on port %s; data folder %s", server.server_address[1], data_dir)
 
     try:
-        webview.create_window(
+        state_path = data_dir / "window.json"
+        initial = window_options(state_path, webview.screens)
+        window = webview.create_window(
             "RPCS - Rehearsal, Performance & Chord System",
             f"http://127.0.0.1:{server.server_address[1]}",
-            width=1440,
-            height=940,
-            min_size=(900, 620),
+            **initial,
         )
+        remember_window(window, state_path, initial)
         webview.start(debug=False)
     except Exception:
         logging.exception("RPCS desktop window failed to start")

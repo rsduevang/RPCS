@@ -133,6 +133,8 @@ A catalog is a JSON array with this structure. Author, license and source URL ar
 
 ## Native desktop master (CORE-07)
 
+The first launch opens a maximized window. RPCS remembers the last position, size and maximized state in `window.json` in the desktop data folder. Press **F11** to toggle fullscreen or **Escape** to exit it. Closing in fullscreen restores the previous window layout on the next launch.
+
 The desktop launcher opens the same local master interface in a native window and starts its local server automatically. The server listens on the computer's network interfaces so musicians on the same Wi-Fi can still join using the URL, QR code, and PIN. The app itself and all song/session data work without internet access. Allow RPCS through the operating system firewall when prompted if musician devices need to connect.
 
 For a development launch, install the desktop dependencies and start the native window:

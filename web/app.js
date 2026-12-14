@@ -1,3 +1,15 @@
+// The desktop bridge owns F11. Browsers retain their built-in shortcuts.
+window.addEventListener("keydown", event => {
+  const toggle = window.pywebview?.api?.toggle_rpc_fullscreen;
+  if (!toggle || event.defaultPrevented) return;
+  if (event.key === "F11") {
+    event.preventDefault();
+    if (!event.repeat) toggle(false);
+  } else if (event.key === "Escape" && !document.querySelector("dialog[open], [role=menu]:not([hidden])")) {
+    toggle(true);
+  }
+});
+
 const searchInput = document.querySelector("#search");
 const songList = document.querySelector("#song-list");
 const songCount = document.querySelector("#song-count");

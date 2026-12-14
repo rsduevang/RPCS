@@ -2,6 +2,12 @@
 
 All notable changes to RPCS - Rehearsal, Performance & Chord System are recorded here. Published versions are also tagged and documented with GitHub Releases. This file is served locally so it remains available on the band's Wi-Fi without internet access.
 
+## [0.4.1] - 2026-12-14
+
+### Changed
+- The native master starts maximized on first launch. It remembers the window position, size and maximized state between sessions.
+- Press F11 to toggle fullscreen or Escape to leave it. Closing in fullscreen preserves the previous window layout.
+
 ## [0.4.0] - 2026-12-14
 
 ### Changed
