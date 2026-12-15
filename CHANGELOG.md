@@ -5,7 +5,7 @@ All notable changes to RPCS - Rehearsal, Performance & Chord System are recorded
 ## [0.5.0-dev] - Unreleased
 
 ### Fixed
-- Musician display preview renders the selected role directly from the song draft, including Root note mode for major, minor and slash chords.
+- Musician display preview renders the selected role directly from the song draft. Root note mode keeps the minor marker, removes extensions and uses the bass note on slash chords.
 - The “What's new” button now uses the selected language on the master, preview and musician screen.
 
 ## [0.4.1] - 2026-12-14

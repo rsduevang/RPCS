@@ -727,8 +727,12 @@ function rolePreviewText(text, role) {
   if (role.offset) text = transposeSourceText(text, role.offset);
   if (role.display !== "bass") return text;
   return text.replace(/\[([^\]\n]+)\]/g, (token, chord) => {
-    const notes = chord.trim().match(/^([A-G][#b♯♭]?)(?:(?:maj|min|dim|aug|sus|add|omit|no|alt|m|M|dom|Δ|ø|°|[0-9+#b()/-]))*(?:\/([A-G][#b♯♭]?))?$/);
-    return notes ? `[${notes[2] || notes[1]}]` : token;
+    const symbol = chord.trim();
+    const notes = symbol.match(/^([A-G][#b♯♭]?)(?:(?:maj|min|dim|aug|sus|add|omit|no|alt|m|M|dom|Δ|ø|°|[0-9+#b()/-]))*(?:\/([A-G][#b♯♭]?))?$/);
+    if (!notes) return token;
+    if (notes[2]) return `[${notes[2]}]`;
+    const minor = /^m(?!aj)/.test(symbol.slice(notes[1].length));
+    return `[${notes[1]}${minor ? "m" : ""}]`;
   });
 }
 
