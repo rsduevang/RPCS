@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import base64
+import band_transfer
 import connections
 import json
 import os
+import private_remote
 import re
 import io
 import ipaddress
 import secrets
+import shutil
 import socket
 import sys
 import tempfile
@@ -45,6 +48,7 @@ METADATA_PATTERN = re.compile(
 STATIC_FILES = {
     "/static/stage.js": ("stage.js", "text/javascript; charset=utf-8"),
     "/static/stage.css": ("stage.css", "text/css; charset=utf-8"),
+    "/static/chart-cache.js": ("chart-cache.js", "text/javascript; charset=utf-8"),
     "/static/presence.js": ("presence.js", "text/javascript; charset=utf-8"),
     "/static/app.css": ("app.css", "text/css; charset=utf-8"),
     "/static/app.js": ("app.js", "text/javascript; charset=utf-8"),
@@ -405,6 +409,26 @@ def reset_transposition_for_song(state: dict[str, object], song_id: object) -> N
     state["transpose_song_id"] = song_id if isinstance(song_id, str) else None
 
 
+def display_chart_cache(state, member_id, current):
+    """Cache the active list without copying anyone's private notes."""
+    if state["view"]["mode"] == "rehearsal":
+        ids = state["rehearsal"]["song_ids"]
+    else:
+        active = next((item for item in state["setlists"] if item.get("id") == state["active_setlist_id"]), {})
+        ids = active.get("song_ids", [])
+    charts = {}
+    if current:
+        charts[current["id"]] = current
+    for song_id in ids:
+        if song_id in charts:
+            continue
+        record = read_song(song_id)
+        if record:
+            text, metadata = record
+            charts[song_id] = member_chart(state, member_id, {"id": song_id, "text": text, **metadata})
+    return list(charts.values())
+
+
 def active_song_id(state: dict[str, object]) -> object:
     return state["rehearsal"].get("current_song_id") if state["view"]["mode"] == "rehearsal" else state.get("current_song_id")
 
@@ -672,6 +696,135 @@ def save_state(state: dict[str, object]) -> None:
             os.unlink(temp_name)
 
 
+def band_snapshot(state):
+    songs = {entry["id"]: read_song(entry["id"])[0] for entry in list_songs()}
+    note_fields = ("id", "participant_id", "visibility", "created_by", "name", "instrument",
+                   "song_id", "song_title", "location", "note", "created_at", "updated_at", "kept_at")
+    notes = {
+        note["id"]: {field: note[field] for field in note_fields if field in note}
+        for note in state["rehearsal"]["kept"] if note.get("id")
+    }
+    return {
+        "songs": songs,
+        "setlists": {item["id"]: item for item in state["setlists"]},
+        "notes": notes,
+        "settings": {key: value for key, value in {
+            "band": state["band"], "lighting": state["lighting_mode"], "rehearsal": state["rehearsal"]["song_ids"],
+            "active_setlist": state["active_setlist_id"], "current_song": state["current_song_id"],
+            "rehearsal_song": state["rehearsal"]["current_song_id"],
+        }.items() if value is not None},
+    }
+
+
+def scoped_snapshot(snapshot, member_id, include_private, *, delta=False):
+    result = {key: dict(items) for key, items in snapshot.items()}
+    result["notes"] = {
+        key: note for key, note in snapshot["notes"].items()
+        if (note["visibility"] == "public" and not (member_id and delta)) or (
+            include_private and note["visibility"] == "private" and
+            (not member_id or note["participant_id"] == member_id))
+    }
+    if member_id:
+        band = snapshot["settings"]["band"]
+        member = next((person for person in band["members"] if person["id"] == member_id), None)
+        if member is None:
+            raise SongError("Choose a musician configured in Settings.")
+        if delta:
+            result["settings"] = {}
+            result["setlists"] = {}
+        else:
+            result["settings"]["band"] = {
+                **band, "members": [member],
+                "roles": [role for role in band["roles"] if role["name"] == member["instrument"]],
+            }
+    return result
+
+
+def transfer_archive(payload, snapshot):
+    kind = payload.get("kind")
+    band_transfer.require(kind in ("backup", "changes", "home"), "Choose a transfer type.")
+    base_file = payload.get("baseline")
+    base = band_transfer.open_archive(base_file, validate_song) if base_file is not None else None
+    member = base["member_id"] if base else payload.get("member_id", "")
+    band_transfer.require(isinstance(member, str) and (not member or band_transfer.valid_key(member)))
+    band_transfer.require(kind != "home" or bool(member), "Choose a musician for the home copy.")
+    band_transfer.require(kind != "backup" or not member)
+    if base:
+        band_transfer.require(kind == "changes" and base["kind"] in ("backup", "home"),
+                              "Use a backup or home copy as the changes baseline.")
+    private = payload.get("include_private") is True
+    current = scoped_snapshot(snapshot, member, private, delta=kind == "changes")
+    if kind == "changes":
+        previous = scoped_snapshot(base["content"], member, private, delta=True) if base else None
+        current = band_transfer.changes_between(current, previous)
+    archive = band_transfer.make_archive(kind, current, member)
+    band_transfer.open_archive(archive, validate_song)
+    return archive
+
+
+def apply_band_snapshot(snapshot, state, *, restore=False):
+    songs, settings = snapshot["songs"], snapshot["settings"]
+    lists = list(snapshot["setlists"].values())
+    band = settings.get("band", {"name": "", "language": "en", "members": [], "roles": []})
+    for chart_list in [*(item["song_ids"] for item in lists), settings.get("rehearsal", [])]:
+        band_transfer.require(all(song in songs for song in chart_list), "A set list refers to a missing song. Apply that song too.")
+    notes = list(snapshot["notes"].values())
+    band_transfer.require(all(note["song_id"] in songs for note in notes), "A note refers to a missing song. Apply that song too.")
+    rehearsal = state["rehearsal"]
+    if restore:
+        state["devices"] = {}
+        rehearsal.update(active=False, pin=None, participants=[], pending=[])
+    else:
+        members = {member["id"]: member for member in band["members"]}
+        rehearsal["participants"] = [
+            {**person, **members[person["id"]]} for person in rehearsal["participants"] if person.get("id") in members
+        ]
+    rehearsal["song_ids"] = settings.get("rehearsal", [])
+    rehearsal["current_song_id"] = settings.get("rehearsal_song") if settings.get("rehearsal_song") in songs else None
+    rehearsal["kept"] = notes
+    active = next((item for item in lists if item["id"] == settings.get("active_setlist")), lists[0] if lists else None)
+    ids = active["song_ids"] if active else []
+    current = settings.get("current_song")
+    state.update(band=band, setlists=lists, active_setlist_id=active["id"] if active else None,
+                 current_song_id=current if current in ids else ids[0] if ids else None,
+                 lighting_mode=settings.get("lighting", "auto"), jump=None,
+                 transpose_song_id=None, transpose_semitones=0, revision=state["revision"] + 1)
+
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    temp = Path(tempfile.mkdtemp(prefix=".rpcs-import-", dir=DATA_DIR))
+    staged = temp / "new-songs"
+    original = temp / "previous-songs"
+    keep_original = False
+    try:
+        if SONGS_DIR.is_dir():
+            shutil.copytree(SONGS_DIR, staged)
+        else:
+            staged.mkdir()
+        for path in staged.glob("*.pro"):
+            if ID_PATTERN.fullmatch(path.stem) and path.stem not in songs:
+                path.unlink()
+        for song_id, text in songs.items():
+            (staged / song_path(song_id).name).write_text(text, encoding="utf-8", newline="\n")
+        if SONGS_DIR.exists():
+            os.replace(SONGS_DIR, original)
+            keep_original = True
+        try:
+            os.replace(staged, SONGS_DIR)
+            save_state(state)
+        except OSError:
+            if SONGS_DIR.exists():
+                os.replace(SONGS_DIR, staged)
+            if original.exists():
+                os.replace(original, SONGS_DIR)
+            keep_original = False
+            raise
+        keep_original = False
+    finally:
+        # If both the write and rollback fail, leave the original files available.
+        if not keep_original:
+            shutil.rmtree(temp, ignore_errors=True)
+
+
 def ambient_light_lux() -> float | None:
     configured = os.environ.get("RPCS_LIGHT_SENSOR_PATH")
     candidates = [Path(configured)] if configured else list(Path("/sys/bus/iio/devices").glob("iio:device*/in_illuminance_input"))
@@ -840,12 +993,12 @@ class RPCSHandler(BaseHTTPRequestHandler):
         data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_bytes(status, "application/json; charset=utf-8", data)
 
-    def read_json(self) -> dict[str, object]:
+    def read_json(self, max_bytes=MAX_SONG_BYTES + 1024) -> dict[str, object]:
         try:
             length = int(self.headers.get("Content-Length", "0"))
         except ValueError as exc:
             raise SongError("Invalid request length.") from exc
-        if length < 1 or length > MAX_SONG_BYTES + 1024:
+        if length < 1 or length > max_bytes:
             raise SongError("Request body is empty or too large.")
         try:
             payload = json.loads(self.rfile.read(length).decode("utf-8"))
@@ -929,6 +1082,8 @@ class RPCSHandler(BaseHTTPRequestHandler):
                 # Public leader notes reach every screen; private notes need a member session token.
                 state["notes"] = notes_for_member(note_state, assigned_member_id, (state.get("song") or {}).get("id"))
                 state["song"] = member_chart(note_state, member_id, state["song"])
+                if screen_id and (query.get("cache") == ["1"] or query.get("cache_revision", [None])[0] != str(state["revision"])):
+                    state["cached_charts"] = display_chart_cache(note_state, assigned_member_id, state["song"])
             self.send_json(200, state)
             return
         if path == "/api/settings":
@@ -1012,6 +1167,21 @@ class RPCSHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         request = urlsplit(self.path)
+        if request.path == "/api/transfer/private":
+            # Private remote access is requested interactively on the home computer only.
+            if not ipaddress.ip_address(self.client_address[0]).is_loopback or self.headers.get("X-RPCS-Transfer") != "1":
+                self.send_json(403, {"error": "Use private transfer on the home computer."})
+                return
+            try:
+                result = private_remote.remote_action(self.read_json(band_transfer.MAX_BYTES), validate_song)
+                self.send_json(200, result)
+            except urllib.error.HTTPError as exc:
+                self.send_json(502, {"error": f"GitHub could not complete the transfer (HTTP {exc.code})."})
+            except OSError:
+                self.send_json(502, {"error": "Could not reach GitHub."})
+            except (ValueError, RecursionError) as exc:
+                self.send_json(400, {"error": str(exc)})
+            return
         if request.path == "/api/import-lyrics":
             # Never hold the performance state lock during an online search.
             if not ipaddress.ip_address(self.client_address[0]).is_loopback or self.headers.get("X-RPCS-Home") != "search":
@@ -1043,6 +1213,9 @@ class RPCSHandler(BaseHTTPRequestHandler):
             self.post_action(request)
 
     def post_action(self, request):
+        if request.path in ("/api/transfer/export", "/api/transfer/preview", "/api/transfer/apply"):
+            self.transfer_action(request.path)
+            return
         if request.path == "/api/control":
             try:
                 payload = self.read_json()
@@ -1266,10 +1439,12 @@ class RPCSHandler(BaseHTTPRequestHandler):
                     self.send_json(200, {
                         "token": participant["token"], "mode": state["view"]["mode"],
                         "participant": {k: participant.get(k) for k in ("id", "name", "instrument", "sings")},
-                        "song": current_song, "language": state["band"]["language"],
+                        "song": current_song, "language": state["band"]["language"], "revision": state["revision"],
                         "lighting_palette": lighting_palette(state["lighting_mode"], ambient_light_lux()),
                         "jump": state.get("jump"),
                         "notes": notes_for_member(state, participant["id"], (current_song or {}).get("id")),
+                        **({"cached_charts": display_chart_cache(state, participant["id"], current_song)}
+                           if payload.get("cache") is True or payload.get("cache_revision") != state["revision"] else {}),
                     })
                     return
                 if action in ("start", "stop", "leave", "add-song", "select-song", "move-up", "move-down", "remove-song"):
@@ -1561,6 +1736,61 @@ class RPCSHandler(BaseHTTPRequestHandler):
             return
         self.send_json(201, {"id": song_id, "text": text, **metadata})
 
+    def transfer_action(self, path):
+        if self.headers.get("X-RPCS-Transfer") != "1":
+            self.send_json(403, {"error": "Open the transfer tools from RPCS Settings."})
+            return
+        try:
+            payload = self.read_json(band_transfer.MAX_BYTES)
+            state = load_state()
+            snapshot = band_snapshot(state)
+            if path == "/api/transfer/export":
+                archive = transfer_archive(payload, snapshot)
+                band_transfer.require(len(band_transfer.canonical(archive)) <= band_transfer.MAX_BYTES - 4096,
+                                      "The archive is too large.")
+                self.send_json(200, {"archive": archive})
+                return
+            archive = band_transfer.open_archive(payload.get("archive"), validate_song)
+            stamp = band_transfer.digest([payload["archive"]["sha256"], snapshot])
+            rows = band_transfer.planned_changes(snapshot, archive)
+            if path == "/api/transfer/preview":
+                self.send_json(200, {"created": archive["created"], "kind": archive["kind"],
+                                     "member_id": archive["member_id"], "stamp": stamp, "rows": rows,
+                                     "counts": {group: len(archive["content"][group]) for group in band_transfer.COLLECTIONS}})
+                return
+            if stamp != payload.get("stamp"):
+                self.send_json(409, {"error": "The library changed. Review the archive again before applying it."})
+                return
+            restore = archive["kind"] in ("backup", "home")
+            if restore:
+                band_transfer.require(payload.get("confirmed") is True, "Confirm the replacement before restoring.")
+                snapshot = archive["content"]
+            else:
+                chosen = payload.get("selected")
+                band_transfer.require(isinstance(chosen, list) and all(isinstance(item, str) for item in chosen))
+                chosen = set(chosen)
+                band_transfer.require(bool(chosen), "Choose changes to apply.")
+                available = {f"{row['group']}/{row['key']}": row for row in rows}
+                band_transfer.require(chosen <= available.keys(), "Review the archive again before applying it.")
+                for item in chosen:
+                    row = available[item]
+                    group, key, incoming = row["group"], row["key"], row["incoming"]
+                    if archive["member_id"] and group == "notes":
+                        for note in (row["local"], incoming):
+                            band_transfer.require(note is None or note["participant_id"] == archive["member_id"],
+                                                  "A home archive can only change its musician’s private notes.")
+                    if incoming is None:
+                        snapshot[group].pop(key, None)
+                    else:
+                        snapshot[group][key] = incoming
+            apply_band_snapshot(snapshot, state, restore=restore)
+            self.send_json(200, {"applied": True})
+        except (ValueError, RecursionError, UnicodeError) as exc:
+            self.send_json(400, {"error": str(exc) if isinstance(exc, SongError) or type(exc) is ValueError
+                                 else "This archive contains invalid band data."})
+        except OSError:
+            self.send_json(500, {"error": "RPCS could not write the library. Check free space and try again."})
+
     def do_PUT(self) -> None:
         if not self.local_master():
             return
@@ -1584,8 +1814,8 @@ class RPCSHandler(BaseHTTPRequestHandler):
             state = load_state()
             if (state.get("jump") or {}).get("song_id") == song_id:
                 state["jump"] = None
-                state["revision"] += 1
-                save_state(state)
+            state["revision"] += 1
+            save_state(state)
         except SongError as exc:
             self.send_json(400, {"error": str(exc)})
             return

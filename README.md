@@ -105,6 +105,24 @@ For an offline Raspberry Pi, install the package in `requirements.txt` before ta
 
 Fresh desktop and server installations start with [The Last Bus Home](examples/the-last-bus-home.pro), an original RPCS sample in G. Open **Songs → Browse library** to find it. For a short guide to role previews, section jumps, display options and notes, open **Import → Try the demo**. Choose **Import → Demo song** to open a fresh draft, then save it if you want to add it back. A deleted sample stays deleted across restarts, and upgrades preserve existing libraries.
 
+### Backup, USB transfer and home rehearsal
+
+Open **Settings → Backup and USB transfer**. All archive creation and review work over the local RPCS server without internet.
+
+- **Full backup** saves charts, set lists, profiles and band settings. Enable **Include private musician notes** for a complete copy of the notes. Review the date and changes before restoring. Restore starts a new session and screens need to pair again. Keep a separate backup before restoring onto a working master.
+- **Changes only** compares the current library with the original backup or home copy you select as a baseline. With no baseline, existing records with different content appear as conflicts. Review both values, leave a conflict unchecked to keep your local copy, or check it to apply the incoming change. Deletions require selection. If both versions contain useful edits to the same chart, use the displayed text to combine them in the song editor.
+- **Home copy for one musician** includes the song library, that musician's profile and role, public notes, and optionally only that musician's private notes. Restore the home copy into the musician’s own RPCS installation and keep the original file. Start a rehearsal, open the join link in a browser on the same computer, select the profile, and rehearse or edit private notes. Use Songs to add charts or optionally combine MIDI chord suggestions with LRCLIB lyrics on the internet-connected computer.
+
+After rehearsing at home, export **Changes only** using the original home file as the baseline. Enable private notes if the changes should include them. Copy the resulting `.rpcs` file to USB, open it in **Review an archive** on the offline master, and apply the chosen changes. For the reverse direction, export on the master, then open the file from USB on the home computer. RPCS checks a SHA-256 checksum for transfer errors. Only import archives received from people you trust, since that checksum does not authenticate the sender.
+
+To share archives over the internet, create a private GitHub repository with an initial commit. Give access only to the intended recipients. Use a separate private repository per musician when sharing their notes. On an internet-connected home computer, open **Private GitHub transfer**, enter `owner/repository`, and use a fine-grained GitHub token limited to that repository. Give it **Contents: read** to list or download files and **Contents: read and write** if it needs to upload. Select the local `.rpcs` file in **Review an archive** before uploading it. Downloads remain files for USB or local review. Uploads create new files so existing remote archives stay available. See [GitHub's repository contents permissions](https://docs.github.com/en/rest/repos/contents?apiVersion=2022-11-28).
+
+RPCS checks that the repository is private before transferring, and uses the token only for the requested operation. Closing the private transfer panel clears the token from the page. Revoke the token and remove the user's repository access to disable future remote access. Archives are readable files. Review who can access the repository and keep existing copies private.
+
+### Wi-Fi interruptions
+
+Keep the musician screen open. While it reconnects, it retains the current chart and offers **Offline charts** for browsing the cached set list or rehearsal list. The screen resumes following the master when Wi-Fi returns. The additional charts are held in memory while the page is open.
+
 Press `Ctrl+C` in the terminal to stop the server.
 
 The displayed development version is read from `VERSION`. Add dated release entries to `CHANGELOG.md`; create a GitHub Release when publishing a version.

@@ -14,6 +14,11 @@ let screenPreferences = { format: "stacked", lighting: "follow", memberId: "", f
 let rehearsalToken = "";
 let editingPrivateNoteId = "";
 let lastPrivateNotesKey = "";
+const offlineCharts = ChartCache(document.querySelector("#offline-charts"), song => {
+  currentSongText = song.text;
+  lastRevision = -1;
+  renderChart(song.text, screenPreferences.format, []);
+});
 
 const screenId = decodeURIComponent(location.pathname.split("/").filter(Boolean).slice(1).join("/") || "Local screen");
 document.querySelector("#screen-identity").textContent = screenId;
@@ -76,6 +81,7 @@ function saveScreenPreferences() {
   };
   try { localStorage.setItem(preferenceKey, JSON.stringify(screenPreferences)); } catch { /* Keep current in-memory choices. */ }
   if (previousMemberId !== screenPreferences.memberId) {
+    offlineCharts.clear();
     currentNotes = [];
     lastNotesKey = "";
     lastPrivateNotesKey = "";
@@ -520,11 +526,19 @@ try {
   localStorage.setItem(name, deviceKey);
 } catch { /* Without browser storage only the PIN session is available. */ }
 let pairedId = "";
+let pollPending = false;
 async function pollMaster() {
+  if (pollPending) return;
+  pollPending = true;
   try {
-    const response = await fetch(`/api/live?screen_id=${encodeURIComponent(screenId)}&member_id=${encodeURIComponent(screenPreferences.memberId)}`, { cache: "no-store", headers: {"X-RPCS-Session": memberNoteToken(), "X-RPCS-Device": deviceKey} });
+    const response = await fetch(`/api/live?screen_id=${encodeURIComponent(screenId)}&member_id=${encodeURIComponent(screenPreferences.memberId)}&cache=${offlineCharts.shouldRefresh() ? "1" : "0"}&cache_revision=${offlineCharts.revision()}`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout?.(3500),
+      headers: {"X-RPCS-Session": memberNoteToken(), "X-RPCS-Device": deviceKey},
+    });
     if (!response.ok) throw new Error("Master is unavailable");
     const data = await response.json();
+    offlineCharts.online(data);
     window.RPCS?.setLanguage(data.language);
     document.querySelector("#screen-band-name").textContent = data.band_name || "Band setup";
     connectionStatus.dataset.state = "online";
@@ -575,8 +589,11 @@ async function pollMaster() {
     }
     Stage.follow(chart, data);
   } catch {
+    offlineCharts.offline();
     connectionStatus.dataset.state = "offline";
     connectionStatus.textContent = "Reconnecting…";
+  } finally {
+    pollPending = false;
   }
 }
 

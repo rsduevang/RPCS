@@ -12,6 +12,7 @@
     <script src="/static/stage.js" defer></script>
     <script src="/static/presence.js" defer></script>
     <script src="/static/i18n.js" defer></script>
+    <script src="/static/chart-cache.js" defer></script>
     <script src="/static/rehearsal.js" defer></script>
   </head>
   <body class="rehearsal-page">
@@ -51,6 +52,7 @@
             <label>Space between lyric lines<select id="member-line-spacing"><option value="">Default</option><option value="0">0 px</option><option value="4">4 px</option><option value="8">8 px</option><option value="10">10 px</option><option value="14">14 px</option><option value="18">18 px</option><option value="24">24 px</option></select></label>
           </div>
         </details>
+        <label class="offline-chart-picker" hidden>Offline charts <select id="offline-charts" aria-label="Offline charts"></select></label>
         <article id="rehearsal-chart" class="chart-preview" aria-live="polite">
           <div class="empty-preview">Waiting for the master to select a song…</div>
         </article>
