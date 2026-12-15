@@ -129,6 +129,7 @@ function setLocalizedSectionLabel(element, section) {
 const SOURCE_PITCH_VALUES = { C: 0, "B#": 0, "C#": 1, Db: 1, D: 2, "D#": 3, Eb: 3, E: 4, Fb: 4, "E#": 5, F: 5, "F#": 6, Gb: 6, G: 7, "G#": 8, Ab: 8, A: 9, "A#": 10, Bb: 10, B: 11, Cb: 11 };
 const SOURCE_SHARP_PITCHES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
 const SOURCE_FLAT_PITCHES = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"];
+const FLAT_KEYS = new Set(["F", "Bb", "Eb", "Ab", "Db", "Gb", "Cb", "Dm", "Gm", "Cm", "Fm", "Bbm", "Ebm", "Abm"]);
 
 function transposeSourceChord(token, semitones, preferFlats) {
   const match = token.trim().match(/^([A-G])([#b]?)([^/]*)(?:\/([A-G])([#b]?))?$/i);
@@ -143,8 +144,8 @@ function transposeSourceChord(token, semitones, preferFlats) {
 }
 
 function transposeSourceText(text, semitones) {
-  const key = parseMetadata(text).key;
-  const preferFlats = /b/.test(key) || /\[[A-G]b[^\]]*\]/i.test(text);
+  const key = (parseMetadata(text).key || "").replace(" major", "").replace(" minor", "m");
+  const preferFlats = FLAT_KEYS.has(key) || key.includes("b") || /\[[A-G]b[^\]]*\]/.test(text);
   const transpose = (value) => transposeSourceChord(value, semitones, preferFlats);
   return text
     .replace(/(\{\s*key\s*:\s*)([^}]*)(\})/gi, (_match, before, value, after) => `${before}${transpose(value.trim())}${after}`)
@@ -721,22 +722,28 @@ function renderTransposeControls(data) {
   }
 }
 
-let previewSequence = 0;
 document.querySelector("#preview-role").addEventListener("change", syncSlavePreview);
-async function syncSlavePreview() {
-  const seq = ++previewSequence;
-  const role = document.querySelector("#preview-role").value;
-  if (role && slavePreviewDialog.open) {
-    try {
-      const song = await control("preview", { role, text: chordproInput.value });
-      if (seq !== previewSequence) return;
-      renderChartInto(slaveChartPreview, song.text, "");
-      showChartNotes(slaveChartPreview, activeSongId);
-      return;
-    } catch (error) {
-      if (seq === previewSequence) slaveChartPreview.textContent = error.message;
-      return;
-    }
+function rolePreviewText(text, role) {
+  if (role.offset) text = transposeSourceText(text, role.offset);
+  if (role.display !== "bass") return text;
+  return text.replace(/\[([^\]\n]+)\]/g, (token, chord) => {
+    const symbol = chord.trim();
+    const notes = symbol.match(/^([A-G][#b♯♭]?)(?:(?:maj|min|dim|aug|sus|add|omit|no|alt|m|M|dom|Δ|ø|°|[0-9+#b()/-]))*(?:\/([A-G][#b♯♭]?))?$/);
+    if (!notes) return token;
+    if (notes[2]) return `[${notes[2]}]`;
+    const minor = /^m(?!aj)/.test(symbol.slice(notes[1].length));
+    return `[${notes[1]}${minor ? "m" : ""}]`;
+  });
+}
+
+function syncSlavePreview() {
+  if (!slavePreviewDialog.open) return;
+  const selected = document.querySelector("#preview-role").value;
+  const role = bandSettings?.roles?.find(item => item.name === selected);
+  if (role) {
+    renderChartInto(slaveChartPreview, rolePreviewText(chordproInput.value, role), "");
+    showChartNotes(slaveChartPreview, activeSongId);
+    return;
   }
   slaveChartPreview.replaceChildren(...Array.from(preview.childNodes, (node) => node.cloneNode(true)));
   slaveChartPreview.querySelectorAll('[data-private="true"], .gap-note-button').forEach(node => node.remove());
@@ -1143,7 +1150,9 @@ document.querySelector("#add-role").addEventListener("click", () => {
 
 function renderRoles() {
   const rolePreview = document.querySelector("#preview-role");
+  const selected = rolePreview.value;
   rolePreview.replaceChildren(new Option("Full chords", ""), ...(bandSettings.roles || []).map(role => new Option(role.name, role.name)));
+  if ([...rolePreview.options].some(option => option.value === selected)) rolePreview.value = selected;
   roleList.replaceChildren();
   const roles = [...(bandSettings.roles || [])];
   for (const {instrument} of bandSettings.members) {

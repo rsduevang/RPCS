@@ -59,7 +59,7 @@
             <button id="songs-browse" class="button button-quiet songs-only-action" type="button" data-i18n="Browse library">Browse library</button>
             <button id="songs-import" class="button button-quiet songs-only-action" type="button" aria-haspopup="dialog">Import</button>
             <button id="songs-new" class="button button-primary songs-only-action" type="button">＋ <span data-i18n="New song">New song</span></button>
-            <button id="open-changelog" class="button button-quiet" type="button">What’s new</button>
+            <button id="open-changelog" class="button button-quiet" type="button" data-i18n="What's new">What's new</button>
           </div>
           <label class="mode-control"><span>Mode</span><select id="master-mode-select" aria-label="Mode"><option value="live">Live</option><option value="rehearsal">Rehearsal</option><option value="songs">Songs</option><option value="setlists">Setlists</option><option value="connect">Connect</option><option value="settings">Settings</option></select></label>
         </header>
@@ -306,7 +306,7 @@
             </section>
             <section id="roles" hidden>
               <h3>Roles</h3>
-              <p>Root note shows the chord root, or the note after the slash for slash chords. Semitones shift the chart for this role.</p>
+              <p>Root note keeps the minor marker and removes extensions. For slash chords, it shows the note after the slash. Semitones shift the chart for this role.</p>
           <div id="role-list"></div>
           <button type="button" class="button button-quiet" id="add-role">＋ Add role</button>
         <template id="role-template">
@@ -445,7 +445,7 @@
         </div>
         <div class="dialog-actions">
           <span id="slave-version" class="version-badge">v0.1.0-dev</span>
-          <button id="slave-open-changelog" class="button button-quiet" type="button">What’s new</button>
+          <button id="slave-open-changelog" class="button button-quiet" type="button" data-i18n="What's new">What's new</button>
           <label>Role <select id="preview-role"><option value="">Full chords</option></select></label>
           <button id="close-slave-preview" class="button button-quiet" type="button">Close preview</button>
         </div>
@@ -457,7 +457,7 @@
       <header class="dialog-header">
         <div>
           <p class="eyebrow">RPCS release history</p>
-          <h2 id="changelog-title">What’s new</h2>
+          <h2 id="changelog-title" data-i18n="What's new">What's new</h2>
         </div>
         <button id="close-changelog" class="button button-quiet" type="button">Close</button>
       </header>

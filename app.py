@@ -387,7 +387,13 @@ def role_chart(state, instrument, song):
         def bass(match):
             chord = match[1].strip()
             root = re.fullmatch(r"([A-G][#b♯♭]?)(?:(?:maj|min|dim|aug|sus|add|omit|no|alt|m|M|dom|Δ|ø|°|[0-9+#b()/-]))*(?:/([A-G][#b♯♭]?))?", chord)
-            return f"[{root[2] or root[1]}]" if root else match[0]
+            if not root:
+                return match[0]
+            if root[2]:
+                return f"[{root[2]}]"
+            quality = chord[len(root[1]):]
+            minor = quality.startswith("m") and not quality.startswith("maj")
+            return f"[{root[1]}{'m' if minor else ''}]"
         result["text"] = re.sub(r"\[([^\]\n]+)\]", bass, result["text"])
     return result
 

@@ -102,7 +102,7 @@
     "Settings": "Indstillinger",
     "Add members in Settings → Musicians.": "Tilføj medlemmer under Indstillinger → Musikere.",
     "Default settings": "Standardindstillinger",
-    "Root note shows the chord root, or the note after the slash for slash chords. Semitones shift the chart for this role.": "Grundtone viser akkordens grundtone eller tonen efter skråstregen i skråstregsakkorder. Halvtoner transponerer sangen for denne rolle.",
+    "Root note keeps the minor marker and removes extensions. For slash chords, it shows the note after the slash. Semitones shift the chart for this role.": "Grundtone bevarer m for mol og fjerner udvidelser. Ved skråstregsakkorder vises tonen efter skråstregen. Halvtoner transponerer sangen for denne rolle.",
     "Role name": "Rollenavn",
     "＋ Add role": "＋ Tilføj rolle",
     "Choose a role": "Vælg en rolle",
