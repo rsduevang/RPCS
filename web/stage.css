@@ -13,3 +13,46 @@
 #cue-fields label { display: grid; gap: 5px; font-size: 13px; }
 #cue-dialog p { margin: 18px 0; font-size: 13px; color: var(--quiet); }
 #cue-dialog .dialog-actions { justify-content: flex-end; }
+
+:root[data-lighting="bright-room"] {
+  color-scheme: light;
+  --page: #efede6;
+  --panel: #f7f5ee;
+  --panel-raised: #e3e7ed;
+  --line: #a4aeb9;
+  --text: #202b38;
+  --muted: #465467;
+  --quiet: #526174;
+  --blue: #265789;
+  --blue-dark: #dce8f4;
+  --orange: #84461b;
+}
+
+[data-lighting="bright-room"] :is(.library-panel, .screen-toolbar, .section-tag-menu, .connect-panel, .join-panel, .note-entry, dialog) {
+  background: var(--panel);
+  border-color: var(--line);
+}
+[data-lighting="bright-room"] :is(.rehearsal-page, input:not([type="checkbox"]), select, textarea, #chordpro) {
+  background: var(--page);
+  border-color: var(--line);
+  color: var(--text);
+}
+[data-lighting="bright-room"] :is(button:not(.button-primary):not(.join-button), .song-icon, .meta-chip, .my-note-card) {
+  background: var(--panel-raised);
+  border-color: var(--line);
+  color: var(--text);
+}
+[data-lighting="bright-room"] :is(.button-primary, .join-button, .stage-arm[aria-pressed="true"]) {
+  background: var(--blue);
+  color: var(--panel);
+}
+[data-lighting="bright-room"] :is(.button-primary, .join-button):hover:not(:disabled) { background: #204875; }
+[data-lighting="bright-room"] :is(.song-button[aria-current="true"], .settings-nav button[aria-pressed="true"]) { background: var(--blue-dark); border-color: var(--blue); }
+[data-lighting="bright-room"] :is(.button-danger, .note-delete-button) { color: #842737; }
+[data-lighting="bright-room"] :is(.chart-leader-note, .rehearsal-pin, .join-panel h1, .participant-heading h1,
+  .note-entry h2, .my-notes-heading, .my-note-card strong, .my-note-card p, .empty-preview p) { color: var(--text); }
+[data-lighting="bright-room"] :is(.chart-comment, .chart-artist, .empty-preview, .empty-preview span:last-child,
+  .intro, .note-entry > p, #join-form label, .member-display-controls label, .song-status, .eyebrow) { color: var(--muted); }
+[data-lighting="bright-room"] :is(.music-symbol, .private-note-item strong, .my-note-location,
+  .member-display-settings summary, .my-note-status, .connection-status[data-state="online"], code) { color: var(--blue); }
+[data-lighting="bright-room"] :is(.message, .stage-controls output, .connection-status[data-state="offline"]) { color: var(--orange); }

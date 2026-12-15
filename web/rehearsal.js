@@ -22,6 +22,8 @@ let currentNotesKey = "";
 let bandMembers = [];
 let editingNoteId = "";
 let currentMemberId = "";
+let masterPalette = "stage-dark";
+const memberLighting = document.querySelector("#member-lighting");
 const qrPin = new URLSearchParams(location.search).get("pin") || "";
 
 if (/^\d{6}$/.test(qrPin)) joinForm.elements.pin.value = qrPin;
@@ -112,20 +114,28 @@ function loadMemberDisplayPreferences(memberId) {
   const lineSpacing = ["0", "4", "8", "10", "14", "18", "24"].includes(String(preferences.lineSpacing ?? "")) ? String(preferences.lineSpacing) : "";
   document.querySelector("#member-font-size").value = fontSize;
   document.querySelector("#member-line-spacing").value = lineSpacing;
+  memberLighting.value = ["stage-dark", "bright-room"].includes(preferences.lighting) ? preferences.lighting : "follow";
   applyMemberDisplayPreferences(fontSize, lineSpacing);
 }
 
 function applyMemberDisplayPreferences(fontSize = document.querySelector("#member-font-size").value, lineSpacing = document.querySelector("#member-line-spacing").value) {
+  const palette = memberLighting.value === "follow" ? masterPalette : memberLighting.value;
+  document.documentElement.dataset.lighting = palette;
+  chart.dataset.lighting = palette;
   if (fontSize) chart.style.setProperty("--screen-font-size", `${fontSize}px`);
   else chart.style.removeProperty("--screen-font-size");
   if (lineSpacing) chart.style.setProperty("--screen-line-spacing", `${lineSpacing}px`);
   else chart.style.removeProperty("--screen-line-spacing");
 }
 
-for (const selector of ["#member-font-size", "#member-line-spacing"]) {
+for (const selector of ["#member-font-size", "#member-line-spacing", "#member-lighting"]) {
   document.querySelector(selector).addEventListener("change", () => {
     if (!currentMemberId) return;
-    const preferences = { fontSize: document.querySelector("#member-font-size").value, lineSpacing: document.querySelector("#member-line-spacing").value };
+    const preferences = {
+      fontSize: document.querySelector("#member-font-size").value,
+      lineSpacing: document.querySelector("#member-line-spacing").value,
+      lighting: memberLighting.value,
+    };
     try { localStorage.setItem(`rpcs.memberDisplay.${currentMemberId}`, JSON.stringify(preferences)); } catch { /* Current settings remain active until this page is closed. */ }
     applyMemberDisplayPreferences(preferences.fontSize, preferences.lineSpacing);
   });
@@ -384,6 +394,7 @@ async function refreshSession() {
     const data = await request("state", { token });
     if (token !== requestedToken) return;
     window.RPCS?.setLanguage(data.language);
+    masterPalette = data.lighting_palette || "stage-dark";
     liveMode = data.mode !== "rehearsal";
     document.body.classList.toggle("live-join-page", liveMode);
     noteEntry.hidden = liveMode;
@@ -391,6 +402,7 @@ async function refreshSession() {
     const modeTitle = data.mode[0].toUpperCase() + data.mode.slice(1);
     document.querySelector(".screen-identity").textContent = window.RPCS?.t(modeTitle) || modeTitle;
     showSession(data.participant);
+    applyMemberDisplayPreferences();
     const notes = (data.notes || []).filter((note) => note.song_id === data.song?.id);
     const notesKey = JSON.stringify(notes.map((note) => [note.id, note.location, note.note, note.created_by, note.visibility]));
     if (data.song?.text !== currentChartText || notesKey !== currentNotesKey) {

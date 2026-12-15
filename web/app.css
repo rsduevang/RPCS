@@ -326,12 +326,12 @@ code { color: #b8d8ff; font-family: "DM Mono", Consolas, monospace; font-size: .
 .slave-chart-preview .chart-section-label { background: #303030; color: #c4c4c4; }
 .chart-preview[data-lighting="bright-room"] { border-color: #4a4a4a; background-color: #f3f0e5; color: #20231d; }
 .chart-preview[data-lighting="bright-room"] .chart-title { color: #192019; }
-.chart-preview[data-lighting="bright-room"] .chart-artist { color: #69717a; }
+.chart-preview[data-lighting="bright-room"] .chart-artist { color: #465467; }
 .chart-preview[data-lighting="bright-room"] .chart-line { color: #252a22; }
 .chart-preview[data-lighting="bright-room"] .chart-chorus { border-left-color: #78a9dc; }
 .chart-preview[data-lighting="bright-room"] .chart-chord { color: #356caa; }
-.chart-preview[data-lighting="bright-room"] .chart-comment { color: #6c819b; }
-.chart-preview[data-lighting="bright-room"] .chart-section-label { background: #e2e7ec; color: #5f6b78; }
+.chart-preview[data-lighting="bright-room"] .chart-comment { color: #465467; }
+.chart-preview[data-lighting="bright-room"] .chart-section-label { background: #e2e7ec; color: #465467; }
 .changelog-dialog { width: min(650px, calc(100vw - 28px)); max-width: 650px; max-height: min(82vh, 760px); padding: 22px; border-radius: 14px; }
 .changelog-version { margin: -7px 0 18px; color: var(--blue); font-size: 12px; }
 .changelog-entry + .changelog-entry { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }

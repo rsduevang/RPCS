@@ -689,6 +689,16 @@ def ambient_light_lux() -> float | None:
     return None
 
 
+def lighting_palette(mode, lux):
+    if mode != "auto":
+        return mode
+    try:
+        threshold = float(os.environ.get("RPCS_BRIGHT_LUX_THRESHOLD", "100"))
+    except ValueError:
+        threshold = 100.0
+    return "bright-room" if lux is not None and lux >= threshold else "stage-dark"
+
+
 def live_state() -> dict[str, object]:
     state = load_state()
     song = None
@@ -699,11 +709,7 @@ def live_state() -> dict[str, object]:
             text, metadata = result
             song = {"id": song_id, "text": text, **metadata}
     lux = ambient_light_lux()
-    try:
-        threshold = float(os.environ.get("RPCS_BRIGHT_LUX_THRESHOLD", "100"))
-    except ValueError:
-        threshold = 100.0
-    palette = state["lighting_mode"] if state["lighting_mode"] != "auto" else ("bright-room" if lux is not None and lux >= threshold else "stage-dark")
+    palette = lighting_palette(state["lighting_mode"], lux)
     active_set = next((item for item in state["setlists"] if item.get("id") == state.get("active_setlist_id")), None)
     set_song_ids = active_set.get("song_ids", []) if active_set else []
     try:
@@ -1261,6 +1267,7 @@ class RPCSHandler(BaseHTTPRequestHandler):
                         "token": participant["token"], "mode": state["view"]["mode"],
                         "participant": {k: participant.get(k) for k in ("id", "name", "instrument", "sings")},
                         "song": current_song, "language": state["band"]["language"],
+                        "lighting_palette": lighting_palette(state["lighting_mode"], ambient_light_lux()),
                         "jump": state.get("jump"),
                         "notes": notes_for_member(state, participant["id"], (current_song or {}).get("id")),
                     })

@@ -14,12 +14,12 @@ main { padding: clamp(10px, 2vw, 24px); }
 .chart-preview { width: min(1200px, 100%); min-height: calc(100vh - 94px); margin: 0 auto; padding: clamp(18px, 4vw, 44px); border: 1px solid #2c3038; border-radius: 8px; background: var(--panel); color: #d3d7df; overflow: auto; }
 .chart-preview[data-lighting="bright-room"] { border-color: #d1d7de; background: #f3f0e5; color: #20231d; }
 .chart-preview[data-lighting="bright-room"] .chart-title { color: #192019; }
-.chart-preview[data-lighting="bright-room"] .chart-artist { color: #69717a; }
+.chart-preview[data-lighting="bright-room"] .chart-artist { color: #465467; }
 .chart-preview[data-lighting="bright-room"] .chart-line { color: #252a22; }
 .chart-preview[data-lighting="bright-room"] .chart-chorus { border-left-color: #78a9dc; }
 .chart-preview[data-lighting="bright-room"] .chart-chord { color: #356caa; }
-.chart-preview[data-lighting="bright-room"] .chart-comment { color: #6c819b; }
-.chart-preview[data-lighting="bright-room"] .chart-section-label { background: #e2e7ec; color: #5f6b78; }
+.chart-preview[data-lighting="bright-room"] .chart-comment { color: #465467; }
+.chart-preview[data-lighting="bright-room"] .chart-section-label { background: #e2e7ec; color: #465467; }
 .chart-title { margin: 0 0 6px; color: #f0f2f6; font-family: Georgia, "Times New Roman", serif; font-size: clamp(22px, 4vw, 34px); text-align: center; }
 .chart-artist { margin: 0 0 24px; color: #9ba5b4; font-family: Georgia, "Times New Roman", serif; font-size: 14px; text-align: center; }
 .chart-key { margin: -16px 0 20px; color: #9ba5b4; font-family: Georgia, "Times New Roman", serif; font-size: 12px; text-align: center; }
