@@ -808,10 +808,13 @@ function applySlaveLighting(mode, persist = false, autoPalette = "stage-dark") {
   const validModes = ["auto", "stage-dark", "bright-room"];
   const selectedMode = validModes.includes(mode) ? mode : "auto";
   const palette = selectedMode === "bright-room" ? "bright-room" : selectedMode === "auto" && autoPalette === "bright-room" ? "bright-room" : "stage-dark";
+  document.documentElement.dataset.lighting = palette;
   slaveLightingMode.value = selectedMode;
   if (!defaultLighting.dataset.dirty) defaultLighting.value = selectedMode;
   slaveChartPreview.dataset.lighting = palette;
   preview.dataset.lighting = palette;
+  liveFocusChart.dataset.lighting = palette;
+  rehearsalMasterChart.dataset.lighting = palette;
   if (selectedMode === "auto") {
     lightingStatus.textContent = `Auto follows the master sensor; this preview is ${palette === "bright-room" ? "bright-room" : "stage-dark"}.`;
   } else if (selectedMode === "stage-dark") {

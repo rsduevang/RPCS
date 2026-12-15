@@ -66,6 +66,7 @@ function applyScreenIdentity() {
 
 function saveScreenPreferences() {
   const previousMemberId = screenPreferences.memberId;
+  const previousFormat = screenPreferences.format;
   screenPreferences = {
     format: document.querySelector("#screen-format").value,
     lighting: document.querySelector("#screen-lighting").value,
@@ -88,12 +89,15 @@ function saveScreenPreferences() {
   }
   applyScreenPreferences();
   applyScreenIdentity();
-  if (currentSongText) renderChart(currentSongText, screenPreferences.format, currentNotes);
+  if (currentSongText && (previousFormat !== screenPreferences.format || previousMemberId !== screenPreferences.memberId)) {
+    renderChart(currentSongText, screenPreferences.format, currentNotes);
+  }
   if (previousMemberId !== screenPreferences.memberId) pollMaster();
 }
 
 function applyScreenPreferences() {
   const palette = screenPreferences.lighting === "follow" ? masterPalette : screenPreferences.lighting;
+  document.documentElement.dataset.lighting = palette;
   chart.dataset.lighting = palette;
   if (screenPreferences.fontSize) chart.style.setProperty("--screen-font-size", `${screenPreferences.fontSize}px`);
   else chart.style.removeProperty("--screen-font-size");

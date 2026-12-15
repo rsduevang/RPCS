@@ -143,6 +143,7 @@
     "Chart preview": "Nodevisning",
     "What the musician screens will render.": "Sådan vises sangen på musikernes skærme.",
     "Slave lighting": "Skærmbelysning",
+    "Default display lighting": "Standardbelysning for skærme",
     "Auto (master sensor)": "Auto (masterens sensor)",
     "Stage dark": "Mørk scene",
     "Bright room": "Lyst lokale",
