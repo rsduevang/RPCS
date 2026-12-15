@@ -1,5 +1,12 @@
 (() => {
   const da = {
+    "Demo song": "Demosang",
+    "Try the demo": "Prøv demoen",
+    "In Settings, add a Bass role with Root note display. In Songs, transpose the draft and compare Bass with Full chords in the preview.": "Tilføj en basrolle med visningen Grundtone under Indstillinger. Transponer kladden under Sange, og sammenlign basrollen med fulde akkorder i forhåndsvisningen.",
+    "In Rehearsal or Live, jump to the bridge. On a musician screen, try changing the chart format, text size or spacing.": "Under Øve eller Live kan du hoppe til broen. Prøv at ændre sangformat, skriftstørrelse eller linjeafstand på en musikskærm.",
+    "In Rehearsal, add a public note to the count-in. Add a private note from a joined musician screen and check that only that musician sees it.": "Tilføj en fælles note til indtællingen under Øve. Tilføj en privat note fra en tilsluttet musikskærm, og tjek, at kun den musiker kan se den.",
+    "Demo song opened as a draft.": "Demosangen er åbnet som kladde.",
+    "The demo song is unavailable.": "Demosangen er ikke tilgængelig.",
     "Import": "Importer",
     "Song file": "Sangfil",
     "LRCLIB search": "Søg i LRCLIB",

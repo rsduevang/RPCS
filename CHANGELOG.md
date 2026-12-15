@@ -6,6 +6,7 @@ All notable changes to RPCS - Rehearsal, Performance & Chord System are recorded
 
 ### Added
 - Stage dark and Bright room now theme the master, chart previews, and musician controls as well as the chart. Musicians can override the leader’s lighting on their own display.
+- The original sample song demonstrates performance cues, section jumps and role displays. Open it again as a draft from Import → Demo song and use the English or Danish guide to try display preferences and notes.
 
 ### Fixed
 - Musician display preview renders the selected role directly from the song draft. Root note mode keeps the minor marker, removes extensions and uses the bass note on slash chords.

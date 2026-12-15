@@ -103,7 +103,7 @@ For a laptop-only tryout, open `http://127.0.0.1:8000` in your browser. Use Conn
 
 For an offline Raspberry Pi, install the package in `requirements.txt` before taking the Pi offline, or download its wheel and transfer it with the application over USB. Rehearsal, the local join page, and QR generation do not need internet access once installed.
 
-Fresh desktop and server installations start with [The Last Bus Home](examples/the-last-bus-home.pro), an original RPCS sample in G. Open **Songs → Browse library** to try it. You can edit or delete it like any other song. RPCS leaves existing libraries alone and does not restore a deleted sample on restart. To add it manually, use **Import → Song file** with the linked ChordPro file.
+Fresh desktop and server installations start with [The Last Bus Home](examples/the-last-bus-home.pro), an original RPCS sample in G. Open **Songs → Browse library** to find it. For a short guide to role previews, section jumps, display options and notes, open **Import → Try the demo**. Choose **Import → Demo song** to open a fresh draft, then save it if you want to add it back. A deleted sample stays deleted across restarts, and upgrades preserve existing libraries.
 
 Press `Ctrl+C` in the terminal to stop the server.
 
