@@ -30,6 +30,7 @@ DATA_DIR = Path(os.environ.get("RPCS_DATA_DIR", ROOT / "data"))
 SONGS_DIR = DATA_DIR / "songs"
 VERSION_FILE = RESOURCE_DIR / "VERSION"
 CHANGELOG_FILE = RESOURCE_DIR / "CHANGELOG.md"
+DEMO_SONG_FILE = RESOURCE_DIR / "examples" / "the-last-bus-home.pro"
 STATE_FILE = DATA_DIR / "state.json"
 MAX_SONG_BYTES = 256 * 1024
 MAX_MIDI_BYTES = 16 * 1024 * 1024
@@ -501,9 +502,8 @@ def initialize_library() -> None:
         return
     if STATE_FILE.exists():
         return
-    sample = RESOURCE_DIR / "examples" / "the-last-bus-home.pro"
-    if sample.is_file():
-        text, metadata = validate_song(sample.read_text(encoding="utf-8"))
+    if DEMO_SONG_FILE.is_file():
+        text, metadata = validate_song(DEMO_SONG_FILE.read_text(encoding="utf-8"))
         write_song(song_id_for_title(metadata["title"]), text)
 
 
@@ -865,7 +865,15 @@ class RPCSHandler(BaseHTTPRequestHandler):
         request = urlsplit(self.path)
         path = request.path
         if path in ("/", "/index.html", "/api/rehearsal/master", "/api/rehearsal/qr.svg",
-                    "/api/update/check") and not self.local_master():
+                    "/api/update/check", "/api/demo-song") and not self.local_master():
+            return
+        if path == "/api/demo-song":
+            try:
+                text, metadata = validate_song(DEMO_SONG_FILE.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                self.send_json(404, {"error": "The demo song is unavailable."})
+                return
+            self.send_json(200, {"text": text, **metadata})
             return
         if path == "/api/presence":
             self.send_json(200, {"roster": connections.touch("", None)})

@@ -1866,6 +1866,21 @@ document.querySelector("#songs-import").onclick = () => importMenu.showModal();
 document.querySelector("#import-cancel").onclick = () => importMenu.close();
 document.querySelector("#songs-new").addEventListener("click", startNewSong);
 importSongButton.onclick = () => { startSingleImport(); songFileInput.click(); };
+document.querySelector("#import-demo").onclick = async function () {
+  const status = document.querySelector("#demo-import-status");
+  this.disabled = true;
+  status.textContent = "";
+  try {
+    const song = await requestJson("/api/demo-song");
+    if (chordproInput.value && !window.confirm(window.RPCS.t("Replace the editor contents with this draft? Unsaved edits will be lost."))) return;
+    startSingleImport();
+    openImportDraft(song.text, "Demo song opened as a draft.");
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    this.disabled = false;
+  }
+};
 songFileInput.addEventListener("change", () => importSongFile(songFileInput.files?.[0]));
 document.querySelector("#close-song-picker").addEventListener("click", () => songPickerDialog.close());
 newSongButton.addEventListener("click", startNewSong);
