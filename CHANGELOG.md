@@ -4,6 +4,9 @@ All notable changes to RPCS - Rehearsal, Performance & Chord System are recorded
 
 ## [0.5.0-dev] - Unreleased
 
+### Added
+- The original sample song demonstrates performance cues, section jumps and role displays. Open it again as a draft from Import → Demo song and use the English or Danish guide to try display preferences and notes.
+
 ### Fixed
 - Musician display preview renders the selected role directly from the song draft. Root note mode keeps the minor marker, removes extensions and uses the bass note on slash chords.
 - The “What's new” button now uses the selected language on the master, preview and musician screen.
