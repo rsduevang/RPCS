@@ -19,6 +19,11 @@ let sharedSongId = "";
 let token = "";
 let currentChartText = "";
 let currentNotesKey = "";
+const offlineCharts = ChartCache(document.querySelector("#offline-charts"), song => {
+  currentChartText = song.text;
+  currentNotesKey = null;
+  renderChart(song.text, []);
+});
 let bandMembers = [];
 let editingNoteId = "";
 let currentMemberId = "";
@@ -81,6 +86,7 @@ async function loadBandMembers() {
 async function request(action, values = {}) {
   const response = await fetch("/api/rehearsal", {
     method: "POST",
+    signal: action === "state" ? AbortSignal.timeout?.(4500) : undefined,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ action, ...values }),
   });
@@ -387,12 +393,15 @@ chart.addEventListener("click", (event) => {
   document.querySelector("#note-heading").scrollIntoView({ behavior: "smooth", block: "center" });
 });
 
+let refreshPending = false;
 async function refreshSession() {
-  if (!token) return;
+  if (!token || refreshPending) return;
+  refreshPending = true;
   try {
     const requestedToken = token;
-    const data = await request("state", { token });
+    const data = await request("state", { token, cache: offlineCharts.shouldRefresh(), cache_revision: offlineCharts.revision() });
     if (token !== requestedToken) return;
+    offlineCharts.online(data);
     window.RPCS?.setLanguage(data.language);
     masterPalette = data.lighting_palette || "stage-dark";
     liveMode = data.mode !== "rehearsal";
@@ -416,10 +425,18 @@ async function refreshSession() {
       : "Waiting for the master to select a song…";
     renderNotes(notes.filter((note) => note.participant_id === data.participant.id && note.created_by !== "band-leader"));
   } catch (error) {
-    if (error.status !== 401) { connection.textContent = "Reconnecting…"; return; }
+    if (error.status !== 401) {
+      offlineCharts.offline();
+      connection.textContent = "Reconnecting…";
+      connection.dataset.state = "offline";
+      return;
+    }
+    offlineCharts.clear();
     token = "";
     try { localStorage.removeItem(sessionStorageKey); } catch { /* Local recovery is optional. */ }
     showJoin(error.message);
+  } finally {
+    refreshPending = false;
   }
 }
 
@@ -476,6 +493,7 @@ cancelNoteEditButton.addEventListener("click", () => {
 });
 
 document.querySelector("#leave-session").addEventListener("click", () => {
+  offlineCharts.clear();
   if (token) request("leave", { token }).catch(() => {});
   token = "";
   try { localStorage.removeItem(sessionStorageKey); } catch { /* Ignore unavailable storage. */ }

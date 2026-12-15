@@ -1940,7 +1940,7 @@ function showSettingsPanel(id) {
     button.setAttribute("aria-pressed", String(selected));
     document.getElementById(button.dataset.panel).hidden = !selected;
   }
-  settingsView.querySelector(".settings-actions").hidden = id === "updates";
+  settingsView.querySelector(".settings-actions").hidden = ["updates", "transfer"].includes(id);
 }
 for (const button of settingsView.querySelectorAll("[data-panel]")) {
   button.addEventListener("click", () => showSettingsPanel(button.dataset.panel));
@@ -1952,6 +1952,195 @@ settingsView.addEventListener("invalid", event => {
   if (event.target === first) showSettingsPanel(first.closest("section").id);
 }, true);
 document.querySelector("#band-settings-form").addEventListener("submit", saveBandSettings);
+
+function setupBandTransfer() {
+  const field = id => document.querySelector("#transfer-" + id);
+  const t = text => window.RPCS?.t(text) || text;
+  const status = field("status");
+  const previewArea = field("preview");
+  const apply = field("apply");
+  const file = field("file");
+  const labels = { songs: "Songs", setlists: "Setlists", notes: "Notes", settings: "Settings" };
+  const kinds = { backup: "Full backup", home: "Home copy for one musician", changes: "Changes only" };
+  const actions = { conflict: "Conflict", add: "Add", update: "Update", delete: "Delete" };
+  let review = null;
+  let busy = false;
+  const send = (path, values) => requestJson("/api/transfer/" + path, {
+    method: "POST",
+    body: JSON.stringify(values),
+    headers: { "X-RPCS-Transfer": "1" },
+  });
+  async function readArchive(selectedFile) {
+    if (!selectedFile) throw new Error(t("Choose an RPCS archive."));
+    if (selectedFile.size > 48 * 1024 * 1024) throw new Error(t("The archive is too large."));
+    try { return JSON.parse(await selectedFile.text()); }
+    catch { throw new Error(t("The archive is incomplete or invalid.")); }
+  }
+  function downloadArchive(archive) {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(archive)], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `rpcs-${archive.kind}-${archive.created.replace(/[:+]/g, "-")}.rpcs`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 30000);
+  }
+  function showFields() {
+    const kind = field("kind").value;
+    field("home-field").hidden = kind !== "home";
+    field("baseline-field").hidden = kind !== "changes";
+    const members = field("member");
+    const selected = members.value;
+    members.replaceChildren(new Option(t("Choose a musician"), ""), ...bandSettings.members.map(person => new Option(person.name, person.id)));
+    if ([...members.options].some(option => option.value === selected)) members.value = selected;
+  }
+  document.querySelector('[data-panel="transfer"]').addEventListener("click", showFields);
+  field("kind").addEventListener("change", showFields);
+
+  field("export").addEventListener("click", async () => {
+    if (busy) return;
+    const includePrivate = field("private").checked;
+    if (includePrivate && !confirm(t("This archive will contain private musician notes. Export it?"))) return;
+    busy = true;
+    status.textContent = "";
+    try {
+      const kind = field("kind").value;
+      const baseline = kind === "changes" && field("baseline").files[0] ? await readArchive(field("baseline").files[0]) : null;
+      const memberId = kind === "home" ? field("member").value : "";
+      const { archive } = await send("export", { kind, member_id: memberId, include_private: includePrivate, baseline });
+      downloadArchive(archive);
+      status.textContent = "Archive ready to copy to USB.";
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      busy = false;
+    }
+  });
+
+  function renderReview(result) {
+    previewArea.replaceChildren();
+    const summary = document.createElement("p");
+    const date = new Date(result.created);
+    const formatted = Number.isFinite(date.valueOf()) ? date.toLocaleString(document.documentElement.lang) : result.created;
+    summary.textContent = [t(kinds[result.kind]), formatted, ...Object.entries(result.counts).map(
+      ([group, count]) => `${t(labels[group])} ${count}`)].join(" · ");
+    previewArea.append(summary);
+    const restore = result.kind !== "changes";
+    if (restore) {
+      const warning = document.createElement("p");
+      warning.textContent = "Restoring replaces this computer's band library and signs out connected musician screens.";
+      previewArea.append(warning);
+    }
+    for (const row of result.rows) {
+      const details = document.createElement("details");
+      const heading = document.createElement("summary");
+      const name = row.incoming?.name || row.local?.name || row.incoming?.song_title || row.local?.song_title || row.key;
+      heading.textContent = `${t(actions[row.status])} · ${t(labels[row.group])} · ${name}`;
+      details.append(heading);
+      if (!restore) {
+        const label = document.createElement("label");
+        const choice = document.createElement("input");
+        choice.type = "checkbox";
+        choice.value = `${row.group}/${row.key}`;
+        choice.checked = !["conflict", "delete"].includes(row.status);
+        label.append(choice, document.createTextNode(" Apply this change"));
+        details.append(label);
+        if (row.status === "conflict") details.open = true;
+      }
+      for (const [label, value] of [["On this computer", row.local], ["In the archive", row.incoming]]) {
+        const title = document.createElement("strong");
+        title.textContent = label;
+        const contents = document.createElement("pre");
+        contents.dataset.i18nProtected = "";
+        contents.textContent = value == null ? "—" : typeof value === "string" ? value : JSON.stringify(value, null, 2);
+        details.append(title, contents);
+      }
+      previewArea.append(details);
+    }
+    if (!result.rows.length) {
+      const empty = document.createElement("p");
+      empty.textContent = "No differences found.";
+      previewArea.append(empty);
+    }
+    apply.hidden = !restore && !result.rows.length;
+  }
+  file.addEventListener("change", async () => {
+    const selectedFile = file.files[0];
+    review = null;
+    apply.hidden = true;
+    previewArea.replaceChildren();
+    status.textContent = "";
+    if (!selectedFile) return;
+    try {
+      const archive = await readArchive(selectedFile);
+      const result = await send("preview", { archive });
+      if (file.files[0] !== selectedFile) return;
+      review = { archive, result };
+      renderReview(result);
+    } catch (error) {
+      if (file.files[0] === selectedFile) status.textContent = error.message;
+    }
+  });
+  apply.addEventListener("click", async () => {
+    if (busy || !review) return;
+    const { archive, result } = review;
+    const restore = result.kind !== "changes";
+    if (restore && !confirm(t("Replace this computer’s band library with the archive?"))) return;
+    const selected = [...previewArea.querySelectorAll('input[type="checkbox"]:checked')].map(entry => entry.value);
+    busy = true;
+    apply.disabled = true;
+    try {
+      await send("apply", { archive, stamp: result.stamp, selected, confirmed: restore });
+      review = null;
+      file.value = "";
+      previewArea.replaceChildren();
+      apply.hidden = true;
+      status.textContent = "Archive applied.";
+      await Promise.all([loadBandSettings(), refreshSongs(), refreshRehearsalMaster()]);
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      busy = false;
+      apply.disabled = false;
+    }
+  });
+
+  const remoteStatus = field("remote-status");
+  let remoteBusy = false;
+  for (const action of ["list", "download", "upload"]) {
+    field(`remote-${action}`).addEventListener("click", async () => {
+      if (remoteBusy) return;
+      remoteBusy = true;
+      remoteStatus.textContent = "";
+      try {
+        const repository = field("repository").value.trim();
+        const token = field("token").value.trim();
+        const name = field("remote-file").value;
+        const archive = action === "upload" ? await readArchive(file.files[0]) : undefined;
+        if (archive && !confirm(t("Upload this archive to the private repository? Everyone with access can read it."))) return;
+        const result = await send("private", { action, repository, token, name, archive });
+        if (action === "list") {
+          field("remote-file").replaceChildren(...result.files.map(item => new Option(item, item)));
+          remoteStatus.textContent = result.files.length ? "Remote archives loaded." : "No remote archives found.";
+        } else if (action === "download") {
+          downloadArchive(result.archive);
+          remoteStatus.textContent = "Archive ready to copy to USB.";
+        } else {
+          remoteStatus.textContent = "Archive uploaded to the private repository.";
+        }
+      } catch (error) {
+        remoteStatus.textContent = error.message;
+      } finally {
+        remoteBusy = false;
+      }
+    });
+  }
+  document.querySelector("#private-transfer").addEventListener("toggle", event => {
+    if (!event.currentTarget.open) field("token").value = "";
+  });
+}
+setupBandTransfer();
 let checkedReleaseTag = "";
 document.querySelector("#check-updates").addEventListener("click", async (event) => {
   const button = event.currentTarget;

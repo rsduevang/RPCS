@@ -11,6 +11,7 @@
     <script src="/static/stage.js" defer></script>
     <script src="/static/presence.js" defer></script>
     <script src="/static/i18n.js" defer></script>
+    <script src="/static/chart-cache.js" defer></script>
     <script src="/static/screen.js" defer></script>
   </head>
   <body>
@@ -28,6 +29,7 @@
       </div>
     </header>
     <main>
+      <label class="offline-chart-picker" hidden>Offline charts <select id="offline-charts" aria-label="Offline charts"></select></label>
       <article id="screen-chart" class="chart-preview">
         <div class="empty-preview">Waiting for the master to select a song…</div>
       </article>

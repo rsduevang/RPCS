@@ -2,9 +2,12 @@
 
 All notable changes to RPCS - Rehearsal, Performance & Chord System are recorded here. Published versions are also tagged and documented with GitHub Releases. This file is served locally so it remains available on the band's Wi-Fi without internet access.
 
-## [0.5.0-dev] - Unreleased
+## [0.5.0] - 2026-12-15
 
 ### Added
+- Settings can save a full backup, create a musician’s home copy, or export changes against an original archive. Review conflicts and choose what to apply before importing by USB.
+- On the home computer, upload or download archives manually through a private GitHub repository. Live and Rehearsal continue to operate on the local network.
+- Connected displays keep the current chart and active list in memory during Wi-Fi interruptions. They can look through cached charts and resume following the leader when Wi-Fi reconnects.
 - Stage dark and Bright room now theme the master, chart previews, and musician controls as well as the chart. Musicians can override the leader’s lighting on their own display.
 - The original sample song demonstrates performance cues, section jumps and role displays. Open it again as a draft from Import → Demo song and use the English or Danish guide to try display preferences and notes.
 
