@@ -11,6 +11,7 @@ import private_remote
 import re
 import io
 import ipaddress
+import platform
 import secrets
 import shutil
 import socket
@@ -33,12 +34,14 @@ DATA_DIR = Path(os.environ.get("RPCS_DATA_DIR", ROOT / "data"))
 SONGS_DIR = DATA_DIR / "songs"
 VERSION_FILE = RESOURCE_DIR / "VERSION"
 CHANGELOG_FILE = RESOURCE_DIR / "CHANGELOG.md"
+DANISH_CHANGELOG_FILE = RESOURCE_DIR / "CHANGELOG.da.md"
 DEMO_SONG_FILE = RESOURCE_DIR / "examples" / "the-last-bus-home.pro"
 STATE_FILE = DATA_DIR / "state.json"
 MAX_SONG_BYTES = 256 * 1024
 MAX_MIDI_BYTES = 16 * 1024 * 1024
 MAX_UPDATE_BYTES = 100 * 1024 * 1024
 WRITE_LOCK = threading.RLock()
+UPDATE_LOCK = threading.Lock()
 SCREEN_SESSIONS: dict[str, float] = {}
 SCREEN_SESSIONS_LOCK = threading.Lock()
 ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{0,79}$")
@@ -552,13 +555,44 @@ def app_version() -> str:
     return version or "0.1.0-dev"
 
 
-def latest_github_release() -> dict[str, object]:
-    request = urllib.request.Request(
-        "https://api.github.com/repos/rsduevang/RPCS/releases/latest",
-        headers={"Accept": "application/vnd.github+json", "User-Agent": "RPCS-local-updater"},
-    )
+RELEASES_URL = "https://github.com/rsduevang/RPCS/releases"
+PRIVATE_RELEASE_MESSAGE = "GitHub could not show the release. For this private repository, sign in on the releases page or use a read-only token."
+
+
+def github_update_request(url, token=""):
+    if not isinstance(token, str) or token and not re.fullmatch(r"[A-Za-z0-9_]{20,300}", token):
+        raise SongError("Enter a valid GitHub access token.")
+    request = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json", "User-Agent": "RPCS-local-updater"})
+    if token:
+        # Keep the token off redirected downloads.
+        request.add_unredirected_header("Authorization", f"Bearer {token}")
+    return request
+
+
+def installer_for_platform(release, tag):
+    machine = platform.machine().lower()
+    if sys.platform == "win32" and machine in ("amd64", "x86_64"):
+        filename = "RPCS-Windows-x64-Setup.exe"
+    elif sys.platform == "darwin" and machine in ("arm64", "aarch64"):
+        filename = "RPCS-macOS-ARM64.dmg"
+    elif sys.platform.startswith("linux") and machine in ("amd64", "x86_64"):
+        filename = f"rpcs_{tag.removeprefix('v')}_amd64.deb"
+    else:
+        return ""
+    expected = f"{RELEASES_URL}/download/{tag}/{filename}"
+    assets = release.get("assets", [])
+    if isinstance(assets, list) and any(isinstance(asset, dict) and asset.get("name") == filename and
+                                        asset.get("browser_download_url") == expected for asset in assets):
+        return expected
+    return ""
+
+
+def latest_github_release(token="") -> dict[str, object]:
+    request = github_update_request("https://api.github.com/repos/rsduevang/RPCS/releases/latest", token)
     with urllib.request.urlopen(request, timeout=8) as response:
         release = json.loads(response.read(2 * 1024 * 1024).decode("utf-8"))
+    if not isinstance(release, dict):
+        raise SongError("GitHub returned an invalid release.")
     tag = release.get("tag_name")
     archive = release.get("zipball_url")
     if not isinstance(tag, str) or not re.fullmatch(r"v?[A-Za-z0-9._-]{1,60}", tag):
@@ -576,18 +610,20 @@ def latest_github_release() -> dict[str, object]:
         "current_version": app_version(),
         "latest_version": tag,
         "update_available": available,
-        "release_url": release.get("html_url", "https://github.com/rsduevang/RPCS/releases"),
+        "release_url": f"{RELEASES_URL}/tag/{tag}",
+        "installer_url": installer_for_platform(release, tag) if os.environ.get("RPCS_DESKTOP") == "1" or getattr(sys, "frozen", False) else "",
         "archive_url": archive,
         "release_name": str(release.get("name") or tag)[:160],
     }
 
 
-def changelog() -> dict[str, object]:
+def changelog(language="en") -> dict[str, object]:
     entries: list[dict[str, object]] = []
     current = None
     section = None
     try:
-        text = CHANGELOG_FILE.read_text(encoding="utf-8")
+        path = DANISH_CHANGELOG_FILE if language == "da" else CHANGELOG_FILE
+        text = path.read_text(encoding="utf-8")
     except OSError:
         text = ""
     for line in text.splitlines():
@@ -603,7 +639,7 @@ def changelog() -> dict[str, object]:
             sections.append(section)
         elif current is not None and line.startswith("- "):
             if section is None:
-                section = {"heading": "Changes", "changes": []}
+                section = {"heading": "Ændringer" if language == "da" else "Changes", "changes": []}
                 sections = current["sections"]
                 assert isinstance(sections, list)
                 sections.append(section)
@@ -1038,18 +1074,10 @@ class RPCSHandler(BaseHTTPRequestHandler):
             self.send_json(200, {"roster": connections.touch("", None)})
             return
         if path == "/api/changelog":
-            self.send_json(200, changelog())
+            self.send_json(200, changelog(load_state()["band"]["language"]))
             return
         if path == "/api/update/check":
-            try:
-                self.send_json(200, latest_github_release())
-            except urllib.error.HTTPError as exc:
-                message = "No published GitHub release is available yet." if exc.code == 404 else f"GitHub update check failed (HTTP {exc.code})."
-                self.send_json(404 if exc.code == 404 else 502, {"error": message})
-            except SongError as exc:
-                self.send_json(502, {"error": str(exc)})
-            except (OSError, ValueError, json.JSONDecodeError) as exc:
-                self.send_json(502, {"error": f"Could not check GitHub for updates: {exc}"})
+            self.check_for_updates()
             return
         if path in ("/api/live", "/api/setlists"):
             query = parse_qs(request.query)
@@ -1167,6 +1195,16 @@ class RPCSHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         request = urlsplit(self.path)
+        if request.path == "/api/update/check":
+            if not self.local_update_request():
+                return
+            try:
+                token = self.read_json().get("token", "")
+            except SongError as exc:
+                self.send_json(400, {"error": str(exc)})
+                return
+            self.check_for_updates(token)
+            return
         if request.path == "/api/transfer/private":
             # Private remote access is requested interactively on the home computer only.
             if not ipaddress.ip_address(self.client_address[0]).is_loopback or self.headers.get("X-RPCS-Transfer") != "1":
@@ -1209,8 +1247,34 @@ class RPCSHandler(BaseHTTPRequestHandler):
             return
         if request.path != "/api/rehearsal" and not self.local_master():
             return
+        if request.path == "/api/update/download":
+            with UPDATE_LOCK:
+                self.post_action(request)
+            return
         with WRITE_LOCK:
             self.post_action(request)
+
+    def local_update_request(self):
+        try:
+            host = urlsplit("//" + self.headers.get("Host", "")).hostname
+        except ValueError:
+            host = None
+        if (ipaddress.ip_address(self.client_address[0]).is_loopback and host in ("127.0.0.1", "localhost", "::1")
+                and self.headers.get("X-RPCS-Update") == "1"):
+            return True
+        self.send_json(403, {"error": "Use a GitHub access token on the master computer."})
+        return False
+
+    def check_for_updates(self, token=""):
+        try:
+            self.send_json(200, latest_github_release(token))
+        except urllib.error.HTTPError as exc:
+            message = PRIVATE_RELEASE_MESSAGE if exc.code in (401, 403, 404) else f"GitHub update check failed (HTTP {exc.code})."
+            self.send_json(502, {"error": message})
+        except SongError as exc:
+            self.send_json(400, {"error": str(exc)})
+        except (OSError, ValueError):
+            self.send_json(502, {"error": "Could not check GitHub for updates."})
 
     def post_action(self, request):
         if request.path in ("/api/transfer/export", "/api/transfer/preview", "/api/transfer/apply"):
@@ -1259,7 +1323,10 @@ class RPCSHandler(BaseHTTPRequestHandler):
             temp_name = None
             try:
                 payload = self.read_json()
-                release = latest_github_release()
+                token = payload.get("token", "")
+                if token and not self.local_update_request():
+                    return
+                release = latest_github_release(token)
                 tag = release["latest_version"]
                 if payload.get("tag") != tag or not release["update_available"]:
                     raise SongError("The latest release changed or this app is already up to date. Check for updates again.")
@@ -1269,7 +1336,7 @@ class RPCSHandler(BaseHTTPRequestHandler):
                 if destination.exists():
                     self.send_json(200, {"latest_version": tag, "file": str(destination.resolve()), "already_downloaded": True})
                     return
-                archive_request = urllib.request.Request(str(release["archive_url"]), headers={"User-Agent": "RPCS-local-updater"})
+                archive_request = github_update_request(str(release["archive_url"]), token)
                 total = 0
                 with urllib.request.urlopen(archive_request, timeout=30) as response:
                     with tempfile.NamedTemporaryFile(mode="wb", dir=updates_dir, prefix=".download-", suffix=".tmp", delete=False) as archive:

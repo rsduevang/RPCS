@@ -607,6 +607,7 @@ async function loadChangelog() {
     changelogEntries.replaceChildren();
     for (const entry of data.entries || []) {
       const section = document.createElement("section");
+      section.dataset.i18nProtected = "";
       const heading = document.createElement("h3");
       heading.textContent = entry.heading;
       section.append(heading);

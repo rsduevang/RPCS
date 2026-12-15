@@ -1,5 +1,18 @@
 (() => {
   const da = {
+    "Installed version:": "Installeret version:",
+    "No release notes are available yet.": "Der er endnu ingen udgivelsesnoter.",
+    "Could not load the changelog:": "Kunne ikke indlæse versionshistorikken:",
+    "Sign in on GitHub to download installers from the private releases page.": "Log ind på GitHub for at hente installationsfiler fra den private udgivelsesside.",
+    "Open GitHub releases": "Åbn GitHub-udgivelser",
+    "Open installer download": "Åbn download af installationsfil",
+    "Download source archive": "Hent kildekodearkiv",
+    "Check a private release": "Søg efter en privat udgivelse",
+    "Use a GitHub token with Contents read access to RPCS. The token is used on this computer and is not saved.": "Brug et GitHub-token med læseadgang til RPCS-depotets indhold. Tokenet bruges på denne computer og gemmes ikke.",
+    "GitHub could not show the release. For this private repository, sign in on the releases page or use a read-only token.": "GitHub kunne ikke vise udgivelsen. Log ind på udgivelsessiden, eller brug et token med læseadgang til det private depot.",
+    "Use a GitHub access token on the master computer.": "Brug et GitHub-adgangstoken på mastercomputeren.",
+    "Enter a valid GitHub access token.": "Angiv et gyldigt GitHub-adgangstoken.",
+    "Could not check GitHub for updates.": "Kunne ikke søge efter opdateringer på GitHub.",
     "Private GitHub transfer": "Privat GitHub-overførsel",
     "Use this on an internet-connected home computer. Anyone with access to the repository can read its archives.": "Brug dette på en hjemmecomputer med internet. Alle med adgang til depotet kan læse arkiverne.",
     "Private repository": "Privat depot",

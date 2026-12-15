@@ -765,6 +765,7 @@ function renderChangelog(data) {
   for (const entry of data.entries) {
     const section = document.createElement("section");
     section.className = "changelog-entry";
+    section.dataset.i18nProtected = "";
     const heading = document.createElement("h3");
     heading.textContent = entry.heading;
     section.append(heading);
@@ -1935,6 +1936,7 @@ masterModeSelect.addEventListener("change", () => {
   if (masterModeSelect.value === "live") refreshLiveState();
 });
 function showSettingsPanel(id) {
+  if (id !== "updates") document.querySelector("#update-token").value = "";
   for (const button of settingsView.querySelectorAll("[data-panel]")) {
     const selected = button.dataset.panel === id;
     button.setAttribute("aria-pressed", String(selected));
@@ -2142,20 +2144,40 @@ function setupBandTransfer() {
 }
 setupBandTransfer();
 let checkedReleaseTag = "";
+const releaseInstaller = document.querySelector("#open-update-installer");
+const updateToken = document.querySelector("#update-token");
+const privateUpdateCheck = document.querySelector("#private-update-check");
+privateUpdateCheck.hidden = !["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+privateUpdateCheck.addEventListener("toggle", () => { if (!privateUpdateCheck.open) updateToken.value = ""; });
 document.querySelector("#check-updates").addEventListener("click", async (event) => {
   const button = event.currentTarget;
   const status = document.querySelector("#update-status");
   const download = document.querySelector("#download-update");
   button.disabled = true;
   download.hidden = true;
+  releaseInstaller.hidden = true;
+  checkedReleaseTag = "";
   status.textContent = "Checking GitHub for updates…";
   try {
-    const release = await requestJson("/api/update/check");
+    const token = updateToken.value.trim();
+    const release = await requestJson("/api/update/check", token ? {
+      method: "POST",
+      headers: { "X-RPCS-Update": "1" },
+      body: JSON.stringify({ token }),
+    } : undefined);
     checkedReleaseTag = release.latest_version;
+    document.querySelector("#open-releases").href = release.release_url;
     if (release.update_available) {
       status.textContent = `Update available: ${release.release_name} (${release.latest_version}). Current version: ${release.current_version}.`;
-      download.hidden = false;
+      if (release.installer_url) {
+        releaseInstaller.href = release.installer_url;
+        releaseInstaller.hidden = false;
+        updateToken.value = "";
+      } else {
+        download.hidden = false;
+      }
     } else {
+      updateToken.value = "";
       status.textContent = "No update is available. You have the latest release.";
     }
   } catch (error) { status.textContent = error.message; }
@@ -2167,11 +2189,16 @@ document.querySelector("#download-update").addEventListener("click", async (even
   button.disabled = true;
   status.textContent = "Downloading the latest release from GitHub…";
   try {
-    const result = await requestJson("/api/update/download", { method: "POST", body: JSON.stringify({ tag: checkedReleaseTag }) });
+    const token = updateToken.value.trim();
+    const result = await requestJson("/api/update/download", {
+      method: "POST",
+      headers: { "X-RPCS-Update": "1" },
+      body: JSON.stringify({ tag: checkedReleaseTag, token }),
+    });
     status.textContent = `Latest release downloaded to ${result.file}. Copy this archive to USB or unpack it on the master after stopping RPCS.`;
     button.hidden = true;
   } catch (error) { status.textContent = error.message; }
-  finally { button.disabled = false; }
+  finally { updateToken.value = ""; button.disabled = false; }
 });
 function openLeaderNoteDialog(target, location = "Whole song") {
   const songId = target === preview ? activeSongId : target.dataset.songId;
