@@ -1,5 +1,12 @@
 (() => {
   const da = {
+    "Add request": "Tilføj et ønske",
+    "＋ Add request": "＋ Tilføj et ønske",
+    "Request queued.": "Ønsket er sat i kø.",
+    "Performance tools": "Spilleværktøjer",
+    "No songs in this set.": "Der er ingen sange på sætlisten.",
+    "Create a set list in Setlists.": "Opret en sætliste under Sætlister.",
+    "This song is already playing.": "Denne sang spilles allerede.",
     "Choose a member": "Vælg et medlem",
     "Could not delete song.": "Kunne ikke slette sangen.",
     "Could not download the GitHub release.": "Kunne ikke hente udgivelsen fra GitHub.",

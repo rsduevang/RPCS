@@ -1762,6 +1762,20 @@ class RPCSHandler(BaseHTTPRequestHandler):
                         active["song_ids"].append(song_id)
                     if payload.get("make_current") or not state.get("current_song_id"):
                         state["current_song_id"] = song_id
+                elif action == "add-request":
+                    if active is None or active["id"] != payload.get("setlist_id"):
+                        raise SongError("The active set changed. Try again.")
+                    song_id = payload.get("song_id")
+                    if not isinstance(song_id, str) or read_song(song_id) is None:
+                        raise SongError("Choose a saved song first.")
+                    current = state.get("current_song_id")
+                    if current == song_id:
+                        raise SongError("This song is already playing.")
+                    songs_in_set = active["song_ids"]
+                    if song_id in songs_in_set:
+                        songs_in_set.remove(song_id)
+                    position = songs_in_set.index(current) + 1 if current in songs_in_set else 0
+                    songs_in_set.insert(position, song_id)
                 elif action in ("move-up", "move-down", "remove-song"):
                     song_id = payload.get("song_id")
                     if active is None or song_id not in active.get("song_ids", []):

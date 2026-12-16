@@ -96,31 +96,35 @@
           </div>
         </section>
         <section id="live-view" class="master-view" aria-label="Live concert controls">
-          <section class="live-control-panel" aria-label="Live set controls">
-          <label class="live-setlist-control">Active set
-            <select id="active-setlist"></select>
-          </label>
-          <button id="new-setlist" class="button button-quiet" type="button">New set</button>
-          <label class="live-song-control">Current set song
-            <select id="live-song-select"></select>
-          </label>
-          <button id="add-open-song" class="button button-quiet" type="button" disabled>Add song from library</button>
-          <div class="live-order-actions">
-            <button id="move-song-up" class="button button-quiet" type="button" disabled>↑ Move earlier</button>
-            <button id="move-song-down" class="button button-quiet" type="button" disabled>↓ Move later</button>
-            <button id="remove-set-song" class="button button-quiet" type="button">Remove</button>
-          </div>
-          <div class="transport-actions">
-            <button id="previous-song" class="button button-quiet" type="button">← Previous</button>
-            <button id="next-song" class="button button-primary" type="button">Next →</button>
-          </div>
-          <span id="live-status" class="live-status" role="status">No active set</span>
-          <a class="screen-link" href="/screen/master" target="_blank" rel="noopener">Open musician screen</a>
+          <section class="live-queue" aria-label="Live set controls">
+            <label class="live-setlist-control">Active set
+              <select id="active-setlist"></select>
+            </label>
+            <button id="new-setlist" class="button button-quiet" type="button" hidden>New set</button>
+            <ol id="live-queue-list" aria-label="Set list"></ol>
+            <select id="live-song-select" hidden aria-label="Set list"></select>
+            <div class="live-order-actions">
+              <button id="move-song-up" class="button button-quiet" type="button" disabled>↑ Move earlier</button>
+              <button id="move-song-down" class="button button-quiet" type="button" disabled>↓ Move later</button>
+              <button id="remove-set-song" class="button button-quiet" type="button">Remove</button>
+            </div>
+            <button id="add-open-song" class="button button-quiet live-request" type="button" disabled>＋ Add request</button>
+            <p id="live-request-status" class="live-request-status" role="status"></p>
+            <span id="live-status" class="live-status" role="status">No active set</span>
           </section>
-
           <section class="live-focus" aria-label="Current live song">
-            <div class="live-focus-heading"><div><p class="eyebrow">Now playing</p><h3 id="live-focus-title">Waiting for a song</h3><p id="live-focus-meta"></p><p id="live-set-context" class="live-set-context"></p></div><div class="transpose-controls" data-transpose-panel><button class="button button-quiet" data-transpose-direction="down" type="button" aria-label="Transpose down one semitone">−</button><output data-transpose-label>No song selected</output><button class="button button-quiet" data-transpose-direction="up" type="button" aria-label="Transpose up one semitone">+</button><button class="button button-quiet" data-transpose-direction="reset" type="button">Reset</button></div><a class="screen-link" href="/screen/master" target="_blank" rel="noopener">Open musician display ↗</a></div>
-            <div class="stage-controls" data-stage="live"></div>
+            <div class="live-focus-heading">
+              <div><p class="eyebrow">Now playing</p><h3 id="live-focus-title">Waiting for a song</h3><p id="live-focus-meta"></p><p id="live-set-context" class="live-set-context"></p></div>
+              <div class="transport-actions">
+                <button id="previous-song" class="button button-quiet" type="button">← Previous</button>
+                <button id="next-song" class="button button-primary" type="button">Next →</button>
+              </div>
+            </div>
+            <details class="live-tools">
+              <summary>Performance tools</summary>
+              <div class="transpose-controls" data-transpose-panel><button class="button button-quiet" data-transpose-direction="down" type="button" aria-label="Transpose down one semitone">−</button><output data-transpose-label>No song selected</output><button class="button button-quiet" data-transpose-direction="up" type="button" aria-label="Transpose up one semitone">+</button><button class="button button-quiet" data-transpose-direction="reset" type="button">Reset</button></div>
+              <div class="stage-controls" data-stage="live"></div>
+            </details>
             <article id="live-focus-chart" class="chart-preview live-focus-chart"><div class="empty-preview">Select a song from the set list.</div></article>
           </section>
         </section>
@@ -488,6 +492,7 @@
       </div>
       <nav id="letter-index" class="letter-index" aria-label="Jump to a letter"></nav>
       <p id="picker-count" class="picker-count" role="status"></p>
+      <p id="picker-request-error" class="live-request-status" role="status" hidden></p>
       <ul id="picker-song-list" class="picker-song-list" aria-label="Matching songs"></ul>
     </dialog>
 

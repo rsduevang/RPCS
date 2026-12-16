@@ -1,6 +1,7 @@
 """Regression checks for master commands. Run with python -m unittest discover -s tests."""
 import unittest
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 import app
 
@@ -20,6 +21,31 @@ class StageTest(unittest.TestCase):
     def send(self, action, **changes):
         args = dict(mode="live", song_id="a", setlist_id="set", action=action)
         app.performance_action(self.state, {**args, **changes})
+
+    def test_request_moves_an_existing_song_to_next_without_interrupting_live(self):
+        state = self.state
+        state["setlists"][0]["song_ids"] = ["previous", "a", "b", "request"]
+        state["revision"] = 1
+        state["jump"] = {"song_id": "a", "index": 2, "mode": "live"}
+        handler = Mock()
+        handler.read_json.return_value = {"action": "add-request", "setlist_id": "set", "song_id": "request"}
+        with patch.object(app, "load_state", return_value=state), patch.object(app, "read_song", return_value=("", {})), \
+                patch.object(app, "save_state") as save, patch.object(app, "live_state", return_value={}):
+            app.RPCSHandler.post_action(handler, SimpleNamespace(path="/api/live"))
+            save.assert_called_once_with(state)
+            handler.send_json.assert_called_once_with(200, {})
+        self.assertEqual(state["setlists"][0]["song_ids"], ["previous", "a", "request", "b"])
+        self.assertEqual(state["current_song_id"], "a")
+        self.assertEqual(state["transpose_semitones"], 2)
+        self.assertEqual(state["jump"]["index"], 2)
+
+    def test_request_rejects_a_changed_set_list(self):
+        handler = Mock()
+        handler.read_json.return_value = {"action": "add-request", "setlist_id": "previous-set", "song_id": "b"}
+        with patch.object(app, "load_state", return_value=self.state), patch.object(app, "save_state") as save:
+            app.RPCSHandler.post_action(handler, SimpleNamespace(path="/api/live"))
+        save.assert_not_called()
+        handler.send_json.assert_called_once_with(400, {"error": "The active set changed. Try again."})
 
     @patch.object(app, "read_song", return_value=("{soc}\n{eoc}\n{start_of_chorus}\n{end_of_chorus}\n{start_of_ending}", {}))
     def test_section_repeats_and_bounds(self, _read):

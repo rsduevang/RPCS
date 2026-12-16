@@ -2,6 +2,11 @@
 
 Her er de vigtigste ændringer i RPCS. Udgivelserne findes også på GitHub. Versionshistorikken kan læses lokalt på bandets netværk uden internet.
 
+## [0.5.2-dev] - In development
+
+### Ændret
+- Live viser sætlisten ved siden af sangarket og samler de øvrige spilleværktøjer. Søg i det lokale sangbibliotek, og sæt et ønske i kø lige efter den aktuelle sang.
+
 ## [0.5.1] - 2026-12-16
 
 ### Rettet
