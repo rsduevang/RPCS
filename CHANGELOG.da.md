@@ -2,9 +2,13 @@
 
 Her er de vigtigste ændringer i RPCS. Udgivelserne findes også på GitHub. Versionshistorikken kan læses lokalt på bandets netværk uden internet.
 
-## [0.5.2-dev] - In development
+## [0.5.2] - 2026-12-16
+
+### Nyt
+- Importér akkordark, du har tilladelse til at bruge, fra Open Filk, GitHub Raw eller indsat tekst. Gennemgå kladden, og behold det angivne tempo eller bank et nyt, før du gemmer.
 
 ### Ændret
+- Skift visning med ét klik under forberedelsen. Sange, Sætlister og Øve har større knapper og tilpasser sig skærmens bredde.
 - Live viser sætlisten ved siden af sangarket og samler de øvrige spilleværktøjer. Søg i det lokale sangbibliotek, og sæt et ønske i kø lige efter den aktuelle sang.
 
 ## [0.5.1] - 2026-12-16

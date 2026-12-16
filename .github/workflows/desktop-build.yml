@@ -13,7 +13,34 @@ permissions:
   contents: write
 
 jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: |
+          python -m pip install -r requirements.txt
+          python -m unittest discover -s tests
+      - name: Prepare draft for tagged builds
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          test "$tag" = "v$(cat VERSION)"
+          awk -v v="[${tag#v}]" '$1=="##" {if (copy) exit; copy=($2==v); next} copy' CHANGELOG.md > release.md
+          test -s release.md
+          if gh release view "$tag" --json isDraft > existing.json; then
+            jq -e '.isDraft' existing.json
+          else
+            gh release create "$tag" --verify-tag --draft --title "RPCS $tag" --notes-file release.md
+          fi
+
   package:
+    needs: prepare
     name: Package ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     strategy:
@@ -103,12 +130,20 @@ jobs:
           chmod 755 "$root/usr/bin/rpcs"
           dpkg-deb --build --root-owner-group "$root" "artifacts/rpcs_${version}_amd64.deb"
 
-      - name: Upload desktop bundle
+      - name: Keep manually requested test builds
+        if: github.event_name == 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/')
         uses: actions/upload-artifact@v4
         with:
           name: RPCS-${{ runner.os }}-${{ runner.arch }}
           path: artifacts/*
           if-no-files-found: error
+
+      - name: Upload installer directly to draft
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" artifacts/* --clobber
 
   publish-release:
     permissions:
@@ -119,18 +154,15 @@ jobs:
     needs: package
     runs-on: ubuntu-latest
     steps:
-      - name: Download platform bundles
-        uses: actions/download-artifact@v4
-        with:
-          path: release-assets
-          merge-multiple: true
-
-      - name: Create release and attach platform installers
-        uses: softprops/action-gh-release@v2
-        with:
-          generate_release_notes: true
-          files: release-assets/*
-          fail_on_unmatched_files: true
+      - name: Verify all three installers and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets,isDraft |
+            jq -e --arg deb "rpcs_${tag#v}_amd64.deb" '.isDraft and all(.assets[]; .size > 0) and (([.assets[].name]|sort) == ["RPCS-Windows-x64-Setup.exe","RPCS-macOS-ARM64.dmg",$deb])'
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false --latest
 
       - name: Close the completed release milestone
         env:

@@ -2,9 +2,13 @@
 
 All notable changes to RPCS - Rehearsal, Performance & Chord System are recorded here. Published versions are also tagged and documented with GitHub Releases. This file is served locally so it remains available on the band's Wi-Fi without internet access.
 
-## [0.5.2-dev] - In development
+## [0.5.2] - 2026-12-16
+
+### Added
+- Import authorized web chord charts from Open Filk, GitHub Raw or pasted text. Review the draft, keep the supplied BPM or tap in a tempo before saving.
 
 ### Changed
+- Switch preparation views with one click. Songs, Setlists and Rehearsal have larger controls and responsive layouts.
 - Live shows the set list beside the chart and groups secondary performance controls. Search the local catalog to queue a crowd request immediately after the current song.
 
 ## [0.5.1] - 2026-12-16
