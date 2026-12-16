@@ -522,3 +522,41 @@ body.master-mode-live .live-focus-heading { gap: 12px; padding: 0; align-items: 
   body.master-mode-live .live-focus-chart { height: 52dvh; }
   body.master-mode-live .transport-actions { flex: 0 1 auto; }
 }
+
+/* Preparation workspaces share a navigation rail and an action group. */
+body:not(.master-mode-live) .workspace { padding: 26px clamp(14px, 2.4vw, 40px) 36px; }
+body:not(.master-mode-live) .topbar { border: 0; padding: 4px 0 16px; }
+body:not(.master-mode-live) .topbar h2 { font-size: clamp(20px, 2vw, 28px); letter-spacing: -.025em; }
+body:not(.master-mode-live) .master-band-line { color: var(--muted); font-size: 11px; }
+.master-mode-live .prep-nav { display:none; }
+.prep-nav, .prep-tabs, .prep-tools { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+.prep-nav { justify-content:space-between; padding: 8px; border:1px solid var(--line); background:var(--panel); border-radius:14px; margin-bottom:18px; }
+.prep-tabs button { font-family:inherit; font-size:14px; font-weight:600; color:var(--muted); border:1px solid transparent; background:transparent; padding:0 16px; border-radius:8px; cursor:pointer; }
+.prep-tabs button:hover { background:var(--panel-raised); color:var(--text); }
+.prep-tabs button[aria-current] { color:var(--blue); background:var(--blue-dark); border-color:var(--blue); }
+body:not(.master-mode-live) .workspace :is(.button, select, .prep-tabs button) { min-height:44px; min-width:44px; font-size:14px; border-radius:9px; }
+body:not(.master-mode-live) .mode-control { height:44px; }
+body:not(.master-mode-live) .mode-control select { width:155px; }
+.workspace :is(button,select,input,textarea):focus-visible { outline: 2px solid var(--blue); outline-offset:2px; }
+.workspace :is(.editor-layout,.rehearsal-view) { gap:16px; margin-top:0; }
+.workspace .master-view h3 { font-size:17px; letter-spacing:-.015em; }
+.workspace :is(.section-heading,.rehearsal-master-header,.setlist-manager-toolbar,.editor-actions) { flex-wrap:wrap; gap:10px; }
+.workspace :is(.section-heading p,.rehearsal-master p,.managed-setlist-meta,.editor-help,.setlist-manager-status) { font-size:13px; line-height:1.5; color:var(--muted); }
+.workspace :is(.setlist-manager-toolbar,.song-setlist-actions,.rehearsal-master) label { font-size:11px; color:var(--muted); }
+.workspace .managed-setlist-songs { max-width:none; gap:0; }
+.workspace .managed-setlist-item { padding:10px 6px; border:0; border-bottom:1px solid var(--line); border-radius:0; background:transparent; overflow-wrap:anywhere; }
+.managed-setlist-item:is(:hover,:focus-within) { background:var(--panel-raised); }
+.workspace .managed-setlist-title { font-size:15px; }
+.workspace .managed-setlist-position { font-size:14px; color:var(--blue); font-variant-numeric:tabular-nums; }
+@media(max-width:1050px) {
+  .workspace .editor-layout, body.master-mode-rehearsal .workspace .rehearsal-view { grid-template-columns:minmax(0,1fr); }
+  .prep-tools { margin-left:auto; }
+  .prep-tabs { flex:1 1 auto; }
+  .prep-tabs button { flex:auto; padding:0 8px; }
+}
+@media(max-width:760px) {
+  body:not(.master-mode-live) .workspace .topbar { display:grid; grid-template-columns:minmax(0,1fr) auto; }
+  body:not(.master-mode-live) .topbar-actions { grid-row:2; grid-column:1/-1; margin:0; }
+  .workspace .managed-setlist-item { grid-template-columns:24px minmax(0,1fr) auto auto auto; }
+  .workspace .managed-setlist-meta { display:none; }
+}

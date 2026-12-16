@@ -166,6 +166,9 @@ function showSongTitle(title, fallback) {
   workspaceTitle.textContent = title || fallback;
 }
 
+const prepTabs = document.querySelectorAll(".prep-tabs button");
+for (const tab of prepTabs) tab.onclick = () => setMasterMode(tab.dataset.mode);
+
 function setMasterMode(mode) {
   Stage.disarm();
   const modes = ["live", "rehearsal", "songs", "setlists", "settings", "connect"];
@@ -173,6 +176,10 @@ function setMasterMode(mode) {
   document.body.classList.remove(...modes.map(name => "master-mode-" + name));
   document.body.classList.add(`master-mode-${selected}`);
   masterModeSelect.value = selected;
+  for (const tab of prepTabs) {
+    if (tab.dataset.mode === selected) tab.setAttribute("aria-current", "page");
+    else tab.removeAttribute("aria-current");
+  }
   liveView.hidden = selected !== "live";
   rehearsalView.hidden = selected !== "rehearsal";
   songsView.hidden = selected !== "songs";

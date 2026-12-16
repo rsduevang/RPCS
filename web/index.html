@@ -56,13 +56,25 @@
           </div>
           <div class="topbar-actions">
             <span id="app-version" class="version-badge">v0.1.0-dev</span>
-            <button id="songs-browse" class="button button-quiet songs-only-action" type="button" data-i18n="Browse library">Browse library</button>
-            <button id="songs-import" class="button button-quiet songs-only-action" type="button" aria-haspopup="dialog">Import</button>
-            <button id="songs-new" class="button button-primary songs-only-action" type="button">＋ <span data-i18n="New song">New song</span></button>
             <button id="open-changelog" class="button button-quiet" type="button" data-i18n="What's new">What's new</button>
           </div>
           <label class="mode-control"><span>Mode</span><select id="master-mode-select" aria-label="Mode"><option value="live">Live</option><option value="rehearsal">Rehearsal</option><option value="songs">Songs</option><option value="setlists">Setlists</option><option value="connect">Connect</option><option value="settings">Settings</option></select></label>
         </header>
+
+        <div class="prep-nav">
+          <nav class="prep-tabs">
+            <button data-mode="songs">Songs</button>
+            <button data-mode="setlists">Setlists</button>
+            <button data-mode="rehearsal">Rehearsal</button>
+            <button data-mode="connect">Connect</button>
+            <button data-mode="settings">Settings</button>
+          </nav>
+          <div class="prep-tools">
+            <button id="songs-browse" class="button button-quiet songs-only-action" type="button" data-i18n="Browse library">Browse library</button>
+            <button id="songs-import" class="button button-quiet songs-only-action" type="button" aria-haspopup="dialog">Import</button>
+            <button id="songs-new" class="button button-primary songs-only-action" type="button">＋ <span data-i18n="New song">New song</span></button>
+          </div>
+        </div>
 
         <section id="connect-view" class="master-view" hidden>
           <div class="connect-panel">
