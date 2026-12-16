@@ -563,11 +563,9 @@ body:not(.master-mode-live) .mode-control select { width:155px; }
 
 #web-chart { width:min(680px,94vw); max-height:90dvh; padding:22px; border-radius:16px; }
 #web-chart p { font-size:14px; color:var(--muted); line-height:1.55; }
-#web-search,.web-row { display:flex; flex-wrap:wrap; align-items:end; gap:10px; }
+.web-row { display:flex; flex-wrap:wrap; align-items:end; gap:10px; }
 #web-chart label { display:grid; gap:6px; flex:1 1 130px; min-width:0; font-size:14px; }
 #web-chart :is(input,textarea) { width:100%; min-height:44px; padding:10px; background:var(--page); border:1px solid var(--line); color:var(--text); border-radius:8px; }
 #web-chart button { min-height:44px; }
 #web-form { display:grid; gap:14px; margin-top:18px; border-top:1px solid var(--line); padding-top:16px; }
-#web-matches { display:grid; max-height:180px; overflow:auto; gap:4px; }
-#web-matches button { justify-content:start; white-space:normal; text-align:left; }
 #web-chart #web-message { color:var(--blue); }

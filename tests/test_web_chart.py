@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import app
 import band_transfer
-from chart_sources import web_chart, filk_search
+from chart_sources import web_chart
 
 
 class WebCharts(unittest.TestCase):
@@ -52,15 +52,7 @@ Over the sea
             self.assertIn("{tempo: 122}", draft)
 
     def test_reject_invalid(self):
-        for data in ({"url": "https://localhost/a"}, {"url": "http://filksongbook.com/songs/x"},
+        for data in ({"url": "https://localhost/a"}, {"url": "https://filksongbook.com/songs/Chordpro/example.pro"},
                      {"text": "Just lyrics"}, {"text": "<html>[A]song"}, {"text": "[A]hi", "tempo": "0"}):
             with self.assertRaises(ValueError):
                 web_chart(data)
-
-    def test_index(self):
-        url = "https://filksongbook.com/songs/Chordpro/example.pro"
-        row = f"""<li class="song-entry"><a href='a'>My Song</a> (The Band) <a href='{url}' download>file</a></li>"""
-        with patch("chart_sources.download_chart", return_value=row):
-            self.assertEqual(filk_search("song", "band"), [{"label": "My Song (The Band)", "url": url}])
-            self.assertFalse(filk_search("song", "other"))
-

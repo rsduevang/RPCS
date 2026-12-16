@@ -72,10 +72,9 @@ def download_chart(url):
             return None
 
     parts = urlsplit(url)
-    allowed = {"filksongbook.com": "/songs/", "raw.githubusercontent.com": "/"}
-    if (parts.scheme != "https" or parts.netloc not in allowed
-            or not parts.path.startswith(allowed[parts.netloc]) or parts.query or parts.fragment):
-        raise ValueError("Use a direct HTTPS file link from Open Filk or GitHub Raw, or paste the chart.")
+    if (parts.scheme != "https" or parts.netloc != "raw.githubusercontent.com"
+            or not parts.path.startswith("/") or parts.query or parts.fragment):
+        raise ValueError("Use a direct HTTPS file link from GitHub Raw, or paste the chart.")
     with build_opener(NoRedirect).open(url, timeout=10) as response:
         raw = response.read(262145)
     if len(raw) > 262144:
@@ -146,26 +145,3 @@ def web_chart(data):
     credit = re.sub(r"[{}\r\n]", "", credit)
     result.insert(1, "{meta: source " + credit + "}")
     return "\n".join(result).rstrip() + "\n"
-
-
-
-def filk_search(title, artist):
-    """Filter the public title index locally. Only fetch the chosen arrangement."""
-    from html import unescape
-    title, artist = title.strip().casefold(), artist.strip().casefold()
-    if not (title or artist):
-        raise ValueError("Enter a title or artist.")
-    index = download_chart("https://filksongbook.com/songs/_index/by_title__en.html")
-    matches = []
-    for row in index.split('class="song-entry"')[1:]:
-        row = row.partition("</li>")[0]
-        link = re.search(r"""href=['"](https://filksongbook\.com/songs/Chordpro/[^'"]+\.pro)['"]""", row)
-        if not link:
-            continue
-        name, _, by = row[:link.start()].partition("</a>")
-        name = unescape(re.sub("<[^>]+>", "", "<li " + name)).strip()
-        by = unescape(re.sub("<[^>]*>?", "", by)).strip()
-        if title in name.casefold() and artist in by.casefold():
-            matches.append({"label": f"{name} {by}", "url": link[1]})
-    return matches
-

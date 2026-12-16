@@ -1226,14 +1226,9 @@ class RPCSHandler(BaseHTTPRequestHandler):
                 self.send_json(403, {"error": "Search on the master computer using localhost."})
                 return
             if request.path == "/api/web-chart":
-                from chart_sources import filk_search, web_chart
+                from chart_sources import web_chart
                 try:
-                    params = self.read_json()
-                    if params.get("search"):
-                        matches = filk_search(str(params.get("title", "")), str(params.get("artist", "")))
-                        self.send_json(200, {"matches": matches})
-                        return
-                    draft, _ = validate_song(web_chart(params))
+                    draft, _ = validate_song(web_chart(self.read_json()))
                     self.send_json(200, {"text": draft})
                 except (OSError, UnicodeError):
                     self.send_json(502, {"error": "Chart unavailable. Check the link or paste the chart."})

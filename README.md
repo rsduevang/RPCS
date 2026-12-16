@@ -207,7 +207,7 @@ RPCS is licensed under the MIT License. You may use, modify, and redistribute it
 
 ### Web chord charts
 
-On the master, open **Songs → Import → Web chord chart**. Search [Open Filk](https://filksongbook.com/songs/) by title or artist and select a version, enter a direct HTTPS file link from filksongbook.com/songs/ or raw.githubusercontent.com, or paste authorized chart text. For plain text, enter a song title if the file lacks a title directive. Use spaces to align chord names over lyrics. Keep credits and [per-song licenses](https://filksongbook.com/info/en/licenses/) intact. Check permission for your particular performance or distribution.
+On the master, open **Songs → Import → Web chord chart**. Enter a direct HTTPS file link from raw.githubusercontent.com or paste authorized chart text. For plain text, enter a song title if the file lacks a title directive. Use spaces to align chord names over lyrics. Keep credits and per-song licenses intact. Check permission for your particular performance or distribution.
 
 Leave the tempo blank to keep the chart's BPM, type a replacement or tap along. Choose **Preview in Songs**, check the ChordPro draft and click **Save song**. A saved chart includes the source metadata and works offline with the usual USB backup and transfer tools. Search and downloads require internet. Pasting works locally. HTML pages, redirects and lyrics-only files are unsupported.
 

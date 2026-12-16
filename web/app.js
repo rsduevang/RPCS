@@ -2594,20 +2594,16 @@ try {
 
 function setupWebChart() {
   const dialog = document.querySelector("#web-chart");
-  const search = dialog.querySelector("#web-search");
   const form = dialog.querySelector("#web-form");
   const message = dialog.querySelector("#web-message");
-  const matches = dialog.querySelector("#web-matches");
   const fields = form.elements;
   let taps = [];
   let pending;
   function reset() {
     pending?.abort();
     taps = [];
-    search.reset();
     form.reset();
     fields.url.disabled = fields.text.disabled = false;
-    matches.replaceChildren();
     message.textContent = "";
   }
   document.querySelector("#import-web").onclick = () => {
@@ -2630,36 +2626,14 @@ function setupWebChart() {
     event.preventDefault();
     pending?.abort();
     const controller = pending = new AbortController();
-    const searching = event.target === search;
-    if (searching) matches.replaceChildren();
     message.textContent = "Loading chart data…";
     try {
-      const payload = Object.fromEntries(new FormData(search));
-      if (searching) payload.search = true;
-      else Object.assign(payload, Object.fromEntries(new FormData(form)));
+      const payload = Object.fromEntries(new FormData(form));
       const result = await requestJson("/api/web-chart", {
         method:"POST", headers:{"X-RPCS-Home":"search"}, signal:controller.signal, body:JSON.stringify(payload)
       });
       if (!dialog.open || controller.signal.aborted) return;
       message.textContent = "";
-      if (searching) {
-        for (const match of result.matches) {
-          const button = document.createElement("button");
-          button.className = "button button-quiet";
-          button.textContent = match.label;
-          button.onclick = () => {
-            if (fields.text.value.trim() && !window.confirm(RPCS.t("Replace pasted text?"))) return;
-            fields.text.value = "";
-            fields.url.disabled = false;
-            fields.url.value = match.url;
-            fields.url.oninput();
-            fields.url.focus();
-          };
-          matches.append(button);
-        }
-        if (!result.matches.length) message.textContent = "No matching charts. Try a direct link or paste the chart.";
-        return;
-      }
       if (chordproInput.value && !window.confirm(RPCS.t("Replace the editor contents with this draft? Unsaved edits will be lost."))) return;
       dialog.close();
       startSingleImport();
@@ -2668,6 +2642,6 @@ function setupWebChart() {
       if (!controller.signal.aborted) message.textContent = error.message;
     }
   }
-  form.onsubmit = search.onsubmit = submit;
+  form.onsubmit = submit;
 }
 setupWebChart();

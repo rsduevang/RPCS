@@ -413,14 +413,9 @@
     <dialog id="web-chart" class="app-dialog" aria-labelledby="web-heading">
       <header class="dialog-header"><h2 id="web-heading">Web chord chart</h2><button class="button button-quiet" id="web-close">Cancel</button></header>
       <p>Only import charts you have permission to use. Check each song’s license before sharing.</p>
-      <form id="web-search">
-        <label>Song title<input name="title"></label>
-        <label>Artist<input name="artist"></label>
-        <button class="button button-quiet">Search Open Filk</button>
-      </form>
-      <div id="web-matches" data-i18n-protected></div>
       <form id="web-form">
-        <label>Direct HTTPS file link (Open Filk or GitHub Raw)<input name="url" type="url" placeholder="https://"></label>
+        <label>Song title (if missing from the chart)<input name="title"></label>
+        <label>Direct HTTPS file link (GitHub Raw)<input name="url" type="url" placeholder="https://"></label>
         <label>Or paste ChordPro or chords above lyrics<textarea name="text" rows="7" spellcheck="false"></textarea></label>
         <div class="web-row">
           <label>Tempo override (BPM)<input name="tempo" type="number" min="1" max="999"></label>
