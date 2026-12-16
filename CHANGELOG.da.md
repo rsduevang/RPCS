@@ -1,0 +1,86 @@
+# Versionshistorik
+
+Her er de vigtigste ændringer i RPCS. Udgivelserne findes også på GitHub. Versionshistorikken kan læses lokalt på bandets netværk uden internet.
+
+## [0.5.1] - 2026-12-16
+
+### Rettet
+- Dansk dækker arbejdsområder, musikernes betjening, dialoger og statusmeddelelser. Sangkilder og personlige noter beholder deres oprindelige ordlyd.
+- Nyheder viser hele versionshistorikken på dansk, når Dansk er valgt.
+- Opdateringspanelet linker til GitHubs udgivelsesside, hvor du kan logge ind. Du kan også bruge et token med læseadgang til at søge efter opdateringer i det private depot. Skrivebordsappen linker til den passende installationsfil, når den findes.
+
+## [0.5.0] - 2026-12-15
+
+### Nyt
+- Under Indstillinger kan du gemme en fuld sikkerhedskopi, oprette en hjemmekopi til én musiker eller eksportere ændringer i forhold til et tidligere arkiv. Gennemgå konflikterne og vælg, hvilke ændringer du vil importere fra USB.
+- Hjemmecomputeren kan uploade og hente arkiver manuelt via et privat GitHub-depot. Live og Øve fungerer fortsat på det lokale netværk.
+- Tilsluttede skærme beholder det aktuelle sangark og den aktive sangliste i hukommelsen ved afbrudt Wi-Fi. Musikeren kan bladre i de gemte sangark. Skærmen følger igen bandlederen, når forbindelsen vender tilbage.
+- Mørk scene og Lyst lokale ændrer farverne på masterens kontroller, forhåndsvisninger og musikskærme. Hver musiker kan vælge en anden belysning på sin egen skærm.
+- Demosangen viser spillenoter, sektionshop og visning efter rolle. Åbn en ny kladde under Importer → Demosang, og brug den danske eller engelske vejledning til at prøve visningsindstillinger og noter.
+
+### Rettet
+- Forhåndsvisningen viser straks den valgte rolle ud fra kladden. Grundtone beholder m for mol, fjerner udvidelser og viser bastonen i skråstregsakkorder.
+- Knappen Nyheder bruger det valgte sprog på masteren, i forhåndsvisningen og på musikskærmen.
+
+## [0.4.1] - 2026-12-14
+
+### Ændret
+- Masterens skrivebordsapp starter maksimeret første gang. Derefter husker den vinduets placering, størrelse og maksimerede tilstand.
+- Tryk F11 for at skifte til fuld skærm eller Esc for at afslutte fuld skærm. Lukker du appen i fuld skærm, åbner den med det foregående vindueslayout næste gang.
+
+## [0.4.0] - 2026-12-14
+
+### Ændret
+- Live og Øve viser sangens placering på listen. Du kan flytte en sang op eller ned uden at skifte sang på musikskærmene. Knapperne er slået fra, når sangen ikke kan flyttes længere.
+
+### Nyt
+- Hop til en markeret sektion eller sangens start i Live og Øve. Tilsluttede skærme følger bandlederen.
+- Tilføj indtælling, tempo, stemning, capo, hvem der starter, og en afslutning i sangkilden. Gem kladden for at dele oplysningerne.
+- Sæt en pedal, der fungerer som tastatur, op under Tilslut → Fodpedal. Aktivér den derefter i Live eller Øve. Pedalen stopper ved enderne af listen og ignorerer lange eller hurtige tryk.
+- Nye installationer får den originale demosang The Last Bus Home med tekst, akkorder og spillenoter. Eksisterende biblioteker beholder deres sange.
+- Importer i Sange og Øve giver adgang til filimport og søgning i LRCLIB efter enkelte sange eller en hel sangliste. Gennemgå hver indspilning og gem kladden enkeltvis, med toneart og spillenoter efter behov.
+- Søg i LRCLIB fra Sange på masteren efter kunstner, titel eller begge dele. Gennemgå indspilningen og åbn teksten som en kladde. Importér eventuelt MIDI først for at kombinere teksten med forslag til akkorder. Gem sang gemmer den færdige kladde.
+
+## [0.3.0] - 2026-12-13
+
+### Nyt
+- Tilslut telefoner og computere med en QR-kode eller pinkode. De følger Live, Øve, Sange og Sætlister. Hold markøren over Tilsluttet for at se, hvem der er med.
+- Find masteren via det lokale Wi-Fi, og tildel skærme med en kode under Tilslut. Her kan du også fjerne eller ændre tildelingerne.
+- Åbn Indstillinger i menuen Tilstand for at styre musikere, roller, bandnavn, sprog, skærmbelysning og opdateringer. Gennemgå fulde akkorder, grundtoner og instrumenttransponering under Sange.
+- Markér tekst under Sange, og højreklik for at gennemgå ændringer, der gælder for flere ens linjer i ChordPro-kladden.
+- Forbered sangark hjemme med prepare.py. Brug et godkendt ChordPro-katalog via HTTPS eller sangtekster fra LRCLIB, eventuelt med akkordforslag fra MIDI. Eksportér den gennemgåede .cho-fil til den offline master.
+- Tilføj fælles noter eller noter til en enkelt musiker fra forhåndsvisningen af en gemt sang. Højreklik på en linje, en overskrift eller mellemrummet mellem to sektioner for at placere noten.
+- Transponér den aktive sang i halvtoner fra masteren i Live eller Øve. Musikskærmene får sangarket i den nye toneart. Den gemte sangkilde bevares.
+- Transponér kilden under Sange. Ændringerne gælder kladden, indtil du trykker Gem sang.
+- Højreklik på en tekstlinje eller en sektionsoverskrift på øvearket, og vælg i dialogen, om noten skal deles med alle eller med én musiker.
+- Tilføjede en skrivebordsapp til masteren med en fast datamappe for hvert styresystem og installationspakker til Windows, macOS og Linux via GitHub Actions.
+- Musikere kan redigere private noter direkte på musikskærmen. Noterne gemmes med det samme. RPCS kontrollerer musikerens adgang, før private noter vises. Bandlederens fælles noter vises på alle skærme.
+- Opret, redigér og slet private noter for hele sangen eller en enkelt tekstlinje. Noterne gemmes separat fra bandets fælles ChordPro-kilde.
+
+## [0.2.0] - 2026-12-13
+
+### Nyt
+- Import af OnSong-filer åbner en redigerbar ChordPro-kladde til gennemgang. Importen konverterer sangoverskrifter, metadata, sektioner, akkorder i tekstlinjer og genkendelige akkorder over tekstlinjerne.
+- Import af MIDI og ChordPro åbner en kladde til gennemgang. MIDI bruger indlejret tekst og akkorder, hvor de findes, og viser ellers tydeligt markerede akkordforslag og korte oplysninger om filen.
+- Gem sætlister, vælg sang og rækkefølge fra masteren, og gå til forrige eller næste sang. Musikskærmene opdateres med det samme.
+- Musikskærmen kan vises i fuld skærm. Den viser forbindelsesstatus, installeret version og versionshistorik uden internet.
+- Find sange i store biblioteker med søgning, sortering efter titel eller kunstner og navigation fra A til Z.
+- Styr belysning med en lyssensor på masteren og brug Mørk scene som standard, når sensoren ikke har et resultat. Hver musikskærm har egne valg for lys og sangformat.
+- Den senest valgte sang og kladder, der ikke er gemt, kan gendannes lokalt efter genindlæsning.
+- Opsætningsscripts til Raspberry Pi understøtter masterens offline hotspot, automatisk tilslutning og start direkte i fuld skærm.
+- Masteren viser, hvilke musikskærme der er tilsluttet.
+- Tilføjede et blåt musiklogo og layouts, der tilpasser sig skærmstørrelsen.
+- Private musikernoter og bandlederens fælles noter vises med det samme i Øve og på musikskærmene. Kun den pågældende musiker ser sine private noter.
+- Slet sange fra Sange. RPCS fjerner samtidig sangen fra sætlister og øvelister og sletter de tilknyttede noter.
+- Højreklik på markerede sanglinjer for at indsætte mærker til omkvæd, vers, bro, intro, afslutning eller instrumentale sektioner.
+
+### Ændret
+- Den blå markering langs omkvædet fortsætter uden huller mellem tekstlinjerne i masterens forhåndsvisning og på musikskærmene.
+- Noter for en hel sektion vises lige under sektionens overskrift på musikskærmen.
+- Programmet fik navnet RPCS - Rehearsal, Performance & Chord System. Raspberry Pi er fortsat understøttet.
+- Tekstlinjerne vises som standard med 10 px mellemrum på masteren og musikskærmene. Sangens kildetekst bevares.
+- Masterens forhåndsvisning bruger en mørk baggrund som standard. Du kan vælge Lyst lokale.
+- Sangtitler og kunstnernavne er centreret, og sektionsoverskrifterne er gjort lettere at læse.
+- Akkorder står lige over sangteksten med ca. 10 px mellem tekstlinjerne.
+- Import af MIDI, OnSong og ChordPro bruger ensartede linjeskift. OnSong fjerner overflødige blanklinjer mellem tekstlinjer og bevarer afsnitsskift. Hver musiker kan gemme egen skriftstørrelse og linjeafstand, mens sangkilden bevares.
+- Master og musikskærme fungerer uden internet. Søgning efter nye sange på nettet er planlagt til en senere version på hjemmecomputeren.

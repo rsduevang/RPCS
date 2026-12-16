@@ -321,8 +321,18 @@
             </section>
       <section class="update-section" id="updates" hidden aria-labelledby="update-heading">
         <h3 id="update-heading">Application updates</h3>
-        <p>Check GitHub only when you choose. A downloaded release archive is saved locally in <code>data/updates/</code> for this computer or USB transfer.</p>
-        <div class="update-actions"><button id="check-updates" class="button button-quiet" type="button">Check for updates</button><button id="download-update" class="button button-primary" type="button" hidden>Download latest release</button></div>
+        <p>Sign in on GitHub to download installers from the private releases page.</p>
+        <div class="update-actions">
+          <a class="button button-quiet" id="open-releases" href="https://github.com/rsduevang/RPCS/releases/latest" target="_blank" rel="noopener noreferrer">Open GitHub releases</a>
+          <button id="check-updates" class="button button-quiet" type="button">Check for updates</button>
+          <a class="button button-primary" id="open-update-installer" target="_blank" rel="noopener noreferrer" hidden>Open installer download</a>
+          <button id="download-update" class="button button-primary" type="button" hidden>Download source archive</button>
+        </div>
+        <details id="private-update-check" hidden>
+          <summary>Check a private release</summary>
+          <p>Use a GitHub token with Contents read access to RPCS. The token is used on this computer and is not saved.</p>
+          <label>GitHub access token <input id="update-token" type="password" maxlength="300" autocomplete="off"></label>
+        </details>
         <p id="update-status" role="status">Updates are not checked automatically.</p>
       </section>
       <section id="transfer" class="update-section" hidden>

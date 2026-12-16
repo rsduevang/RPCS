@@ -28,7 +28,11 @@ window.ChartCache = function (select, render) {
       offline = true;
       nextDownload = 0;
       const songs = [...charts.values()];
-      select.replaceChildren(...songs.map(song => new Option(song.title, song.id)));
+      select.replaceChildren(...songs.map(song => {
+        const option = new Option(song.title, song.id);
+        option.dataset.i18nProtected = "";
+        return option;
+      }));
       select.value = current?.id || songs[0]?.id || "";
       select.parentElement.hidden = songs.length === 0;
     },

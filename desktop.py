@@ -135,6 +135,7 @@ def main() -> None:
         format="%(asctime)s %(levelname)s %(message)s",
     )
     os.environ.setdefault("RPCS_HOST", "0.0.0.0")
+    os.environ["RPCS_DESKTOP"] = "1"
     preferred_port = int(os.environ.get("RPCS_PORT", "8000"))
 
     if sys.platform.startswith("linux"):

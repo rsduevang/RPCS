@@ -8,6 +8,7 @@ desktop_datas = [
     ("examples/the-last-bus-home.pro", "examples"),
     ("VERSION", "."),
     ("CHANGELOG.md", "."),
+    ("CHANGELOG.da.md", "."),
     *webview_datas,
 ]
 desktop_binaries = list(webview_binaries)

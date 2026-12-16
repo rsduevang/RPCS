@@ -125,7 +125,7 @@ Keep the musician screen open. While it reconnects, it retains the current chart
 
 Press `Ctrl+C` in the terminal to stop the server.
 
-The displayed development version is read from `VERSION`. Add dated release entries to `CHANGELOG.md`; create a GitHub Release when publishing a version.
+The displayed development version is read from `VERSION`. Add dated release entries to `CHANGELOG.md` and matching Danish entries to `CHANGELOG.da.md`. Create a GitHub Release when publishing a version.
 
 ## Preparing charts at home
 

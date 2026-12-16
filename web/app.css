@@ -41,6 +41,8 @@ button { color: inherit; }
 .button-primary:hover:not(:disabled) { background: #a5cdff; }
 .button-quiet { border-color: var(--line); background: var(--panel-raised); color: var(--text); }
 .button-quiet:hover:not(:disabled) { border-color: var(--quiet); }
+.update-actions a[hidden] { display: none; }
+.update-actions a { text-decoration: none; }
 #transfer > label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; }
 #transfer [hidden] { display: none; }
 #transfer select, #transfer input[type=file] { min-width: 0; max-width: 100%; color: var(--text); background: var(--page); }
