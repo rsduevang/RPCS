@@ -1363,7 +1363,8 @@ class RPCSHandler(BaseHTTPRequestHandler):
             except (OSError, ValueError, json.JSONDecodeError) as exc:
                 if temp_name and os.path.exists(temp_name):
                     os.unlink(temp_name)
-                self.send_json(502, {"error": f"Could not download the GitHub release: {exc}"})
+                self.log_error("Could not download the GitHub release: %s", exc)
+                self.send_json(502, {"error": "Could not download the GitHub release."})
                 return
             self.send_json(200, {"latest_version": tag, "file": str(destination.resolve()), "already_downloaded": False})
             return
@@ -1853,7 +1854,7 @@ class RPCSHandler(BaseHTTPRequestHandler):
             apply_band_snapshot(snapshot, state, restore=restore)
             self.send_json(200, {"applied": True})
         except (ValueError, RecursionError, UnicodeError) as exc:
-            self.send_json(400, {"error": str(exc) if isinstance(exc, SongError) or type(exc) is ValueError
+                self.send_json(400, {"error": str(exc) if isinstance(exc, SongError) or type(exc) is ValueError
                                  else "This archive contains invalid band data."})
         except OSError:
             self.send_json(500, {"error": "RPCS could not write the library. Check free space and try again."})
@@ -1932,7 +1933,8 @@ class RPCSHandler(BaseHTTPRequestHandler):
             self.send_json(400, {"error": str(exc)})
             return
         except OSError as exc:
-            self.send_json(500, {"error": f"Could not delete song: {exc}"})
+            self.log_error("Could not delete song: %s", exc)
+            self.send_json(500, {"error": "Could not delete song."})
             return
         self.send_json(200, {"deleted": song_id, "title": song_metadata(original_text)["title"]})
 

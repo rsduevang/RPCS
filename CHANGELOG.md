@@ -2,9 +2,10 @@
 
 All notable changes to RPCS - Rehearsal, Performance & Chord System are recorded here. Published versions are also tagged and documented with GitHub Releases. This file is served locally so it remains available on the band's Wi-Fi without internet access.
 
-## Unreleased
+## [0.5.1] - 2026-12-16
 
 ### Fixed
+- Danish covers the workspace, musician controls, prompts and status messages. Chart source and personal notes keep their original wording.
 - What's new uses a complete Danish release history when Danish is selected.
 - The update panel links to the signed-in GitHub releases page and accepts a read-only token for checks against the private repository. Desktop checks link to the matching installer when one is available.
 

@@ -12,8 +12,7 @@ class ReleaseTest(unittest.TestCase):
         english = app.changelog()["entries"]
         danish = app.changelog("da")["entries"]
         self.assertTrue(danish)
-        self.assertEqual(["Under udvikling" if x["heading"] == "Unreleased" else x["heading"] for x in english],
-                         [x["heading"] for x in danish])
+        self.assertEqual([x["heading"] for x in english], [x["heading"] for x in danish])
         labels = {"Added": "Nyt", "Changed": "Ændret", "Fixed": "Rettet"}
         for original, translated in zip(english, danish):
             self.assertEqual([labels[s["heading"]] for s in original["sections"]],

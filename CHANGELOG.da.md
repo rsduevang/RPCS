@@ -2,9 +2,10 @@
 
 Her er de vigtigste ændringer i RPCS. Udgivelserne findes også på GitHub. Versionshistorikken kan læses lokalt på bandets netværk uden internet.
 
-## Under udvikling
+## [0.5.1] - 2026-12-16
 
 ### Rettet
+- Dansk dækker arbejdsområder, musikernes betjening, dialoger og statusmeddelelser. Sangkilder og personlige noter beholder deres oprindelige ordlyd.
 - Nyheder viser hele versionshistorikken på dansk, når Dansk er valgt.
 - Opdateringspanelet linker til GitHubs udgivelsesside, hvor du kan logge ind. Du kan også bruge et token med læseadgang til at søge efter opdateringer i det private depot. Skrivebordsappen linker til den passende installationsfil, når den findes.
 

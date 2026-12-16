@@ -366,7 +366,7 @@ function renderNotes(notes) {
     remove.className = "note-edit-button note-delete-button";
     remove.textContent = "Delete note";
     remove.addEventListener("click", async () => {
-      if (!window.confirm(`Delete your note for ${note.song_title || "this song"}?`)) return;
+      if (!window.confirm(window.RPCS.t(`Delete your note for ${note.song_title || window.RPCS.t("this song")}?`))) return;
       remove.disabled = true;
       try {
         await request("delete", { token, note_id: note.id });

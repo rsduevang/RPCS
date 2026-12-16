@@ -13,7 +13,7 @@ def search(title, artist, catalog=""):
     url = catalog or LRCLIB + "?" + urlencode({"q": (title + " " + artist).strip()})
     if urlsplit(url).scheme != "https":
         raise ValueError("Use an HTTPS catalog.")
-    agent = "RPCS/0.5.0 (https://github.com/rsduevang/RPCS)"
+    agent = "RPCS/0.5.1 (https://github.com/rsduevang/RPCS)"
     with urlopen(Request(url, headers={"User-Agent": agent, "X-User-Agent": agent}), timeout=12) as res:
         if urlsplit(res.url).scheme != "https":
             raise ValueError("Catalog redirected away from HTTPS.")

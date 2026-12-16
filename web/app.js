@@ -155,6 +155,12 @@ function transposeSourceText(text, semitones) {
 function setSaveStatus(message, kind = "") {
   saveStatus.textContent = message;
   saveStatus.dataset.kind = kind;
+  saveStatus.dataset.message = message;
+}
+
+function showSongTitle(title, fallback) {
+  workspaceTitle.toggleAttribute("data-i18n-protected", Boolean(title));
+  workspaceTitle.textContent = title || fallback;
 }
 
 function setMasterMode(mode) {
@@ -395,7 +401,7 @@ async function openSong(songId) {
     activeSongId = song.id;
     isNewSong = false;
     chordproInput.value = song.text;
-    workspaceTitle.textContent = song.title;
+    showSongTitle(song.title, "Editing song");
     validationMessage.textContent = "";
     setSaveStatus("Saved song");
     setEditorEnabled(true);
@@ -412,7 +418,7 @@ function startNewSong() {
   activeSongId = null;
   isNewSong = true;
   chordproInput.value = "{title: New Song}\n{artist: }\n{key: C}\n\n[C]Add lyrics with [G]chords in brackets.\n";
-  workspaceTitle.textContent = "New song";
+  showSongTitle("", "New song");
   validationMessage.textContent = "";
   setSaveStatus("Unsaved changes");
   setEditorEnabled(true);
@@ -455,7 +461,7 @@ function restoreWorkspace() {
     isNewSong = !activeSongId;
     chordproInput.value = saved.text;
     const metadata = parseMetadata(saved.text);
-    workspaceTitle.textContent = metadata.title || (activeSongId ? "Editing song" : "Unsaved song draft");
+    showSongTitle(metadata.title, activeSongId ? "Editing song" : "Unsaved song draft");
     validationMessage.textContent = "Restored unsaved changes from this browser. Save when ready.";
     setSaveStatus("Unsaved changes");
     setEditorEnabled(true);
@@ -859,7 +865,7 @@ async function saveSong() {
     activeSongId = result.id;
     isNewSong = false;
     rememberSavedSong(result.id, result.text);
-    workspaceTitle.textContent = result.title;
+    showSongTitle(result.title, "Editing song");
     validationMessage.textContent = "";
     setSaveStatus("Saved");
     sourceTransposeStatus.textContent = "";
@@ -882,9 +888,9 @@ async function deleteSong() {
   if (!activeSongId || isNewSong) return;
   const song = songs.find((entry) => entry.id === activeSongId);
   const title = song?.title || workspaceTitle.textContent || "this song";
-  const hasUnsavedChanges = saveStatus.textContent === "Unsaved changes";
+  const hasUnsavedChanges = saveStatus.dataset.message === "Unsaved changes";
   const unsavedWarning = hasUnsavedChanges ? " Unsaved edits in the editor will also be lost." : "";
-  if (!window.confirm(`Delete “${title}” from the song library? It will also be removed from set lists and the rehearsal list, and its attached notes will be deleted.${unsavedWarning} This cannot be undone.`)) return;
+  if (!window.confirm(window.RPCS.t(`Delete “${title}” from the song library? It will also be removed from set lists and the rehearsal list, and its attached notes will be deleted.${unsavedWarning} This cannot be undone.`))) return;
   deleteSongButton.disabled = true;
   setSaveStatus("Deleting…");
   try {
@@ -893,7 +899,7 @@ async function deleteSong() {
     activeSongId = null;
     isNewSong = false;
     chordproInput.value = "";
-    workspaceTitle.textContent = "Choose a song or create one";
+    showSongTitle("", "Choose a song or create one");
     validationMessage.textContent = "";
     addOpenSongButton.disabled = true;
     setEditorEnabled(false);
@@ -914,7 +920,9 @@ function renderSongOrder(select, ids, currentId, upId, downId, removeId) {
   const index = ids.indexOf(currentId);
   select.replaceChildren(...ids.map((id, i) => {
     const title = songs.find(song => song.id === id)?.title || id;
-    return new Option(`${i + 1}/${ids.length} · ${title}`, id);
+    const option = new Option(`${i + 1}/${ids.length} · ${title}`, id);
+    option.dataset.i18nProtected = "";
+    return option;
   }));
   select.selectedIndex = index;
   document.getElementById(upId).disabled = index <= 0;
@@ -1091,7 +1099,7 @@ function renderRehearsalNotes(container, notes) {
     remove.className = "button button-quiet rehearsal-note-delete";
     remove.textContent = "Delete note";
     remove.addEventListener("click", async () => {
-      if (!window.confirm(`Delete this note for ${note.song_title || "this song"}?`)) return;
+      if (!window.confirm(window.RPCS.t(`Delete this note for ${note.song_title || window.RPCS.t("this song")}?`))) return;
       remove.disabled = true;
       try {
         await requestJson("/api/rehearsal", { method: "POST", body: JSON.stringify({ action: "leader-delete", note_id: note.id }) });
@@ -1508,7 +1516,7 @@ function normalizeImportedChordPro(text) {
 
 async function importSongFile(file) {
   if (!file) return;
-  if (saveStatus.textContent === "Unsaved changes" && !window.confirm("Discard the current unsaved edits and open this import draft?")) {
+  if (saveStatus.dataset.message === "Unsaved changes" && !window.confirm(window.RPCS.t("Discard the current unsaved edits and open this import draft?"))) {
     songFileInput.value = "";
     return;
   }
@@ -1542,7 +1550,7 @@ async function importSongFile(file) {
         ? `${info.embedded_chords} embedded chord markers`
         : `${info.estimated_chords} estimated measure chords`;
       summary = `Readable MIDI draft: ${info.tempo_bpm} BPM, ${info.time_signature}, ${info.tracks.length} tracks, ${info.note_events.toLocaleString()} note events. ${chordText}. ${info.lyrics} Review and edit before saving.`;
-      midiImportSummary.textContent = `${info.tempo_bpm} BPM · ${info.time_signature} · ${info.ticks_per_beat} ticks per beat · ${info.note_events.toLocaleString()} note events · ${info.lyrics}`;
+      midiImportSummary.textContent = `${info.tempo_bpm} BPM · ${info.time_signature} · ${info.ticks_per_beat} ticks per beat · ${info.note_events.toLocaleString()} note events · ${window.RPCS.t(info.lyrics)}`;
       midiTrackDetails.replaceChildren();
       for (const track of info.tracks) {
         const item = document.createElement("li");
@@ -1580,7 +1588,7 @@ function openImportDraft(text, summary) {
   activeSongId = null;
   isNewSong = true;
   chordproInput.value = text;
-  workspaceTitle.textContent = parseMetadata(text).title || "Imported song draft";
+  showSongTitle(parseMetadata(text).title, "Imported song draft");
   validationMessage.textContent = "Review the imported draft before saving. Existing songs are never replaced automatically.";
   setEditorEnabled(true);
   renderSongList();
@@ -1889,14 +1897,14 @@ songFileInput.addEventListener("change", () => importSongFile(songFileInput.file
 document.querySelector("#close-song-picker").addEventListener("click", () => songPickerDialog.close());
 newSongButton.addEventListener("click", startNewSong);
 document.querySelector("#new-setlist").addEventListener("click", async () => {
-  const name = window.prompt("Name this set list:");
+  const name = window.prompt(window.RPCS.t("Name this set list:"));
   if (!name?.trim()) return;
   try {
     renderLiveState(await requestJson("/api/setlists", { method: "POST", body: JSON.stringify({ name }) }));
   } catch (error) { liveStatus.textContent = error.message; }
 });
 document.querySelector("#create-setlist").addEventListener("click", async () => {
-  const name = window.prompt("Name this set list:");
+  const name = window.prompt(window.RPCS.t("Name this set list:"));
   if (!name?.trim()) return;
   await updateSetlist("create", { name: name.trim() });
 });
@@ -1904,13 +1912,13 @@ manageSetlistSelect.addEventListener("change", () => { renderSetlistManager(); p
 document.querySelector("#rename-setlist").addEventListener("click", async () => {
   const selected = liveState?.setlists.find((entry) => entry.id === manageSetlistSelect.value);
   if (!selected) return;
-  const name = window.prompt("Rename this set list:", selected.name);
+  const name = window.prompt(window.RPCS.t("Rename this set list:"), selected.name);
   if (!name?.trim()) return;
   await updateSetlist("rename", { setlist_id: selected.id, name: name.trim() });
 });
 document.querySelector("#delete-setlist").addEventListener("click", async () => {
   const selected = liveState?.setlists.find((entry) => entry.id === manageSetlistSelect.value);
-  if (!selected || !window.confirm(`Delete the set list “${selected.name}”?`)) return;
+  if (!selected || !window.confirm(window.RPCS.t(`Delete the set list “${selected.name}”?`))) return;
   await updateSetlist("delete", { setlist_id: selected.id });
 });
 document.querySelector("#activate-managed-setlist").addEventListener("click", () => updateSetlist("activate", { setlist_id: manageSetlistSelect.value }));

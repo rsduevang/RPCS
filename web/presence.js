@@ -3,6 +3,7 @@
   block.className = "presence";
   const label = document.createElement("summary");
   const list = document.createElement("div");
+  list.dataset.i18nProtected = "";
   block.append(label, list);
   document.querySelector(".topbar-actions, .screen-toolbar").prepend(block);
   const style = document.createElement("style");
