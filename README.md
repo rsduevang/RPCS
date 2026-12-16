@@ -204,3 +204,12 @@ Leader controls are available on the master via 127.0.0.1. For a remote leader, 
 ## License
 
 RPCS is licensed under the MIT License. You may use, modify, and redistribute it, including commercially, subject to the attribution and warranty terms in [LICENSE](LICENSE).
+
+### Web chord charts
+
+On the master, open **Songs → Import → Web chord chart**. Search [Open Filk](https://filksongbook.com/songs/) by title or artist and select a version, enter a direct HTTPS file link from filksongbook.com/songs/ or raw.githubusercontent.com, or paste authorized chart text. For plain text, enter a song title if the file lacks a title directive. Use spaces to align chord names over lyrics. Keep credits and [per-song licenses](https://filksongbook.com/info/en/licenses/) intact. Check permission for your particular performance or distribution.
+
+Leave the tempo blank to keep the chart's BPM, type a replacement or tap along. Choose **Preview in Songs**, check the ChordPro draft and click **Save song**. A saved chart includes the source metadata and works offline with the usual USB backup and transfer tools. Search and downloads require internet. Pasting works locally. HTML pages, redirects and lyrics-only files are unsupported.
+
+[OpenEWLD](https://github.com/00sapo/OpenEWLD) would require a separate MusicXML conversion and individual chart checks. [Open Chord Charts](https://github.com/open-chord-charts/web-api) publishes API code, but a usable catalog and redistribution permissions have not been verified. Neither is enabled. Audio beat estimation with [librosa](https://librosa.org/doc/main/generated/librosa.beat.beat_track.html) would add audio decoding and scientific computing dependencies and require confirmation of half/double-time estimates. This version uses manual tempo or tap tempo.
+

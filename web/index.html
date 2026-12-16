@@ -396,6 +396,7 @@
     <dialog id="import-menu" class="app-dialog" aria-labelledby="import-heading">
       <header class="dialog-header"><h2 id="import-heading">Import</h2><button class="button button-quiet" id="import-cancel">Cancel</button></header>
       <button id="import-song" class="button button-quiet">Song file</button>
+      <button id="import-web" class="button button-quiet">Web chord chart</button>
       <button id="import-demo" class="button button-quiet" type="button" data-i18n="Demo song">Demo song</button>
       <p id="demo-import-status" role="status"></p>
       <details>
@@ -408,6 +409,26 @@
       </details>
       <button id="songs-lyrics" class="button button-quiet">LRCLIB search</button>
       <button id="songs-list-import" class="button button-quiet">LRCLIB song list</button>
+    </dialog>
+    <dialog id="web-chart" class="app-dialog" aria-labelledby="web-heading">
+      <header class="dialog-header"><h2 id="web-heading">Web chord chart</h2><button class="button button-quiet" id="web-close">Cancel</button></header>
+      <p>Only import charts you have permission to use. Check each song’s license before sharing.</p>
+      <form id="web-search">
+        <label>Song title<input name="title"></label>
+        <label>Artist<input name="artist"></label>
+        <button class="button button-quiet">Search Open Filk</button>
+      </form>
+      <div id="web-matches" data-i18n-protected></div>
+      <form id="web-form">
+        <label>Direct HTTPS file link (Open Filk or GitHub Raw)<input name="url" type="url" placeholder="https://"></label>
+        <label>Or paste ChordPro or chords above lyrics<textarea name="text" rows="7" spellcheck="false"></textarea></label>
+        <div class="web-row">
+          <label>Tempo override (BPM)<input name="tempo" type="number" min="1" max="999"></label>
+          <button type="button" class="button button-quiet" id="tap-bpm">Tap tempo</button>
+          <button class="button button-primary">Preview in Songs</button>
+        </div>
+      </form>
+      <p id="web-message" role="status"></p>
     </dialog>
     <dialog id="batch-dialog" class="app-dialog" aria-labelledby="batch-heading">
       <header class="dialog-header"><h2 id="batch-heading">LRCLIB song list</h2><button id="batch-close" class="button button-quiet">Close</button></header>

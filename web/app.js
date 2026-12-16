@@ -2591,3 +2591,83 @@ try {
 } catch (error) {
   applySlaveLighting("auto");
 }
+
+function setupWebChart() {
+  const dialog = document.querySelector("#web-chart");
+  const search = dialog.querySelector("#web-search");
+  const form = dialog.querySelector("#web-form");
+  const message = dialog.querySelector("#web-message");
+  const matches = dialog.querySelector("#web-matches");
+  const fields = form.elements;
+  let taps = [];
+  let pending;
+  function reset() {
+    pending?.abort();
+    taps = [];
+    search.reset();
+    form.reset();
+    fields.url.disabled = fields.text.disabled = false;
+    matches.replaceChildren();
+    message.textContent = "";
+  }
+  document.querySelector("#import-web").onclick = () => {
+    importMenu.close();
+    reset();
+    dialog.showModal();
+  };
+  dialog.querySelector("#web-close").onclick = () => dialog.close();
+  dialog.onclose = () => pending?.abort();
+  dialog.querySelector("#tap-bpm").onclick = () => {
+    const now = performance.now();
+    if (now - taps.at(-1) > 3000) taps = [];
+    taps = [...taps.slice(-7), now];
+    if (taps.length > 1) fields.tempo.value = Math.round(60000 * (taps.length - 1) / (now - taps[0]));
+    message.textContent = taps.length === 1 ? "Tap again on the beat." : "Check the tapped tempo before saving.";
+  };
+  fields.url.oninput = () => { fields.text.disabled = Boolean(fields.url.value); };
+  fields.text.oninput = () => { fields.url.disabled = Boolean(fields.text.value.trim()); };
+  async function submit(event) {
+    event.preventDefault();
+    pending?.abort();
+    const controller = pending = new AbortController();
+    const searching = event.target === search;
+    if (searching) matches.replaceChildren();
+    message.textContent = "Loading chart data…";
+    try {
+      const payload = Object.fromEntries(new FormData(search));
+      if (searching) payload.search = true;
+      else Object.assign(payload, Object.fromEntries(new FormData(form)));
+      const result = await requestJson("/api/web-chart", {
+        method:"POST", headers:{"X-RPCS-Home":"search"}, signal:controller.signal, body:JSON.stringify(payload)
+      });
+      if (!dialog.open || controller.signal.aborted) return;
+      message.textContent = "";
+      if (searching) {
+        for (const match of result.matches) {
+          const button = document.createElement("button");
+          button.className = "button button-quiet";
+          button.textContent = match.label;
+          button.onclick = () => {
+            if (fields.text.value.trim() && !window.confirm(RPCS.t("Replace pasted text?"))) return;
+            fields.text.value = "";
+            fields.url.disabled = false;
+            fields.url.value = match.url;
+            fields.url.oninput();
+            fields.url.focus();
+          };
+          matches.append(button);
+        }
+        if (!result.matches.length) message.textContent = "No matching charts. Try a direct link or paste the chart.";
+        return;
+      }
+      if (chordproInput.value && !window.confirm(RPCS.t("Replace the editor contents with this draft? Unsaved edits will be lost."))) return;
+      dialog.close();
+      startSingleImport();
+      openImportDraft(normalizeImportedChordPro(result.text), "Web chart draft. Review the source and tempo before saving.");
+    } catch (error) {
+      if (!controller.signal.aborted) message.textContent = error.message;
+    }
+  }
+  form.onsubmit = search.onsubmit = submit;
+}
+setupWebChart();
