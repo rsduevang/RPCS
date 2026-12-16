@@ -99,6 +99,9 @@ let activeSongId = null;
 let isNewSong = false;
 let pickerLetter = "";
 let pickerPurpose = "editor";
+let requestSetId = "";
+let pickerRequestPending = false;
+let requestFeedbackTimer;
 let lastLiveChartKey = "";
 let lastRehearsalChartKey = "";
 let returnToRehearsalAfterSave = false;
@@ -176,7 +179,7 @@ function setMasterMode(mode) {
   setlistsView.hidden = selected !== "setlists";
   document.querySelector("#connect-view").hidden = selected !== "connect";
   settingsView.hidden = selected !== "settings";
-  document.querySelector("#workspace-title").textContent = selected[0].toUpperCase() + selected.slice(1);
+  showSongTitle("", selected[0].toUpperCase() + selected.slice(1));
   try { localStorage.setItem("rpcs.masterMode", selected); } catch { /* Keep the current mode for this page session. */ }
   publishView();
   if (selected === "songs" && chordproInput.value) renderPreview(chordproInput.value);
@@ -289,24 +292,43 @@ function makePickerButton(song) {
   button.type = "button";
   const title = document.createElement("span");
   title.className = "picker-song-title";
+  title.dataset.i18nProtected = "";
   title.textContent = song.title;
   const meta = document.createElement("span");
   meta.className = "picker-song-meta";
   meta.textContent = [song.artist, song.key ? `Key ${song.key}` : ""].filter(Boolean).join(" · ");
   button.append(title, meta);
   button.addEventListener("click", async () => {
+    if (pickerPurpose === "live") {
+      if (pickerRequestPending) return;
+      pickerRequestPending = true;
+      const errorBox = document.querySelector("#picker-request-error");
+      errorBox.hidden = true;
+      try {
+        const data = await requestJson("/api/live", {
+          method: "POST",
+          body: JSON.stringify({ action: "add-request", song_id: song.id, setlist_id: requestSetId }),
+        });
+        renderLiveState(data);
+        songPickerDialog.close();
+        const feedback = document.querySelector("#live-request-status");
+        feedback.textContent = "Request queued.";
+        clearTimeout(requestFeedbackTimer);
+        requestFeedbackTimer = setTimeout(() => { feedback.textContent = ""; }, 4000);
+      } catch (error) {
+        errorBox.textContent = error.message;
+        errorBox.hidden = false;
+      } finally {
+        pickerRequestPending = false;
+      }
+      return;
+    }
     songPickerDialog.close();
     if (pickerPurpose === "rehearsal") {
       try {
         await requestJson("/api/rehearsal", { method: "POST", body: JSON.stringify({ action: "add-song", song_id: song.id }) });
         await refreshRehearsalMaster();
       } catch (error) { rehearsalMasterStatus.textContent = error.message; }
-    } else if (pickerPurpose === "live") {
-      try {
-        const data = await requestJson("/api/live", { method: "POST", body: JSON.stringify({ action: "add-song", song_id: song.id, make_current: true }) });
-        renderLiveState(data);
-        setMasterMode("live");
-      } catch (error) { liveStatus.textContent = error.message; }
     } else if (pickerPurpose === "manage-setlist") {
       await updateSetlist("add-song", { setlist_id: manageSetlistSelect.value, song_id: song.id });
     } else openSong(song.id);
@@ -352,7 +374,13 @@ function renderSongPicker() {
 
 function openSongPicker(purpose = "editor") {
   pickerPurpose = purpose;
-  pickerSearchInput.value = searchInput.value;
+  const request = purpose === "live";
+  requestSetId = request ? liveState?.active_setlist_id : "";
+  songPickerDialog.classList.toggle("request-picker", request);
+  const heading = document.querySelector("#song-picker-title");
+  heading.textContent = request ? "Add request" : "Browse songs";
+  document.querySelector("#picker-request-error").hidden = true;
+  pickerSearchInput.value = request ? "" : searchInput.value;
   pickerLetter = "";
   renderSongPicker();
   songPickerDialog.showModal();
@@ -930,6 +958,51 @@ function renderSongOrder(select, ids, currentId, upId, downId, removeId) {
   document.getElementById(removeId).disabled = index < 0;
 }
 
+function renderLiveQueue(ids, currentId) {
+  const list = document.querySelector("#live-queue-list");
+  const entries = ids.map(id => [id, songs.find(song => song.id === id)?.title || id]);
+  const key = JSON.stringify([entries, currentId]);
+  if (list.dataset.queueKey === key) return;
+  list.dataset.queueKey = key;
+  const songChanged = list.dataset.currentSong !== (currentId || "");
+  list.dataset.currentSong = currentId || "";
+  const focused = list.contains(document.activeElement) ? document.activeElement.dataset.songId : "";
+  const rows = entries.map(([id, title], index) => {
+    const row = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.songId = id;
+    if (id === currentId) button.setAttribute("aria-current", "true");
+    const order = document.createElement("span");
+    order.className = "live-queue-index";
+    order.textContent = String(index + 1);
+    const text = document.createElement("span");
+    text.className = "song-title";
+    text.textContent = title;
+    button.append(order, text);
+    button.onclick = () => { if (id !== liveState?.current_song_id) sendLiveAction("select-song", { song_id: id }); };
+    row.append(button);
+    return row;
+  });
+  if (!rows.length) {
+    const empty = document.createElement("li");
+    empty.className = "live-queue-empty";
+    empty.textContent = "No songs in this set.";
+    rows.push(empty);
+  }
+  list.replaceChildren(...rows);
+  if (focused) [...list.querySelectorAll("button")].find(button => button.dataset.songId === focused)?.focus({ preventScroll: true });
+  if (songChanged) {
+    const current = list.querySelector('[aria-current="true"]');
+    if (current) {
+      const bounds = list.getBoundingClientRect();
+      const row = current.getBoundingClientRect();
+      if (row.bottom > bounds.bottom) list.scrollTop += row.bottom - bounds.bottom;
+      else if (row.top < bounds.top) list.scrollTop += row.top - bounds.top;
+    }
+  }
+}
+
 function renderLiveState(data) {
   liveState = data;
   renderTransposeControls(data);
@@ -964,9 +1037,9 @@ function renderLiveState(data) {
     select.value = setlists.some((setlist) => setlist.id === previous) ? previous : data.active_setlist_id || "";
   }
   const active = setlists.find((setlist) => setlist.id === data.active_setlist_id);
-  const connectedCount = data.connected_screens?.length || 0;
   renderSongOrder(liveSongSelect, active?.song_ids || [], data.current_song_id,
     "move-song-up", "move-song-down", "remove-set-song");
+  renderLiveQueue(active?.song_ids || [], data.current_song_id);
   updateMasterCharts(data.gig_song);
   for (const id of ["previous-song", "next-song"]) document.querySelector(`#${id}`).disabled = !active?.song_ids.length;
   document.querySelector("#new-setlist").disabled = false;
@@ -974,9 +1047,7 @@ function renderLiveState(data) {
   document.querySelector("#song-add-to-setlist").disabled = !activeSongId || !songTargetSetlist.value;
   document.querySelector("#rehearsal-add-to-setlist").disabled = !rehearsalSongSelect.value || !rehearsalTargetSetlist.value;
   renderSetlistManager();
-  liveStatus.textContent = data.song
-    ? `Now playing: ${data.song.title} · ${connectedCount} musician screen${connectedCount === 1 ? "" : "s"} connected`
-    : active ? `${active.name} · ${active.song_ids.length} songs · ${connectedCount} screens connected · choose a song` : `Create a set to control the musician screens · ${connectedCount} screens connected`;
+  liveStatus.textContent = active ? "" : "Create a set list in Setlists.";
 }
 
 function renderSetlistManager() {

@@ -4,7 +4,7 @@ const versionBadge = document.querySelector("#app-version");
 const changelogDialog = document.querySelector("#changelog-dialog");
 const changelogEntries = document.querySelector("#changelog-entries");
 const changelogVersion = document.querySelector("#changelog-version");
-let lastRevision = -1;
+let renderedSongId = null;
 let currentSongText = "";
 let currentNotes = [];
 let lastNotesKey = "";
@@ -16,7 +16,7 @@ let editingPrivateNoteId = "";
 let lastPrivateNotesKey = "";
 const offlineCharts = ChartCache(document.querySelector("#offline-charts"), song => {
   currentSongText = song.text;
-  lastRevision = -1;
+  renderedSongId = null;
   renderChart(song.text, screenPreferences.format, []);
 });
 
@@ -550,7 +550,7 @@ async function pollMaster() {
       screenPreferences.memberId = pairedId;
       profile.value = pairedId;
       rehearsalToken = "";
-      lastRevision = -1;
+      renderedSongId = null;
       applyScreenIdentity();
     }
     if (paired) document.querySelector("#screen-identity").textContent = paired.name + " · " + paired.instrument;
@@ -568,8 +568,9 @@ async function pollMaster() {
     const memberChanged = lastRenderedMemberId !== screenPreferences.memberId;
     const notes = Array.isArray(data.notes) ? data.notes : [];
     const notesKey = JSON.stringify(notes.map((note) => [note.id, note.location, note.note, note.created_by, note.visibility]));
-    if (memberChanged || data.revision !== lastRevision || notesKey !== lastNotesKey || currentSongText !== (data.song?.text || "")) {
-      lastRevision = data.revision;
+    const songId = data.song?.id || "";
+    if (memberChanged || songId !== renderedSongId || notesKey !== lastNotesKey || currentSongText !== (data.song?.text || "")) {
+      renderedSongId = songId;
       lastNotesKey = notesKey;
       lastRenderedMemberId = screenPreferences.memberId;
       currentNotes = notes;
