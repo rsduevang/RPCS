@@ -2,7 +2,7 @@
 
 Her er de vigtigste ændringer i RPCS. Udgivelserne findes også på GitHub. Versionshistorikken kan læses lokalt på bandets netværk uden internet.
 
-## [0.5.4-dev] - In development
+## [0.5.4] - 2026-12-18
 
 ### Nyt
 - Søg efter titel eller kunstner i Chordie, vælg en version, og gennemgå akkordarket i ChordPro. Importér en eller flere OpenSong-XML-filer eller samlinger eksporteret fra OpenChords.

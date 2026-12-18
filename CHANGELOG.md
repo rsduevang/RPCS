@@ -2,7 +2,7 @@
 
 All notable changes to RPCS - Rehearsal, Performance & Chord System are recorded here. Published versions are also tagged and documented with GitHub Releases. This file is served locally so it remains available on the band's Wi-Fi without internet access.
 
-## [0.5.4-dev] - In development
+## [0.5.4] - 2026-12-18
 
 ### Added
 - Search Chordie by title or artist, select an arrangement and preview its raw ChordPro chart. Import one or more OpenSong XML files or collections exported by OpenChords.
