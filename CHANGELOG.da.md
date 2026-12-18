@@ -2,7 +2,7 @@
 
 Her er de vigtigste ændringer i RPCS. Udgivelserne findes også på GitHub. Versionshistorikken kan læses lokalt på bandets netværk uden internet.
 
-## [0.5.3-dev] - In development
+## [0.5.3] - 2026-12-18
 
 ### Ændret
 - Import af akkordark understøtter GitHub Raw og indsat tekst. Søgning og download fra Open Filk er fjernet.

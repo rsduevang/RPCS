@@ -2,7 +2,7 @@
 
 All notable changes to RPCS - Rehearsal, Performance & Chord System are recorded here. Published versions are also tagged and documented with GitHub Releases. This file is served locally so it remains available on the band's Wi-Fi without internet access.
 
-## [0.5.3-dev] - In development
+## [0.5.3] - 2026-12-18
 
 ### Changed
 - Web chord chart import supports GitHub Raw and pasted charts. Open Filk search and downloads have been removed.
