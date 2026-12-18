@@ -2,6 +2,7 @@ import io
 import json
 import unittest
 import urllib.request
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import app
@@ -22,7 +23,7 @@ class ReleaseTest(unittest.TestCase):
 
     @patch.dict(app.os.environ, {"RPCS_DESKTOP": "1"})
     @patch("app.platform.machine", return_value="AMD64")
-    @patch("app.sys.platform", "win32")
+    @patch("app.sys", SimpleNamespace(platform="win32"))
     @patch("app.urllib.request.urlopen")
     def test_authenticated_desktop_check_selects_published_installer(self, urlopen, _machine):
         installer = f"{app.RELEASES_URL}/download/v0.5.1/RPCS-Windows-x64-Setup.exe"
@@ -44,7 +45,7 @@ class ReleaseTest(unittest.TestCase):
         )
         self.assertIsNone(redirected.get_header("Authorization"))
 
-    @patch("app.sys.platform", "win32")
+    @patch("app.sys", SimpleNamespace(platform="win32"))
     @patch("app.ssl.create_default_context")
     def test_windows_updater_loads_only_server_auth_trusted_roots(self, default_context):
         roots = [
@@ -64,7 +65,7 @@ class ReleaseTest(unittest.TestCase):
 
     @patch.dict(app.os.environ, {"RPCS_DESKTOP": "1"})
     @patch("app.platform.machine", return_value="AMD64")
-    @patch("app.sys.platform", "win32")
+    @patch("app.sys", SimpleNamespace(platform="win32"))
     @patch("app.urllib.request.urlopen")
     def test_public_release_requires_no_token(self, urlopen, _machine):
         installer = f"{app.RELEASES_URL}/download/v0.5.5/RPCS-Windows-x64-Setup.exe"
