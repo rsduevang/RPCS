@@ -2,6 +2,11 @@
 
 All notable changes to RPCS - Rehearsal, Performance & Chord System are recorded here. Published versions are also tagged and documented with GitHub Releases. This file is served locally so it remains available on the band's Wi-Fi without internet access.
 
+## [0.5.4-dev] - In development
+
+### Changed
+- Use the workspace navigation bar to open Live and other sections. Live has an Exit Live button, and the updates and backup panels have consistent controls.
+
 ## [0.5.3] - 2026-12-18
 
 ### Changed

@@ -69,7 +69,9 @@ const bandMembersList = document.querySelector("#band-members");
 const settingsView = document.querySelector("#settings-view");
 const defaultLighting = document.querySelector("#default-lighting");
 const leaderNoteMember = document.querySelector("#leader-note-member");
-const masterModeSelect = document.querySelector("#master-mode-select");
+let masterMode = "live";
+let lastPreparationMode = "songs";
+const exitLive = document.querySelector("#exit-live");
 const liveView = document.querySelector("#live-view");
 const rehearsalView = document.querySelector("#rehearsal-view");
 const songsView = document.querySelector("#songs-view");
@@ -162,12 +164,25 @@ function setSaveStatus(message, kind = "") {
 }
 
 function showSongTitle(title, fallback) {
+  if (masterMode !== "songs") return;
   workspaceTitle.toggleAttribute("data-i18n-protected", Boolean(title));
   workspaceTitle.textContent = title || fallback;
 }
 
 const prepTabs = document.querySelectorAll(".prep-tabs button");
-for (const tab of prepTabs) tab.onclick = () => setMasterMode(tab.dataset.mode);
+for (const tab of prepTabs) {
+  tab.onclick = () => {
+    setMasterMode(tab.dataset.mode);
+    if (masterMode === "live") {
+      refreshLiveState();
+      exitLive.focus();
+    }
+  };
+}
+exitLive.onclick = () => {
+  setMasterMode(lastPreparationMode);
+  document.querySelector(".prep-tabs [aria-current]")?.focus();
+};
 
 function setMasterMode(mode) {
   Stage.disarm();
@@ -175,7 +190,9 @@ function setMasterMode(mode) {
   const selected = modes.includes(mode) ? mode : "live";
   document.body.classList.remove(...modes.map(name => "master-mode-" + name));
   document.body.classList.add(`master-mode-${selected}`);
-  masterModeSelect.value = selected;
+  masterMode = selected;
+  if (selected !== "live") lastPreparationMode = selected;
+  exitLive.hidden = selected !== "live";
   for (const tab of prepTabs) {
     if (tab.dataset.mode === selected) tab.setAttribute("aria-current", "page");
     else tab.removeAttribute("aria-current");
@@ -186,7 +203,13 @@ function setMasterMode(mode) {
   setlistsView.hidden = selected !== "setlists";
   document.querySelector("#connect-view").hidden = selected !== "connect";
   settingsView.hidden = selected !== "settings";
-  showSongTitle("", selected[0].toUpperCase() + selected.slice(1));
+  if (selected === "songs") {
+    showSongTitle(parseMetadata(chordproInput.value).title, "Choose a song or create one");
+  } else {
+    workspaceTitle.removeAttribute("data-i18n-protected");
+    workspaceTitle.textContent = selected[0].toUpperCase() + selected.slice(1);
+  }
+  try { localStorage.setItem("rpcs.lastPreparationMode", lastPreparationMode); } catch { /* Session state is enough. */ }
   try { localStorage.setItem("rpcs.masterMode", selected); } catch { /* Keep the current mode for this page session. */ }
   publishView();
   if (selected === "songs" && chordproInput.value) renderPreview(chordproInput.value);
@@ -1694,7 +1717,7 @@ function resetLyricsResults() {
 const importMenu = document.querySelector("#import-menu");
 function startSingleImport() {
   importMenu.close();
-  returnToRehearsalAfterSave = masterModeSelect.value === "rehearsal";
+  returnToRehearsalAfterSave = masterMode === "rehearsal";
   if (returnToRehearsalAfterSave) setMasterMode("songs");
 }
 function searchLyrics(title, artist, midi, signal) {
@@ -2017,10 +2040,6 @@ document.querySelector("#rehearsal-add-to-setlist").addEventListener("click", ()
   updateSetlist("add-song", { setlist_id: rehearsalTargetSetlist.value, song_id: rehearsalSongSelect.value });
 });
 rehearsalToggle.addEventListener("click", toggleRehearsal);
-masterModeSelect.addEventListener("change", () => {
-  setMasterMode(masterModeSelect.value);
-  if (masterModeSelect.value === "live") refreshLiveState();
-});
 function showSettingsPanel(id) {
   if (id !== "updates") document.querySelector("#update-token").value = "";
   for (const button of settingsView.querySelectorAll("[data-panel]")) {
@@ -2460,7 +2479,7 @@ function control(action, fields) {
 let published = "";
 let publishing = false;
 async function publishView() {
-  const mode = masterModeSelect.value;
+  const mode = masterMode;
   if (publishing || !["songs", "setlists", "rehearsal", "live"].includes(mode)) return;
   const selection = mode === "songs" ? activeSongId || "" : mode === "setlists" ? manageSetlistSelect.value : "";
   const key = JSON.stringify([mode, selection]);
@@ -2579,7 +2598,11 @@ applyRepeat.onclick = () => {
 
 Stage.setupMaster();
 let savedMode = "live";
-try { savedMode = localStorage.getItem("rpcs.masterMode") || "live"; } catch { /* Start in Live if browser storage is unavailable. */ }
+try {
+  savedMode = localStorage.getItem("rpcs.masterMode") || "live";
+  const previous = localStorage.getItem("rpcs.lastPreparationMode");
+  if (["songs", "setlists", "rehearsal", "settings", "connect"].includes(previous)) lastPreparationMode = previous;
+} catch { /* Start in Live if browser storage is unavailable. */ }
 setMasterMode(savedMode);
 loadBandSettings();
 refreshSongs(true);

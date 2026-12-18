@@ -2,6 +2,11 @@
 
 Her er de vigtigste ændringer i RPCS. Udgivelserne findes også på GitHub. Versionshistorikken kan læses lokalt på bandets netværk uden internet.
 
+## [0.5.4-dev] - In development
+
+### Ændret
+- Brug navigationslinjen til at åbne Live og de øvrige områder. Live har en knap til at forlade koncertvisningen, og opdateringer og sikkerhedskopiering har ensartede felter og knapper.
+
 ## [0.5.3] - 2026-12-18
 
 ### Ændret

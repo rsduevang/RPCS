@@ -651,7 +651,8 @@ def changelog(language="en") -> dict[str, object]:
 
 def load_state() -> dict[str, object]:
     try:
-        value = json.loads(STATE_FILE.read_text(encoding="utf-8"))
+        with WRITE_LOCK:
+            value = json.loads(STATE_FILE.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         value = {}
     if not isinstance(value, dict):
@@ -726,7 +727,8 @@ def save_state(state: dict[str, object]) -> None:
             temp_name = temp_file.name
             json.dump(state, temp_file, ensure_ascii=False, indent=2)
             temp_file.write("\n")
-        os.replace(temp_name, STATE_FILE)
+        with WRITE_LOCK:
+            os.replace(temp_name, STATE_FILE)
     finally:
         if temp_name and os.path.exists(temp_name):
             os.unlink(temp_name)

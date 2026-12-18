@@ -58,16 +58,17 @@
             <span id="app-version" class="version-badge">v0.1.0-dev</span>
             <button id="open-changelog" class="button button-quiet" type="button" data-i18n="What's new">What's new</button>
           </div>
-          <label class="mode-control"><span>Mode</span><select id="master-mode-select" aria-label="Mode"><option value="live">Live</option><option value="rehearsal">Rehearsal</option><option value="songs">Songs</option><option value="setlists">Setlists</option><option value="connect">Connect</option><option value="settings">Settings</option></select></label>
+          <button id="exit-live" class="button button-quiet" type="button" hidden>Exit Live</button>
         </header>
 
         <div class="prep-nav">
-          <nav class="prep-tabs">
+          <nav class="prep-tabs" aria-label="Workspaces">
             <button data-mode="songs">Songs</button>
             <button data-mode="setlists">Setlists</button>
             <button data-mode="rehearsal">Rehearsal</button>
             <button data-mode="connect">Connect</button>
             <button data-mode="settings">Settings</button>
+            <button type="button" data-mode="live" class="live-entry">Live</button>
           </nav>
           <div class="prep-tools">
             <button id="songs-browse" class="button button-quiet songs-only-action" type="button" data-i18n="Browse library">Browse library</button>

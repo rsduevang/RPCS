@@ -1,5 +1,7 @@
 (() => {
   const da = {
+    "Exit Live": "Forlad Live",
+    "Workspaces": "Arbejdsområder",
     "Create an archive": "Opret et arkiv",
     "Song title (if missing from the chart)": "Sangtitel (hvis den mangler i akkordarket)",
     "Web chord chart": "Akkordark fra nettet",
