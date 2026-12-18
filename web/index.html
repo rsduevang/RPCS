@@ -340,47 +340,54 @@
         <p>Sign in on GitHub to download installers from the private releases page.</p>
         <div class="update-actions">
           <a class="button button-quiet" id="open-releases" href="https://github.com/rsduevang/RPCS/releases/latest" target="_blank" rel="noopener noreferrer">Open GitHub releases</a>
-          <button id="check-updates" class="button button-quiet" type="button">Check for updates</button>
+          <button id="check-updates" class="button button-primary" type="button">Check for updates</button>
           <a class="button button-primary" id="open-update-installer" target="_blank" rel="noopener noreferrer" hidden>Open installer download</a>
           <button id="download-update" class="button button-primary" type="button" hidden>Download source archive</button>
         </div>
         <details id="private-update-check" hidden>
           <summary>Check a private release</summary>
           <p>Use a GitHub token with Contents read access to RPCS. The token is used on this computer and is not saved.</p>
-          <label>GitHub access token <input id="update-token" type="password" maxlength="300" autocomplete="off"></label>
+          <label class="settings-field">GitHub access token <input id="update-token" type="password" maxlength="300" autocomplete="off"></label>
         </details>
         <p id="update-status" role="status">Updates are not checked automatically.</p>
       </section>
       <section id="transfer" class="update-section" hidden>
         <h3 data-i18n="Backup and USB transfer">Backup and USB transfer</h3>
-        <label>Archive type
+        <div class="settings-group">
+          <h4>Create an archive</h4>
+          <label class="settings-field">Archive type
           <select id="transfer-kind">
             <option value="backup">Full backup</option>
             <option value="changes">Changes only</option>
             <option value="home">Home copy for one musician</option>
           </select>
         </label>
-        <label id="transfer-home-field" hidden>Musician <select id="transfer-member"></select></label>
-        <label id="transfer-baseline-field" hidden>Original backup or home copy
+        <label class="settings-field" id="transfer-home-field" hidden>Musician <select id="transfer-member"></select></label>
+        <label class="settings-field" id="transfer-baseline-field" hidden>Original backup or home copy
           <input id="transfer-baseline" type="file" accept=".rpcs,.json">
         </label>
-        <label><input id="transfer-private" type="checkbox"> Include private musician notes</label>
+        <label class="settings-checkbox"><input id="transfer-private" type="checkbox"> Include private musician notes</label>
         <p>Archives are readable files. Keep any archive with private notes on a trusted device or private storage.</p>
-        <button id="transfer-export" class="button button-quiet" type="button">Download archive</button>
-        <h3>Review an archive</h3>
-        <label>RPCS archive <input id="transfer-file" type="file" accept=".rpcs,.json"></label>
+        <button id="transfer-export" class="button button-primary" type="button">Download archive</button>
+        </div>
+        <div class="settings-group">
+          <h4>Review an archive</h4>
+          <label class="settings-field">RPCS archive <input id="transfer-file" type="file" accept=".rpcs,.json"></label>
         <div id="transfer-preview"></div>
         <button id="transfer-apply" class="button button-primary" type="button" hidden>Apply archive</button>
         <p id="transfer-status" role="status"></p>
+        </div>
         <details id="private-transfer">
           <summary>Private GitHub transfer</summary>
           <p>Use this on an internet-connected home computer. Anyone with access to the repository can read its archives.</p>
-          <label>Private repository <input id="transfer-repository" type="text" placeholder="owner/repository" autocomplete="off"></label>
-          <label>GitHub access token <input id="transfer-token" type="password" autocomplete="off"></label>
+          <label class="settings-field">Private repository <input id="transfer-repository" type="text" placeholder="owner/repository" autocomplete="off"></label>
+          <label class="settings-field">GitHub access token <input id="transfer-token" type="password" autocomplete="off"></label>
           <button id="transfer-remote-list" class="button button-quiet" type="button">List remote archives</button>
-          <label>Remote archive <select id="transfer-remote-file"></select></label>
+          <label class="settings-field">Remote archive <select id="transfer-remote-file"></select></label>
+          <div class="update-actions">
           <button id="transfer-remote-download" class="button button-quiet" type="button">Download for USB</button>
           <button id="transfer-remote-upload" class="button button-quiet" type="button">Upload selected RPCS archive</button>
+          </div>
           <p id="transfer-remote-status" role="status"></p>
         </details>
       </section>

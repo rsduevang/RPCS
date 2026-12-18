@@ -1,5 +1,6 @@
 (() => {
   const da = {
+    "Create an archive": "Opret et arkiv",
     "Song title (if missing from the chart)": "Sangtitel (hvis den mangler i akkordarket)",
     "Web chord chart": "Akkordark fra nettet",
     "Only import charts you have permission to use. Check each song’s license before sharing.": "Importér kun akkordark, du har tilladelse til at bruge. Tjek sangens licens, før du deler den.",
