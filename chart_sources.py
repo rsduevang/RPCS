@@ -1,6 +1,8 @@
 """Only explicit home searches access external services."""
 import json
 import re
+from html import unescape
+from html.parser import HTMLParser
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 
@@ -62,24 +64,122 @@ def make_draft(entry, midi_chart=""):
         header += "{comment: Rough MIDI chord placement. Check timing and key.}\n"
     return header + "\n" + "\n".join(lines)
 
-# Restrict server-side downloads to known file hosts. Never follow redirects
-# into the band's LAN or forward credentials to a chart provider.
-def download_chart(url):
+CHORDIE = "https://www.chordie.com"
+
+
+def fetch_text(url, limit=1_000_000):
+    """Retrieve an explicit public request without following redirects."""
     from urllib.request import build_opener, HTTPRedirectHandler
 
     class NoRedirect(HTTPRedirectHandler):
         def redirect_request(self, *args):
             return None
 
+    request = Request(url, headers={"User-Agent": "RPCS (https://github.com/rsduevang/RPCS)"})
+    with build_opener(NoRedirect).open(request, timeout=12) as response:
+        raw = response.read(limit + 1)
+    if len(raw) > limit:
+        raise ValueError("Chart exceeds the import size limit.")
+    return raw.decode("utf-8-sig")
+
+
+class ChordieHTML(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.results = []
+        self.result = None
+        self.field = ""
+        self.raw = []
+        self.in_chart = False
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        classes = attrs.get("class", "").split()
+        if tag == "a" and "search-result-song-link" in classes:
+            path = attrs.get("href", "")
+            if re.fullmatch(r"/source-songs/\d+/", path):
+                self.result = {"url": CHORDIE + path, "title": "", "artist": ""}
+                self.field = "title"
+        elif tag == "a" and self.results and re.fullmatch(r"/songs/\d+/", attrs.get("href", "")):
+            self.results[-1]["versions"] = CHORDIE + attrs["href"]
+        elif tag == "span" and self.result:
+            if "search-result-artist" in classes:
+                self.field = "artist"
+            elif "search-result-excerpt" in classes:
+                self.field = ""
+        elif tag == "pre" and "chordpro" in classes:
+            self.in_chart = True
+
+    def handle_endtag(self, tag):
+        if tag == "a" and self.result:
+            if self.result["title"].strip():
+                self.results.append({key: value.strip() for key, value in self.result.items()})
+            self.result = None
+            self.field = ""
+        elif tag == "span" and self.result:
+            self.field = ""
+        elif tag == "pre":
+            self.in_chart = False
+
+    def handle_data(self, data):
+        if self.in_chart:
+            self.raw.append(data)
+        elif self.result and self.field:
+            self.result[self.field] += data
+
+
+def chordie_search(title, artist):
+    title, artist = title.strip(), artist.strip()
+    if not (title or artist) or max(len(title), len(artist)) > 160:
+        raise ValueError("Check the search fields.")
+    # Search by title if present, since Chordie's combined text search can
+    # omit a title when an artist has been added to the same query.
+    parser = ChordieHTML()
+    parser.feed(fetch_text(CHORDIE + "/search/?" + urlencode({"query": title or artist, "mode": "all"})))
+    matches = [
+        row for row in parser.results
+        if (not title or title.casefold() in row["title"].casefold())
+        and (not artist or artist.casefold() in row["artist"].casefold())
+    ]
+    return list({row["url"]: row for row in matches}.values())
+
+
+def chordie_versions(url):
     parts = urlsplit(url)
+    if parts.scheme != "https" or parts.netloc != "www.chordie.com" or not re.fullmatch(r"/songs/\d+/", parts.path):
+        raise ValueError("Choose a Chordie song from the search results.")
+    markup = fetch_text(CHORDIE + parts.path)
+    matches = []
+    for row in re.findall(r'<li class="song-version">(.*?)</li>', markup, re.S):
+        title = re.search(r'<h3>\s*<a href="(/source-songs/\d+/)">(.+?)</a>\s*</h3>\s*<span>(.*?)</span>', row, re.S)
+        if not title:
+            continue
+        def clean(value):
+            return unescape(re.sub(r"<[^>]*>", "", value)).strip()
+        labels = [clean(value) for value in re.findall(r'<span class="catalogue-format-label">(.*?)</span>', row, re.S)]
+        matches.append({
+            "url": CHORDIE + title[1], "title": clean(title[2]),
+            "artist": clean(title[3]), "format": " · ".join(labels),
+        })
+    return matches
+
+
+# Only allow the public chart paths supported by RPCS.
+def download_chart(url):
+    parts = urlsplit(url)
+    if parts.scheme == "https" and parts.netloc == "www.chordie.com" and re.fullmatch(r"/source-songs/\d+/?", parts.path):
+        parser = ChordieHTML()
+        parser.feed(fetch_text(CHORDIE + parts.path.rstrip("/") + "/?transpose=0&mode=chordpro"))
+        chart = "".join(parser.raw).strip()
+        if not chart:
+            raise ValueError("Chordie did not return a ChordPro chart. Open the chart and paste its text.")
+        if len(chart.encode("utf-8")) > 262144:
+            raise ValueError("Chart exceeds 256 KB.")
+        return chart
     if (parts.scheme != "https" or parts.netloc != "raw.githubusercontent.com"
             or not parts.path.startswith("/") or parts.query or parts.fragment):
-        raise ValueError("Use a direct HTTPS file link from GitHub Raw, or paste the chart.")
-    with build_opener(NoRedirect).open(url, timeout=10) as response:
-        raw = response.read(262145)
-    if len(raw) > 262144:
-        raise ValueError("Chart exceeds 256 KB.")
-    return raw.decode("utf-8-sig")
+        raise ValueError("Use a direct HTTPS chart link from Chordie or GitHub Raw, or paste the chart.")
+    return fetch_text(url, limit=262144)
 
 
 CHORD = re.compile(r"(?:[A-G][#b♯♭]?(?:maj|min|dim|aug|sus|add|alt|no|[mM°ø0-9+#b()\-])*(?:/[A-G][#b♯♭]?)?|N\.C\.)")
@@ -145,3 +245,112 @@ def web_chart(data):
     credit = re.sub(r"[{}\r\n]", "", credit)
     result.insert(1, "{meta: source " + credit + "}")
     return "\n".join(result).rstrip() + "\n"
+
+
+def opensong_chart(raw, filename):
+    """Convert an OpenSong XML song, including explicitly ordered sections."""
+    from pathlib import Path
+    from xml.etree import ElementTree
+
+    if not raw or len(raw) > 262144:
+        raise ValueError("Choose an OpenSong file up to 256 KB.")
+    if b"<!doctype" in raw.replace(b"\x00", b"").lower():
+        raise ValueError("Invalid OpenSong XML.")
+    try:
+        song = ElementTree.fromstring(raw)
+    except (ElementTree.ParseError, LookupError) as exc:
+        raise ValueError("Invalid OpenSong XML.") from exc
+    if song.tag != "song" or song.find("lyrics") is None:
+        raise ValueError("This is not an OpenSong song file.")
+
+    def clean(value):
+        return re.sub(r"[{}\r\n]", " ", value or "").strip()
+
+    header = ["{title: " + (clean(song.findtext("title")) or clean(Path(filename).stem) or "Imported song") + "}"]
+    for field, directive in (
+        ("author", "artist"), ("copyright", "copyright"), ("key", "key"),
+        ("capo", "capo"), ("tempo", "tempo"), ("timesig", "time"), ("ccli", "ccli"),
+    ):
+        value = clean(song.findtext(field))
+        if value:
+            header.append("{" + directive + ": " + value + "}")
+    presentation = clean(song.findtext("presentation"))
+    if presentation:
+        header.append("{meta: opensong_presentation " + presentation + "}")
+    header.append("{meta: source OpenSong}")
+
+    def insert_chords(chord_line, lyric_line):
+        pieces, cursor = [], 0
+        for match in re.finditer(r"\S+", chord_line):
+            position = min(len(lyric_line), match.start())
+            pieces.extend([lyric_line[cursor:position], "[" + match.group() + "]"])
+            cursor = position
+        return "".join(pieces) + lyric_line[cursor:]
+
+    blocks = []
+    label = ""
+    lines = []
+    pending = None
+
+    def flush_pending():
+        nonlocal pending
+        if pending is not None:
+            lines.append(insert_chords(pending, ""))
+            pending = None
+
+    def finish_section():
+        flush_pending()
+        if label or any(line.strip() for line in lines):
+            blocks.append((label, list(lines)))
+        lines.clear()
+
+    for raw_line in (song.findtext("lyrics") or "").expandtabs(8).splitlines():
+        stripped = raw_line.strip()
+        section = re.fullmatch(r"\[([^\[\]]+)\]", stripped)
+        if section:
+            finish_section()
+            label = section[1].strip()
+        elif raw_line.startswith("."):
+            flush_pending()
+            pending = raw_line[1:].rstrip()
+        elif stripped:
+            lyric = raw_line[1:] if raw_line.startswith(" ") else raw_line
+            # OpenSong's double bar marker forces a slide break.
+            lyric = lyric.replace("||", " ")
+            if pending is not None:
+                lines.append(insert_chords(pending, lyric.rstrip()))
+                pending = None
+            else:
+                lines.append(lyric.rstrip())
+        else:
+            flush_pending()
+            if lines and lines[-1]:
+                lines.append("")
+    finish_section()
+    if not blocks:
+        raise ValueError("The OpenSong song has no lyrics or chords.")
+
+    def section_key(value):
+        value = value.strip("[]").casefold()
+        return "v" + value if value.isdigit() else value
+
+    labelled = {section_key(name): (name, body) for name, body in blocks if name}
+    order = [section_key(value) for value in presentation.split()]
+    if order and len(labelled) == sum(bool(name) for name, _ in blocks) and all(value in labelled for value in order):
+        blocks = [(name, body) for name, body in blocks if not name] + [labelled[value] for value in order]
+
+    section_names = {
+        "v": "verse", "c": "chorus", "b": "bridge", "p": "pre_chorus",
+        "t": "tag", "i": "intro", "o": "outro",
+    }
+    output = header
+    for name, body in blocks:
+        output.append("")
+        if name:
+            key = section_key(name)
+            kind = section_names.get(key[0], "section")
+            output.append("{start_of_" + kind + ": " + clean(name) + "}")
+        output.extend(body)
+        if name:
+            output.append("{end_of_" + kind + "}")
+    return "\n".join(output).rstrip() + "\n"

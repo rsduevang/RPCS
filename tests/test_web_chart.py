@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import app
 import band_transfer
-from chart_sources import web_chart
+from chart_sources import web_chart, chordie_search, chordie_versions, opensong_chart
 
 
 class WebCharts(unittest.TestCase):
@@ -56,3 +56,39 @@ Over the sea
                      {"text": "Just lyrics"}, {"text": "<html>[A]song"}, {"text": "[A]hi", "tempo": "0"}):
             with self.assertRaises(ValueError):
                 web_chart(data)
+
+    def test_chordie_search_versions_and_chart(self):
+        search_html = '<a class="search-result-song-link" href="/source-songs/1/"><span>My Song</span> <span class="search-result-artist">The Band</span><span class="search-result-excerpt">ignored</span></a><a href="/songs/23/">Versions</a>'
+        version_html = '<li class="song-version"><div class="song-version-title"><h3><a href="/source-songs/4/">My Song</a></h3><span>The Band</span></div><span class="catalogue-format-label">Chords</span></li>'
+        raw = '<pre class="chordpro">{title: My Song}\n{artist: The Band}\n{key: Am}\n[Am]Line [E7/G#]here &amp; there</pre>'
+        with patch("chart_sources.fetch_text", side_effect=[search_html, version_html, raw]):
+            matches = chordie_search("song", "band")
+            self.assertEqual(matches[0]["artist"], "The Band")
+            versions = chordie_versions(matches[0]["versions"])
+            draft = web_chart({"url": versions[0]["url"]})
+        self.assertIn("[Am]Line [E7/G#]here & there", draft)
+        self.assertIn("chordie.com/source-songs/4/", draft)
+
+    def test_opensong_section_order_and_metadata(self):
+        xml = """<?xml version="1.0" encoding="UTF-8"?>
+<song><title>Midnight</title><author>RPCS</author><copyright>MIT</copyright><key>Am</key><capo>2</capo><tempo>95</tempo><timesig>6/8</timesig><presentation>V1 C V2 C</presentation><lyrics>[V1]
+.Am    E7/G#
+ North wind
+[C]
+.F     G/B
+ Come home
+[V2]
+.Dm    Am
+ Clear sky</lyrics></song>"""
+        chart = opensong_chart(xml.encode(), "file")
+        self.assertIn("[Am]North [E7/G#]wind", chart)
+        self.assertIn("[F]Come h[G/B]ome", chart)
+        self.assertEqual(chart.count("{start_of_chorus: C}"), 2)
+        for tag in ("{artist: RPCS}", "{copyright: MIT}", "{key: Am}", "{capo: 2}", "{tempo: 95}", "{time: 6/8}"):
+            self.assertIn(tag, chart)
+        self.assertIn("{end_of_chorus}\n\n{start_of_verse: V2}", chart)
+        self.assertEqual(app.validate_song(chart)[1]["title"], "Midnight")
+        with self.assertRaises(ValueError):
+            opensong_chart(b"<set/>", "invalid")
+        with self.assertRaises(ValueError):
+            opensong_chart(b"<!DOCTYPE song><song><lyrics>test</lyrics></song>", "invalid")

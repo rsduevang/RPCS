@@ -439,7 +439,7 @@ body.master-mode-rehearsal .rehearsal-master-chart { min-height: calc(100vh - 24
 .members-heading h3 { margin: 0 0 4px; font-size: 13px; }
 .members-heading p { margin: 0; color: var(--quiet); font-size: 10px; }
 .band-members { display: grid; gap: 8px; max-height: 45vh; overflow: auto; }
-.band-member-row { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(140px, 1fr) auto auto; align-items: end; gap: 9px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--page); }
+.band-member-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto auto; align-items: end; gap: 9px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--page); }
 .band-member-row input[type="checkbox"] { accent-color: var(--blue); }
 .band-member-row .member-sings { display: flex; align-items: center; gap: 6px; min-height: 38px; white-space: nowrap; }
 .settings-empty { color: var(--quiet); font-size: 12px; }
@@ -685,3 +685,35 @@ body:not(.master-mode-live) .workspace :is(.button, select, .prep-tabs button) {
 :root[data-lighting="bright-room"] .prep-tabs button { background: transparent; color: var(--muted); }
 :root[data-lighting="bright-room"] .prep-tabs button:is([aria-current],.live-entry) { background: var(--blue-dark); color: var(--blue); border-color: var(--blue); }
 :root[data-lighting="bright-room"] .prep-tabs button:hover { background: var(--panel-raised); color: var(--text); }
+
+#chordie-results {
+  display: grid;
+  gap: 6px;
+  max-height: 220px;
+  overflow: auto;
+  margin-top: 10px;
+}
+.chordie-result { display: flex; gap: 6px; align-items: stretch; }
+.chordie-result .button:first-child { flex: 1; text-align: left; justify-content: start; white-space: normal; }
+#opensong-dialog {
+  width: min(1050px, 94vw);
+  max-height: 90dvh;
+  border-radius: 14px;
+  padding: 22px;
+}
+#opensong-dialog p { color: var(--muted); line-height: 1.5; font-size: 13px; }
+#opensong-dialog [hidden] { display: none; }
+#opensong-dialog label { display: grid; gap: 8px; min-width: 0; font-size: 14px; }
+#opensong-dialog :is(select, textarea, input[type="file"]) {
+  width: 100%; padding: 10px; min-width: 0;
+  background: var(--page); color: var(--text); border: 1px solid var(--line); border-radius: 8px;
+}
+#opensong-dialog textarea { font: 14px/1.5 monospace; resize: vertical; }
+#opensong-dialog .button { min-height: 44px; }
+.opensong-review-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 14px 0; }
+#opensong-preview { min-height: 200px; max-height: 45vh; overflow: auto; }
+@media (max-width: 760px) { .opensong-review-grid { grid-template-columns: minmax(0, 1fr); } }
+
+.band-member-row select { width: 100%; min-width: 0; padding: 8px; border: 1px solid var(--line); border-radius: 7px; color: var(--text); background: var(--page); }
+.settings-display-help { color: var(--muted); font-size: 13px; line-height: 1.5; }
+@media (max-width: 900px) { .band-member-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

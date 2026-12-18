@@ -6,18 +6,21 @@ const changelogEntries = document.querySelector("#changelog-entries");
 const changelogVersion = document.querySelector("#changelog-version");
 let renderedSongId = null;
 let currentSongText = "";
+let currentSong = null;
 let currentNotes = [];
 let lastNotesKey = "";
 let lastRenderedMemberId = "";
 let masterPalette = "stage-dark";
-let screenPreferences = { format: "stacked", lighting: "follow", memberId: "", fontSize: "", lineSpacing: "" };
+let screenPreferences = { chordDisplay: "follow", format: "stacked", lighting: "follow", memberId: "", fontSize: "", lineSpacing: "" };
 let rehearsalToken = "";
 let editingPrivateNoteId = "";
 let lastPrivateNotesKey = "";
 const offlineCharts = ChartCache(document.querySelector("#offline-charts"), song => {
-  currentSongText = song.text;
+  currentSong = song;
+  currentSongText = RPCSChartDisplay.source(song);
+  currentNotes = [];
   renderedSongId = null;
-  renderChart(song.text, screenPreferences.format, []);
+  renderCurrentSong(false);
 });
 
 const screenId = decodeURIComponent(location.pathname.split("/").filter(Boolean).slice(1).join("/") || "Local screen");
@@ -26,6 +29,7 @@ const preferenceKey = `rpcs.screen.${screenId}.preferences`;
 const privateNoteSessionKey = `rpcs.screen.${screenId}.private-note-session`;
 try {
   const saved = JSON.parse(localStorage.getItem(preferenceKey) || "null");
+  if (["follow", ...RPCSChartDisplay.valid].includes(saved?.chordDisplay)) screenPreferences.chordDisplay = saved.chordDisplay;
   if (["stacked", "inline"].includes(saved?.format)) screenPreferences.format = saved.format;
   if (["follow", "stage-dark", "bright-room"].includes(saved?.lighting)) screenPreferences.lighting = saved.lighting;
   if (typeof saved?.memberId === "string") screenPreferences.memberId = saved.memberId;
@@ -33,6 +37,7 @@ try {
   if (["", "0", "4", "8", "10", "14", "18", "24"].includes(String(saved?.lineSpacing ?? ""))) screenPreferences.lineSpacing = String(saved?.lineSpacing ?? "");
 } catch { /* Use stage-friendly defaults when browser storage is unavailable. */ }
 document.querySelector("#screen-format").value = screenPreferences.format;
+document.querySelector("#screen-chord-display").value = screenPreferences.chordDisplay;
 document.querySelector("#screen-lighting").value = screenPreferences.lighting;
 document.querySelector("#screen-member-profile").value = screenPreferences.memberId;
 document.querySelector("#screen-font-size").value = screenPreferences.fontSize || "";
@@ -72,7 +77,9 @@ function applyScreenIdentity() {
 function saveScreenPreferences() {
   const previousMemberId = screenPreferences.memberId;
   const previousFormat = screenPreferences.format;
+  const previousChordDisplay = screenPreferences.chordDisplay;
   screenPreferences = {
+    chordDisplay: document.querySelector("#screen-chord-display").value,
     format: document.querySelector("#screen-format").value,
     lighting: document.querySelector("#screen-lighting").value,
     memberId: document.querySelector("#screen-member-profile").value,
@@ -95,8 +102,8 @@ function saveScreenPreferences() {
   }
   applyScreenPreferences();
   applyScreenIdentity();
-  if (currentSongText && (previousFormat !== screenPreferences.format || previousMemberId !== screenPreferences.memberId)) {
-    renderChart(currentSongText, screenPreferences.format, currentNotes);
+  if (currentSongText && (previousFormat !== screenPreferences.format || previousChordDisplay !== screenPreferences.chordDisplay || previousMemberId !== screenPreferences.memberId)) {
+    renderCurrentSong(true);
   }
   if (previousMemberId !== screenPreferences.memberId) pollMaster();
 }
@@ -161,6 +168,16 @@ function lyricLine(raw, chorus, format) {
   const tail = raw.slice(cursor);
   if (tail || activeChord || cursor === 0) addChordPair(line, activeChord, tail, format);
   return line;
+}
+
+function renderCurrentSong(preserve) {
+  const display = RPCSChartDisplay.convert(currentSongText, RPCSChartDisplay.format(currentSong, screenPreferences.chordDisplay));
+  const redraw = () => {
+    renderChart(display.text, screenPreferences.format, currentNotes);
+    RPCSChartDisplay.addWarning(chart, display.warning);
+  };
+  if (preserve) RPCSChartDisplay.preservePosition(chart, redraw);
+  else redraw();
 }
 
 function renderChart(text, format = "stacked", notes = []) {
@@ -569,17 +586,20 @@ async function pollMaster() {
     const notes = Array.isArray(data.notes) ? data.notes : [];
     const notesKey = JSON.stringify(notes.map((note) => [note.id, note.location, note.note, note.created_by, note.visibility]));
     const songId = data.song?.id || "";
-    if (memberChanged || songId !== renderedSongId || notesKey !== lastNotesKey || currentSongText !== (data.song?.text || "")) {
+    if (memberChanged || songId !== renderedSongId || notesKey !== lastNotesKey || currentSongText !== RPCSChartDisplay.source(data.song) || currentSong?.display_format !== data.song?.display_format) {
+      const sameSong = songId === renderedSongId;
       renderedSongId = songId;
       lastNotesKey = notesKey;
       lastRenderedMemberId = screenPreferences.memberId;
       currentNotes = notes;
       if (data.song) {
-        currentSongText = data.song.text;
-        renderChart(currentSongText, screenPreferences.format, currentNotes);
+        currentSong = data.song;
+        currentSongText = RPCSChartDisplay.source(data.song);
+        renderCurrentSong(sameSong);
       }
       else {
         currentSongText = "";
+        currentSong = null;
         currentNotes = [];
         chart.replaceChildren();
         const empty = document.createElement("div");
@@ -639,6 +659,7 @@ document.querySelector("#close-changelog").addEventListener("click", () => chang
 document.querySelector("#open-settings").addEventListener("click", () => document.querySelector("#settings-dialog").showModal());
 document.querySelector("#close-settings").addEventListener("click", () => document.querySelector("#settings-dialog").close());
 document.querySelector("#screen-format").addEventListener("change", saveScreenPreferences);
+document.querySelector("#screen-chord-display").addEventListener("change", saveScreenPreferences);
 document.querySelector("#screen-lighting").addEventListener("change", saveScreenPreferences);
 document.querySelector("#screen-member-profile").addEventListener("change", saveScreenPreferences);
 document.querySelector("#screen-font-size").addEventListener("change", saveScreenPreferences);

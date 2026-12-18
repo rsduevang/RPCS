@@ -51,6 +51,7 @@ METADATA_PATTERN = re.compile(
 STATIC_FILES = {
     "/static/stage.js": ("stage.js", "text/javascript; charset=utf-8"),
     "/static/stage.css": ("stage.css", "text/css; charset=utf-8"),
+    "/static/chart-display.js": ("chart-display.js", "text/javascript; charset=utf-8"),
     "/static/chart-cache.js": ("chart-cache.js", "text/javascript; charset=utf-8"),
     "/static/presence.js": ("presence.js", "text/javascript; charset=utf-8"),
     "/static/app.css": ("app.css", "text/css; charset=utf-8"),
@@ -303,7 +304,7 @@ def song_metadata(text: str) -> dict[str, str]:
     return result
 
 
-CHORD_TOKEN_PATTERN = re.compile(r"^([A-G])([#b]?)([^/]*)(?:/([A-G])([#b]?))?$", re.IGNORECASE)
+CHORD_TOKEN_PATTERN = re.compile(r"^([A-G])([#b♯♭]?)([^/]*(?:/\d+[^/]*)*)(?:/([A-G])([#b♯♭]?))?$", re.IGNORECASE)
 PITCH_VALUES = {"C": 0, "B#": 0, "C#": 1, "Db": 1, "D": 2, "D#": 3, "Eb": 3, "E": 4, "Fb": 4, "E#": 5, "F": 5, "F#": 6, "Gb": 6, "G": 7, "G#": 8, "Ab": 8, "A": 9, "A#": 10, "Bb": 10, "B": 11, "Cb": 11}
 SHARP_PITCHES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
 FLAT_PITCHES = ("C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B")
@@ -318,7 +319,7 @@ def key_prefers_flats(key: str, text: str) -> bool:
 
 
 def transpose_pitch(note: str, semitones: int, prefer_flats: bool) -> str:
-    value = PITCH_VALUES.get(note)
+    value = PITCH_VALUES.get(note.replace("♯", "#").replace("♭", "b"))
     if value is None:
         return note
     pitches = FLAT_PITCHES if prefer_flats else SHARP_PITCHES
@@ -331,6 +332,8 @@ def transpose_chord_token(token: str, semitones: int, prefer_flats: bool) -> str
         return token
     root = f"{match.group(1).upper()}{match.group(2)}"
     suffix = match.group(3)
+    if suffix not in (" major", " minor") and not re.fullmatch(r"(?:maj|min|dim|aug|sus|add|omit|no|alt|dom|m|M|Δ|ø|°|[0-9+#b()\-]|/\d+)*", suffix):
+        return token
     bass = f"{match.group(4).upper()}{match.group(5)}" if match.group(4) else ""
     result = f"{transpose_pitch(root, semitones, prefer_flats)}{suffix}"
     if bass:
@@ -350,8 +353,8 @@ def transpose_chordpro_text(text: str, semitones: int) -> tuple[str, str]:
     for line in text.splitlines():
         key_match = key_pattern.match(line)
         if key_match:
-            transposed_key = transpose_chord_token(key_match.group(2).strip(), semitones, prefer_flats)
-            line = f"{key_match.group(1)}{transposed_key}{key_match.group(3)}"
+            changed_key = transpose_chord_token(key_match.group(2).strip(), semitones, prefer_flats)
+            line = f"{key_match.group(1)}{changed_key}{key_match.group(3)}"
         line = re.sub(r"\[([^\]]+)\]", lambda match: f"[{transpose_chord_token(match.group(1), semitones, prefer_flats)}]", line)
         output.append(line)
     return "\n".join(output), transposed_key
@@ -375,23 +378,78 @@ def transpose_song(song: dict[str, object] | None, state: dict[str, object]) -> 
     return result
 
 
+CHART_DISPLAYS = ("chords", "bass", "nashville")
+DISPLAY_CHOICES = ("follow", *CHART_DISPLAYS)
+
+
+def display_choice(value, default="chords"):
+    return value if value in CHART_DISPLAYS else default
+
+
+def nashville_text(text):
+    letters = "CDEFGAB"
+    degrees = (0, 2, 4, 5, 7, 9, 11)
+    root_pattern = re.compile(r"([A-G][#b]?)(?:((?:maj|min|dim|aug|sus|add|omit|no|alt|dom|m|M|Δ|ø|°|[0-9+#b()\-]|/\d+)*))?(?:/([A-G][#b]?))?")
+    key_pattern = re.compile(r"^\s*\{\s*key\s*:\s*([^}]*)\}\s*$", re.I)
+    key = None
+    in_tab = False
+    output = []
+    for line in text.splitlines():
+        key_match = key_pattern.match(line)
+        if key_match:
+            value = key_match[1].strip().replace("♯", "#").replace("♭", "b")
+            match = re.fullmatch(r"([A-G][#b]?)(m|min|minor|major|maj)?", value.replace(" ", ""))
+            key = None
+            if match:
+                note, quality = match.groups()
+                minor = quality in ("m", "min", "minor")
+                key = ((letters.index(note[0]) + (2 if minor else 0)) % 7,
+                       (PITCH_VALUES[note] + (3 if minor else 0)) % 12)
+        elif re.match(r"^\s*\{\s*(?:start_of_tab|sot)\s*\}", line, re.I):
+            in_tab = True
+        elif re.match(r"^\s*\{\s*(?:end_of_tab|eot)\s*\}", line, re.I):
+            in_tab = False
+        elif key and not in_tab and not line.lstrip().startswith(("{", "#")):
+            def number(note):
+                pitch = PITCH_VALUES[note]
+                degree = (letters.index(note[0]) - key[0]) % 7
+                difference = (pitch - key[1] - degrees[degree] + 6) % 12 - 6
+                return ("#" * difference if difference > 0 else "b" * -difference) + str(degree + 1)
+
+            def convert(match):
+                symbol = match[1].strip().replace("♯", "#").replace("♭", "b")
+                chord = root_pattern.fullmatch(symbol)
+                if not chord:
+                    return match[0]
+                root, quality, bass = chord.groups()
+                return "[" + number(root) + (quality or "") + ("/" + number(bass) if bass else "") + "]"
+
+            line = re.sub(r"\[([^\]\n]+)\]", convert, line)
+        output.append(line)
+    return "\n".join(output)
+
+
 def member_chart(state, member_id, song):
-    if not song or not member_id:
+    if not song:
         return song
     band = state["band"]
-    instrument = next((m["instrument"] for m in band["members"] if m["id"] == member_id), None)
-    return role_chart(state, instrument, song)
+    member = next((m for m in band["members"] if m["id"] == member_id), {})
+    return role_chart(state, member.get("instrument"), song, member.get("display"))
 
 
-def role_chart(state, instrument, song):
-    band = state["band"]
-    role = next((r for r in band["roles"] if r["name"] == instrument), None)
-    if not role:
+def role_chart(state, instrument, song, override=None):
+    if not song:
         return song
+    band = state["band"]
+    role = next((r for r in band["roles"] if r["name"] == instrument), {})
+    default = display_choice(band.get("musician_display"))
+    display = display_choice(override, display_choice(role.get("display"), default))
     result = dict(song)
-    if role["offset"]:
+    if role.get("offset"):
         result["text"], result["key"] = transpose_chordpro_text(song["text"], role["offset"])
-    if role["display"] == "bass":
+    result["display_source"] = result["text"]
+    result["display_format"] = display
+    if display == "bass":
         def bass(match):
             chord = match[1].strip()
             root = re.fullmatch(r"([A-G][#b♯♭]?)(?:(?:maj|min|dim|aug|sus|add|omit|no|alt|m|M|dom|Δ|ø|°|[0-9+#b()/-]))*(?:/([A-G][#b♯♭]?))?", chord)
@@ -403,6 +461,8 @@ def role_chart(state, instrument, song):
             minor = quality.startswith("m") and not quality.startswith("maj")
             return f"[{root[1]}{'m' if minor else ''}]"
         result["text"] = re.sub(r"\[([^\]\n]+)\]", bass, result["text"])
+    elif display == "nashville":
+        result["text"] = nashville_text(result["text"])
     return result
 
 
@@ -686,7 +746,7 @@ def load_state() -> dict[str, object]:
             name = re.sub(r"[\x00-\x1f\x7f]", "", str(member.get("name", ""))).strip()[:60]
             instrument = re.sub(r"[\x00-\x1f\x7f]", "", str(member.get("instrument", ""))).strip()[:60]
             if isinstance(member_id, str) and re.fullmatch(r"[A-Za-z0-9_-]{8,40}", member_id) and name and instrument:
-                members.append({"id": member_id, "name": name, "instrument": instrument, "sings": bool(member.get("sings", False))})
+                members.append({"id": member_id, "name": name, "instrument": instrument, "sings": bool(member.get("sings", False)), "display": member.get("display") if member.get("display") in DISPLAY_CHOICES else "follow"})
     return {
         "view": value.get("view") or {"mode": "live", "selection": ""},
         "jump": value.get("jump") if isinstance(value.get("jump"), dict) else None,
@@ -712,6 +772,8 @@ def load_state() -> dict[str, object]:
             "language": band.get("language") if band.get("language") in ("en", "da") else "en",
             "members": members,
             "roles": band.get("roles", []),
+            "master_display": display_choice(band.get("master_display")),
+            "musician_display": display_choice(band.get("musician_display")),
         },
     }
 
@@ -1111,9 +1173,10 @@ class RPCSHandler(BaseHTTPRequestHandler):
                 state["connected_screens"] = connections.touch("", None)
                 # Public leader notes reach every screen; private notes need a member session token.
                 state["notes"] = notes_for_member(note_state, assigned_member_id, (state.get("song") or {}).get("id"))
-                state["song"] = member_chart(note_state, member_id, state["song"])
+                if screen_id or member_id:
+                    state["song"] = member_chart(note_state, member_id, state["song"])
                 if screen_id and (query.get("cache") == ["1"] or query.get("cache_revision", [None])[0] != str(state["revision"])):
-                    state["cached_charts"] = display_chart_cache(note_state, assigned_member_id, state["song"])
+                    state["cached_charts"] = display_chart_cache(note_state, member_id, state["song"])
             self.send_json(200, state)
             return
         if path == "/api/settings":
@@ -1222,10 +1285,24 @@ class RPCSHandler(BaseHTTPRequestHandler):
             except (ValueError, RecursionError) as exc:
                 self.send_json(400, {"error": str(exc)})
             return
-        if request.path in ("/api/import-lyrics", "/api/web-chart"):
+        if request.path in ("/api/import-lyrics", "/api/web-chart", "/api/chordie-search"):
             # Never hold the performance state lock during an online search.
             if not ipaddress.ip_address(self.client_address[0]).is_loopback or self.headers.get("X-RPCS-Home") != "search":
                 self.send_json(403, {"error": "Search on the master computer using localhost."})
+                return
+            if request.path == "/api/chordie-search":
+                from chart_sources import chordie_search, chordie_versions
+                try:
+                    data = self.read_json()
+                    if data.get("versions"):
+                        matches = chordie_versions(str(data["versions"]))
+                    else:
+                        matches = chordie_search(str(data.get("title", "")), str(data.get("artist", "")))
+                    self.send_json(200, {"matches": matches})
+                except (OSError, UnicodeError):
+                    self.send_json(502, {"error": "Chordie is unavailable. Try again or paste the chart."})
+                except ValueError as exc:
+                    self.send_json(400, {"error": str(exc)})
                 return
             if request.path == "/api/web-chart":
                 from chart_sources import web_chart
@@ -1403,7 +1480,10 @@ class RPCSHandler(BaseHTTPRequestHandler):
                     if not isinstance(member_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{8,40}", member_id) or member_id in used_ids:
                         member_id = secrets.token_hex(8)
                     used_ids.add(member_id)
-                    members.append({"id": member_id, "name": member_name, "instrument": instrument, "sings": bool(entry.get("sings", False))})
+                    profile_display = entry.get("display", "follow")
+                    if profile_display not in DISPLAY_CHOICES:
+                        raise SongError("Invalid chart display.")
+                    members.append({"id": member_id, "name": member_name, "instrument": instrument, "sings": bool(entry.get("sings", False)), "display": profile_display})
                 state = load_state()
                 raw_roles = payload.get("roles", state["band"]["roles"])
                 if "lighting" in payload:
@@ -1421,12 +1501,17 @@ class RPCSHandler(BaseHTTPRequestHandler):
                     offset = role.get("offset", 0)
                     if not title or len(title) > 60 or title.casefold() in roles:
                         raise SongError("Give each role a unique name.")
-                    if display not in ("chords", "bass") or type(offset) is not int or abs(offset) > 12:
+                    if display not in DISPLAY_CHOICES or type(offset) is not int or abs(offset) > 12:
                         raise SongError("Invalid role display or transposition.")
                     roles[title.casefold()] = {"name": title, "display": display, "offset": offset}
                 if "roles" in payload and any(m["instrument"] not in [r["name"] for r in roles.values()] for m in members):
                     raise SongError("Assign each member to an existing role.")
-                state["band"] = {"name": name, "language": language, "members": members, "roles": list(roles.values())}
+                master_display = payload.get("master_display", state["band"]["master_display"])
+                musician_display = payload.get("musician_display", state["band"]["musician_display"])
+                if master_display not in CHART_DISPLAYS or musician_display not in CHART_DISPLAYS:
+                    raise SongError("Invalid chart display.")
+                state["band"] = {"name": name, "language": language, "members": members, "roles": list(roles.values()),
+                                 "master_display": master_display, "musician_display": musician_display}
                 ids = {m["id"] for m in members}
                 state["devices"] = {key: device for key, device in state["devices"].items() if device.get("member") in ids}
                 session = state["rehearsal"]
@@ -1616,6 +1701,22 @@ class RPCSHandler(BaseHTTPRequestHandler):
                 self.send_json(200, {"ok": True})
                 return
             self.send_json(200, {"active": rehearsal["active"], "pin": rehearsal["pin"], "pending": rehearsal["pending"], "kept": rehearsal["kept"], "participants": [{"id": person.get("id"), "name": person.get("name"), "instrument": person.get("instrument")} for person in rehearsal["participants"]]})
+            return
+        if request.path == "/api/import-opensong":
+            from chart_sources import opensong_chart
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if not 0 < length <= MAX_SONG_BYTES:
+                    raise SongError("Choose an OpenSong file up to 256 KB.")
+                content = self.rfile.read(length)
+                if len(content) != length:
+                    raise SongError("OpenSong upload was incomplete.")
+                from urllib.parse import parse_qs
+                filename = parse_qs(request.query).get("filename", ["Imported song"])[0]
+                text, metadata = validate_song(opensong_chart(content, filename))
+                self.send_json(200, {"text": text, **metadata})
+            except ValueError as exc:
+                self.send_json(400, {"error": str(exc)})
             return
         if request.path == "/api/import-midi":
             try:

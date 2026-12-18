@@ -4,6 +4,10 @@ All notable changes to RPCS - Rehearsal, Performance & Chord System are recorded
 
 ## [0.5.4-dev] - In development
 
+### Added
+- Search Chordie by title or artist, select an arrangement and preview its raw ChordPro chart. Import one or more OpenSong XML files or collections exported by OpenChords.
+- Select Nashville numbers for the master, roles or musician profiles. Each connected screen can follow its profile or select an independent local format. Minor keys use the relative major.
+
 ### Changed
 - Use the workspace navigation bar to open Live and other sections. Live has an Exit Live button, and the updates and backup panels have consistent controls.
 

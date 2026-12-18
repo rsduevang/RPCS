@@ -137,12 +137,13 @@ const SOURCE_FLAT_PITCHES = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A
 const FLAT_KEYS = new Set(["F", "Bb", "Eb", "Ab", "Db", "Gb", "Cb", "Dm", "Gm", "Cm", "Fm", "Bbm", "Ebm", "Abm"]);
 
 function transposeSourceChord(token, semitones, preferFlats) {
-  const match = token.trim().match(/^([A-G])([#b]?)([^/]*)(?:\/([A-G])([#b]?))?$/i);
+  const match = token.trim().match(/^([A-G])([#b♯♭]?)([^/]*(?:\/\d+[^/]*)*)(?:\/([A-G])([#b♯♭]?))?$/i);
   if (!match) return token;
+  if (![" major", " minor"].includes(match[3]) && !/^(?:maj|min|dim|aug|sus|add|omit|no|alt|dom|m|M|Δ|ø|°|[0-9+#b()\-]|\/\d+)*$/.test(match[3])) return token;
   const pitches = preferFlats ? SOURCE_FLAT_PITCHES : SOURCE_SHARP_PITCHES;
   const transposeNote = (letter, accidental = "") => {
     const note = `${letter.toUpperCase()}${accidental}`;
-    const value = SOURCE_PITCH_VALUES[note];
+    const value = SOURCE_PITCH_VALUES[note.replaceAll("♯", "#").replaceAll("♭", "b")];
     return value === undefined ? note : pitches[(value + semitones + 120) % 12];
   };
   return `${transposeNote(match[1], match[2])}${match[3]}${match[4] ? `/${transposeNote(match[4], match[5])}` : ""}`;
@@ -728,7 +729,9 @@ function showChartNotes(target, songId) {
 
 function renderPreview(text) {
   publishView();
-  const metadata = renderChartInto(preview, text, "Add ChordPro text to preview the chart.");
+  const display = RPCSChartDisplay.convert(text, bandSettings.master_display || "chords");
+  const metadata = renderChartInto(preview, display.text, "Add ChordPro text to preview the chart.");
+  RPCSChartDisplay.addWarning(preview, display.warning);
   updatePreviewNoteControls();
   showChartNotes(preview, activeSongId);
   metaChips.replaceChildren();
@@ -744,9 +747,15 @@ function renderPreview(text) {
 
 function renderMasterChart(target, song, emptyMessage, previousKey) {
   const text = song?.text || "";
-  const key = `${song?.id || ""}\u0000${text}`;
+  const key = JSON.stringify([song?.id || "", bandSettings.master_display || "chords", text]);
   if (key !== previousKey) {
-    renderChartInto(target, text, emptyMessage);
+    const display = RPCSChartDisplay.convert(text, bandSettings.master_display || "chords");
+    const render = () => {
+      renderChartInto(target, display.text, emptyMessage);
+      RPCSChartDisplay.addWarning(target, display.warning);
+    };
+    if (target.dataset.songId === (song?.id || "")) RPCSChartDisplay.preservePosition(target, render);
+    else render();
     target.dataset.songId = song?.id || "";
     Stage.updateSections(target);
     showChartNotes(target, song?.id);
@@ -787,29 +796,23 @@ function renderTransposeControls(data) {
 }
 
 document.querySelector("#preview-role").addEventListener("change", syncSlavePreview);
-function rolePreviewText(text, role) {
-  if (role.offset) text = transposeSourceText(text, role.offset);
-  if (role.display !== "bass") return text;
-  return text.replace(/\[([^\]\n]+)\]/g, (token, chord) => {
-    const symbol = chord.trim();
-    const notes = symbol.match(/^([A-G][#b♯♭]?)(?:(?:maj|min|dim|aug|sus|add|omit|no|alt|m|M|dom|Δ|ø|°|[0-9+#b()/-]))*(?:\/([A-G][#b♯♭]?))?$/);
-    if (!notes) return token;
-    if (notes[2]) return `[${notes[2]}]`;
-    const minor = /^m(?!aj)/.test(symbol.slice(notes[1].length));
-    return `[${notes[1]}${minor ? "m" : ""}]`;
-  });
-}
-
+document.querySelector("#preview-display").addEventListener("change", syncSlavePreview);
 function syncSlavePreview() {
   if (!slavePreviewDialog.open) return;
   const selected = document.querySelector("#preview-role").value;
-  const role = bandSettings?.roles?.find(item => item.name === selected);
-  if (role) {
-    renderChartInto(slaveChartPreview, rolePreviewText(chordproInput.value, role), "");
+  const member = selected.startsWith("member:") ? bandSettings.members.find(item => item.id === selected.slice(7)) : null;
+  const role = bandSettings.roles?.find(item => item.name === (member?.instrument || selected));
+  const override = document.querySelector("#preview-display").value;
+  const mode = [override, member?.display, role?.display, bandSettings.musician_display, "chords"]
+    .find(value => RPCSChartDisplay.valid.includes(value));
+  let text = chordproInput.value;
+  if (role?.offset) text = transposeSourceText(text, role.offset);
+  const display = RPCSChartDisplay.convert(text, mode);
+  RPCSChartDisplay.preservePosition(slaveChartPreview, () => {
+    renderChartInto(slaveChartPreview, display.text, "");
+    RPCSChartDisplay.addWarning(slaveChartPreview, display.warning);
     showChartNotes(slaveChartPreview, activeSongId);
-    return;
-  }
-  slaveChartPreview.replaceChildren(...Array.from(preview.childNodes, (node) => node.cloneNode(true)));
+  });
   slaveChartPreview.querySelectorAll('[data-private="true"], .gap-note-button').forEach(node => node.remove());
 }
 
@@ -1241,7 +1244,7 @@ function addRole(role) {
   row.dataset.id = memberId();
   const name = row.querySelector(".role-name");
   name.value = role.name;
-  row.querySelector(".role-display").value = role.display || "chords";
+  row.querySelector(".role-display").value = role.display || "follow";
   row.querySelector(".role-offset").value = role.offset || 0;
   name.addEventListener("input", refreshRoles);
   row.querySelector("button").addEventListener("click", () => {
@@ -1264,7 +1267,9 @@ document.querySelector("#add-role").addEventListener("click", () => {
 function renderRoles() {
   const rolePreview = document.querySelector("#preview-role");
   const selected = rolePreview.value;
-  rolePreview.replaceChildren(new Option("Full chords", ""), ...(bandSettings.roles || []).map(role => new Option(role.name, role.name)));
+  rolePreview.replaceChildren(new Option("Band default", ""),
+    ...(bandSettings.roles || []).map(role => new Option(role.name, role.name)),
+    ...bandSettings.members.map(member => new Option(member.name + " · " + member.instrument, "member:" + member.id)));
   if ([...rolePreview.options].some(option => option.value === selected)) rolePreview.value = selected;
   roleList.replaceChildren();
   const roles = [...(bandSettings.roles || [])];
@@ -1301,6 +1306,14 @@ function renderBandMembers(members) {
     fillRoles(role, member.roleId || roleValues().find(item => item.name.toLowerCase() === member.instrument?.toLowerCase())?.id || "");
     role.required = true;
     roleLabel.append(role);
+    const displayLabel = document.createElement("label");
+    displayLabel.textContent = "Chord display";
+    const display = document.createElement("select");
+    display.className = "member-chord-display";
+    display.replaceChildren(new Option("Follow role or band default", "follow"),
+      new Option("Full chords", "chords"), new Option("Root note", "bass"), new Option("Nashville numbers", "nashville"));
+    display.value = member.display || "follow";
+    displayLabel.append(display);
     const singsLabel = document.createElement("label");
     singsLabel.className = "member-sings";
     const sings = document.createElement("input");
@@ -1315,7 +1328,7 @@ function renderBandMembers(members) {
     remove.className = "button button-quiet member-remove";
     remove.textContent = "Remove";
     remove.addEventListener("click", () => { row.remove(); });
-    row.append(nameLabel, roleLabel, singsLabel, remove);
+    row.append(nameLabel, roleLabel, displayLabel, singsLabel, remove);
     bandMembersList.append(row);
   }
 }
@@ -1327,6 +1340,9 @@ async function loadBandSettings() {
     bandSettings.members ||= [];
     bandSettings.language ||= "en";
     document.querySelector("#band-language").value = bandSettings.language;
+    document.querySelector("#master-chord-display").value = bandSettings.master_display || "chords";
+    document.querySelector("#musician-chord-display").value = bandSettings.musician_display || "chords";
+    if (chordproInput.value) renderPreview(chordproInput.value);
     window.RPCS?.setLanguage(bandSettings.language);
     bandNameLabel.textContent = bandSettings.name || window.RPCS?.t("Band setup") || "Band setup";
     document.querySelector("#master-band-name").textContent = bandSettings.name || window.RPCS?.t("Band setup") || "Band setup";
@@ -1354,7 +1370,7 @@ async function saveBandSettings(event) {
       document.querySelector("#band-settings-status").textContent = "Enter both a name and an instrument or role for each member.";
       return;
     }
-    members.push({ id: row.dataset.memberId, name, instrument, sings: row.querySelector(".member-sings-checkbox").checked });
+    members.push({ id: row.dataset.memberId, name, instrument, sings: row.querySelector(".member-sings-checkbox").checked, display: row.querySelector(".member-chord-display").value });
   }
   if (members.length > 40) {
     document.querySelector("#band-settings-status").textContent = "Add no more than 40 members.";
@@ -1364,10 +1380,11 @@ async function saveBandSettings(event) {
   button.disabled = true;
   try {
     const lighting = defaultLighting.dataset.dirty ? defaultLighting.value : undefined;
-    bandSettings = await requestJson("/api/settings", { method: "POST", body: JSON.stringify({ name: document.querySelector("#band-name-input").value.trim(), language: document.querySelector("#band-language").value, members, roles, lighting }) });
+    bandSettings = await requestJson("/api/settings", { method: "POST", body: JSON.stringify({ name: document.querySelector("#band-name-input").value.trim(), language: document.querySelector("#band-language").value, members, roles, lighting, master_display: document.querySelector("#master-chord-display").value, musician_display: document.querySelector("#musician-chord-display").value }) });
     if (!bandSettings.roles) throw new Error("Restart the RPCS master to enable Roles, then save again.");
     delete defaultLighting.dataset.dirty;
-    if (lighting) refreshLiveState();
+    refreshLiveState();
+    if (chordproInput.value) renderPreview(chordproInput.value);
     renderRoles();
     window.RPCS?.setLanguage(bandSettings.language);
     bandNameLabel.textContent = bandSettings.name || window.RPCS?.t("Band setup") || "Band setup";
@@ -2370,6 +2387,7 @@ document.querySelector("#add-band-member").addEventListener("click", () => {
     id: row.dataset.memberId,
     name: row.querySelector(".member-name").value,
     roleId: row.querySelector(".member-instrument").value,
+    display: row.querySelector(".member-chord-display").value,
     sings: row.querySelector(".member-sings-checkbox").checked,
   }));
   current.push({ id: memberId(), name: "", instrument: "", sings: false });
@@ -2620,12 +2638,16 @@ function setupWebChart() {
   const form = dialog.querySelector("#web-form");
   const message = dialog.querySelector("#web-message");
   const fields = form.elements;
+  const search = dialog.querySelector("#chordie-search");
+  const results = dialog.querySelector("#chordie-results");
   let taps = [];
   let pending;
   function reset() {
     pending?.abort();
     taps = [];
     form.reset();
+    search.reset();
+    results.replaceChildren();
     fields.url.disabled = fields.text.disabled = false;
     message.textContent = "";
   }
@@ -2645,6 +2667,51 @@ function setupWebChart() {
   };
   fields.url.oninput = () => { fields.text.disabled = Boolean(fields.url.value); };
   fields.text.oninput = () => { fields.url.disabled = Boolean(fields.text.value.trim()); };
+  async function searchChordie(payload) {
+    pending?.abort();
+    const controller = pending = new AbortController();
+    message.textContent = "Loading chart data…";
+    results.replaceChildren();
+    try {
+      const result = await requestJson("/api/chordie-search", {
+        method: "POST", headers: {"X-RPCS-Home": "search"}, signal: controller.signal,
+        body: JSON.stringify(payload)
+      });
+      if (!dialog.open || controller.signal.aborted) return;
+      message.textContent = result.matches.length ? "" : "No matching charts. Try a direct link or paste the chart.";
+      for (const match of result.matches) {
+        const row = document.createElement("div");
+        row.className = "chordie-result";
+        const select = document.createElement("button");
+        select.className = "button button-quiet";
+        select.textContent = [match.title, match.artist, match.format?.split(" · ").map(value => RPCS.t(value)).join(" · ")].filter(Boolean).join(" · ");
+        select.setAttribute("data-i18n-protected", "");
+        select.onclick = () => {
+          if (fields.text.value.trim() && !confirm(RPCS.t("Replace pasted text?"))) return;
+          fields.text.value = "";
+          fields.url.disabled = false;
+          fields.url.value = match.url;
+          fields.url.oninput();
+          fields.url.focus();
+        };
+        row.append(select);
+        if (match.versions) {
+          const versions = document.createElement("button");
+          versions.className = "button button-quiet";
+          versions.textContent = "Versions";
+          versions.onclick = () => searchChordie({versions: match.versions});
+          row.append(versions);
+        }
+        results.append(row);
+      }
+    } catch (error) {
+      if (!controller.signal.aborted) message.textContent = error.message;
+    }
+  }
+  search.onsubmit = event => {
+    event.preventDefault();
+    searchChordie(Object.fromEntries(new FormData(search)));
+  };
   async function submit(event) {
     event.preventDefault();
     pending?.abort();
@@ -2668,3 +2735,124 @@ function setupWebChart() {
   form.onsubmit = submit;
 }
 setupWebChart();
+
+function setupOpenSongImport() {
+  const ui = name => document.querySelector("#opensong-" + name);
+  const dialog = ui("dialog");
+  const source = ui("source");
+  const queue = ui("queue");
+  const status = ui("status");
+  const files = ui("files");
+  const previewArea = ui("preview");
+  let items = [];
+  let loading = false;
+  let saving = false;
+  const current = () => items[queue.selectedIndex];
+
+  function updateQueue() {
+    const index = Math.max(queue.selectedIndex, 0);
+    queue.replaceChildren(...items.map((item, position) =>
+      new Option((item.saved ? "✓ " : "") + (item.title || item.file.name), position)
+    ));
+    queue.selectedIndex = Math.min(index, items.length - 1);
+  }
+
+  function showPreview() {
+    const item = current();
+    source.value = item?.text || "";
+    source.disabled = !item || item.text === undefined || loading || saving || !!item.saved;
+    ui("save").disabled = source.disabled;
+    ui("next").disabled = saving || loading || items.length < 2;
+    queue.disabled = saving;
+    previewArea.dataset.lighting = document.documentElement.dataset.lighting;
+    renderChartInto(previewArea, source.value, "Choose an OpenSong file to preview.");
+    status.textContent = item?.error || (item?.saved ? "Saved" : "");
+  }
+
+  async function loadCurrent() {
+    const item = current();
+    if (!item || item.text !== undefined || item.error) {
+      loading = false;
+      showPreview();
+      return;
+    }
+    loading = true;
+    showPreview();
+    status.textContent = "Reading import…";
+    try {
+      if (item.file.size > 256 * 1024) throw new Error(RPCS.t("Choose an OpenSong file up to 256 KB."));
+      const response = await fetch("/api/import-opensong?filename=" + encodeURIComponent(item.file.name), {
+        method: "POST", headers: {"Content-Type": "application/octet-stream"}, body: item.file
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error);
+      item.text = normalizeImportedChordPro(result.text);
+      item.title = result.title;
+    } catch (error) {
+      item.error = error.message;
+    } finally {
+      if (current() === item) {
+        loading = false;
+        updateQueue();
+        showPreview();
+      }
+    }
+  }
+
+  document.querySelector("#import-opensong").onclick = () => {
+    importMenu.close();
+    dialog.showModal();
+    if (items.length) loadCurrent();
+  };
+  ui("close").onclick = () => { if (!saving) dialog.close(); };
+  dialog.addEventListener("cancel", event => { if (saving) event.preventDefault(); });
+  files.onchange = () => {
+    if (!files.files.length) return;
+    if (items.some(item => item.edited && !item.saved) && !confirm(RPCS.t("Discard unsaved import edits?"))) {
+      files.value = "";
+      return;
+    }
+    items = Array.from(files.files, file => ({file}));
+    ui("review").hidden = false;
+    queue.selectedIndex = -1;
+    updateQueue();
+    files.value = "";
+    loadCurrent();
+  };
+  queue.onchange = loadCurrent;
+  ui("next").onclick = () => {
+    queue.selectedIndex = (queue.selectedIndex + 1) % items.length;
+    loadCurrent();
+  };
+  source.oninput = () => {
+    const item = current();
+    if (!item || item.saved) return;
+    item.text = source.value;
+    item.title = parseMetadata(source.value).title || item.file.name;
+    item.edited = true;
+    item.error = "";
+    status.textContent = "";
+    renderChartInto(previewArea, item.text, "Choose an OpenSong file to preview.");
+  };
+  ui("save").onclick = async () => {
+    const item = current();
+    if (!item || saving || loading || item.saved) return;
+    item.error = validateForSave(source.value);
+    if (item.error) { showPreview(); return; }
+    saving = files.disabled = ui("close").disabled = true;
+    showPreview();
+    try {
+      const result = await requestJson("/api/songs", {method: "POST", body: JSON.stringify({text: item.text})});
+      item.saved = true;
+      item.title = result.title;
+      await refreshSongs();
+    } catch (error) {
+      item.error = error.message;
+    } finally {
+      saving = files.disabled = ui("close").disabled = false;
+      updateQueue();
+      showPreview();
+    }
+  };
+}
+setupOpenSongImport();

@@ -69,14 +69,17 @@ def validate_record(group, key, value, validate_song):
     elif key == "band":
         require(isinstance(value, dict) and valid_text(value.get("name"), 100) and
                 value.get("language") in ("en", "da") and isinstance(value.get("members"), list) and
-                isinstance(value.get("roles"), list) and len(value["members"]) <= 40 and len(value["roles"]) <= 100)
+                isinstance(value.get("roles"), list) and len(value["members"]) <= 40 and len(value["roles"]) <= 100 and
+                value.get("master_display", "chords") in ("chords", "bass", "nashville") and
+                value.get("musician_display", "chords") in ("chords", "bass", "nashville"))
         for member in value["members"]:
             require(isinstance(member, dict) and valid_key(member.get("id")) and len(member["id"]) >= 8 and
                     valid_text(member.get("name"), 60, True) and valid_text(member.get("instrument"), 60, True) and
-                    type(member.get("sings")) is bool)
+                    type(member.get("sings")) is bool and
+                    member.get("display", "follow") in ("follow", "chords", "bass", "nashville"))
         for role in value["roles"]:
             require(isinstance(role, dict) and valid_text(role.get("name"), 60, True) and
-                    role.get("display") in ("chords", "bass") and type(role.get("offset")) is int and abs(role["offset"]) <= 12)
+                    role.get("display") in ("follow", "chords", "bass", "nashville") and type(role.get("offset")) is int and abs(role["offset"]) <= 12)
         require(len({member["id"] for member in value["members"]}) == len(value["members"]))
         require(len({role["name"].casefold() for role in value["roles"]}) == len(value["roles"]))
     elif key == "lighting":

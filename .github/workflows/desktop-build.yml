@@ -40,6 +40,7 @@ jobs:
           fi
 
   package:
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
     needs: prepare
     name: Package ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
@@ -92,7 +93,13 @@ jobs:
           mkdir -p dmg-stage
           cp -R dist/RPCS.app dmg-stage/
           ln -s /Applications dmg-stage/Applications
-          hdiutil create -volname RPCS -srcfolder dmg-stage -ov -format UDZO "artifacts/RPCS-macOS-${RUNNER_ARCH}.dmg"
+          for attempt in 1 2 3; do
+            if hdiutil create -volname RPCS -srcfolder dmg-stage -ov -format UDZO "artifacts/RPCS-macOS-${RUNNER_ARCH}.dmg"; then
+              break
+            fi
+            test "$attempt" -lt 3 || exit 1
+            sleep 5
+          done
 
       - name: Package Linux app
         if: runner.os == 'Linux'

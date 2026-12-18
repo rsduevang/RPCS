@@ -18,17 +18,22 @@ const sessionStorageKey = "rpcs.rehearsalSession";
 let sharedSongId = "";
 let token = "";
 let currentChartText = "";
+let currentChartSong = null;
+let currentChartNotes = [];
 let currentNotesKey = "";
 const offlineCharts = ChartCache(document.querySelector("#offline-charts"), song => {
-  currentChartText = song.text;
+  currentChartSong = song;
+  currentChartText = RPCSChartDisplay.source(song);
+  currentChartNotes = [];
   currentNotesKey = null;
-  renderChart(song.text, []);
+  renderCurrentChart(false);
 });
 let bandMembers = [];
 let editingNoteId = "";
 let currentMemberId = "";
 let masterPalette = "stage-dark";
 const memberLighting = document.querySelector("#member-lighting");
+const memberChordDisplay = document.querySelector("#member-chord-display");
 const qrPin = new URLSearchParams(location.search).get("pin") || "";
 
 if (/^\d{6}$/.test(qrPin)) joinForm.elements.pin.value = qrPin;
@@ -121,6 +126,7 @@ function loadMemberDisplayPreferences(memberId) {
   document.querySelector("#member-font-size").value = fontSize;
   document.querySelector("#member-line-spacing").value = lineSpacing;
   memberLighting.value = ["stage-dark", "bright-room"].includes(preferences.lighting) ? preferences.lighting : "follow";
+  memberChordDisplay.value = ["follow", ...RPCSChartDisplay.valid].includes(preferences.chordDisplay) ? preferences.chordDisplay : "follow";
   applyMemberDisplayPreferences(fontSize, lineSpacing);
 }
 
@@ -134,16 +140,18 @@ function applyMemberDisplayPreferences(fontSize = document.querySelector("#membe
   else chart.style.removeProperty("--screen-line-spacing");
 }
 
-for (const selector of ["#member-font-size", "#member-line-spacing", "#member-lighting"]) {
+for (const selector of ["#member-font-size", "#member-line-spacing", "#member-lighting", "#member-chord-display"]) {
   document.querySelector(selector).addEventListener("change", () => {
     if (!currentMemberId) return;
     const preferences = {
       fontSize: document.querySelector("#member-font-size").value,
       lineSpacing: document.querySelector("#member-line-spacing").value,
       lighting: memberLighting.value,
+      chordDisplay: memberChordDisplay.value,
     };
     try { localStorage.setItem(`rpcs.memberDisplay.${currentMemberId}`, JSON.stringify(preferences)); } catch { /* Current settings remain active until this page is closed. */ }
     applyMemberDisplayPreferences(preferences.fontSize, preferences.lineSpacing);
+    if (selector === "#member-chord-display") renderCurrentChart(true);
   });
 }
 
@@ -176,6 +184,18 @@ function renderLyric(raw, chorus) {
   const tail = raw.slice(cursor);
   if (tail || chord || cursor === 0) addChordPair(line, chord, tail);
   return line;
+}
+
+function renderCurrentChart(preserve) {
+  const display = RPCSChartDisplay.convert(currentChartText, RPCSChartDisplay.format(currentChartSong, memberChordDisplay.value));
+  const previousLocation = noteLocation.value;
+  const redraw = () => {
+    renderChart(display.text, currentChartNotes);
+    RPCSChartDisplay.addWarning(chart, display.warning);
+    if ([...noteLocation.options].some(option => option.value === previousLocation)) noteLocation.value = previousLocation;
+  };
+  if (preserve) RPCSChartDisplay.preservePosition(chart, redraw);
+  else redraw();
 }
 
 function renderChart(text, notes = []) {
@@ -414,10 +434,14 @@ async function refreshSession() {
     applyMemberDisplayPreferences();
     const notes = (data.notes || []).filter((note) => note.song_id === data.song?.id);
     const notesKey = JSON.stringify(notes.map((note) => [note.id, note.location, note.note, note.created_by, note.visibility]));
-    if (data.song?.text !== currentChartText || notesKey !== currentNotesKey) {
-      currentChartText = data.song?.text || "";
+    if (RPCSChartDisplay.source(data.song) !== currentChartText || notesKey !== currentNotesKey ||
+        currentChartSong?.id !== data.song?.id || currentChartSong?.display_format !== data.song?.display_format) {
+      const sameSong = currentChartSong?.id === data.song?.id;
+      currentChartSong = data.song || null;
+      currentChartText = RPCSChartDisplay.source(data.song);
+      currentChartNotes = notes;
       currentNotesKey = notesKey;
-      renderChart(currentChartText, notes);
+      renderCurrentChart(sameSong);
     }
     Stage.follow(chart, data);
     document.querySelector("#song-status").textContent = data.song
@@ -451,10 +475,12 @@ joinForm.addEventListener("submit", async (event) => {
     const data = await request("join", values);
     token = data.token;
     try { localStorage.setItem(sessionStorageKey, token); } catch { /* Session remains in memory. */ }
-    currentChartText = data.song?.text || "";
-    currentNotesKey = "";
-    renderChart(currentChartText, (data.notes || []).filter((note) => note.song_id === data.song?.id));
     showSession(data.participant);
+    currentChartSong = data.song || null;
+    currentChartText = RPCSChartDisplay.source(data.song);
+    currentChartNotes = (data.notes || []).filter((note) => note.song_id === data.song?.id);
+    currentNotesKey = "";
+    renderCurrentChart(false);
     await refreshSession();
   } catch (error) {
     joinMessage.textContent = error.message;
@@ -498,6 +524,8 @@ document.querySelector("#leave-session").addEventListener("click", () => {
   token = "";
   try { localStorage.removeItem(sessionStorageKey); } catch { /* Ignore unavailable storage. */ }
   currentChartText = "";
+  currentChartSong = null;
+  currentChartNotes = [];
   currentNotesKey = "";
   showJoin("You left the rehearsal session.");
 });

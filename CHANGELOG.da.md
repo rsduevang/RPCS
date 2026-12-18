@@ -4,6 +4,10 @@ Her er de vigtigste ændringer i RPCS. Udgivelserne findes også på GitHub. Ver
 
 ## [0.5.4-dev] - In development
 
+### Nyt
+- Søg efter titel eller kunstner i Chordie, vælg en version, og gennemgå akkordarket i ChordPro. Importér en eller flere OpenSong-XML-filer eller samlinger eksporteret fra OpenChords.
+- Vælg Nashville-numre for masteren, roller eller musikernes profiler. Hver musikerskærm kan følge sin profil eller vælge en lokal visning. Moltonearter bruger paralleltonearten i dur.
+
 ### Ændret
 - Brug navigationslinjen til at åbne Live og de øvrige områder. Live har en knap til at forlade koncertvisningen, og opdateringer og sikkerhedskopiering har ensartede felter og knapper.
 

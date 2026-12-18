@@ -207,9 +207,15 @@ RPCS is licensed under the MIT License. You may use, modify, and redistribute it
 
 ### Web chord charts
 
-On the master, open **Songs → Import → Web chord chart**. Enter a direct HTTPS file link from raw.githubusercontent.com or paste authorized chart text. For plain text, enter a song title if the file lacks a title directive. Use spaces to align chord names over lyrics. Keep credits and per-song licenses intact. Check permission for your particular performance or distribution.
+On the master, open **Songs → Import → Web chord chart**. Search Chordie by title or artist, choose a result or view alternate versions, enter a direct Chordie chart or GitHub Raw URL, or paste authorized chart text. For plain text, enter a song title if the file lacks a title directive. Use spaces to align chord names over lyrics. Keep credits and per-song licenses intact. Check permission for your particular performance or distribution.
 
-Leave the tempo blank to keep the chart's BPM, type a replacement or tap along. Choose **Preview in Songs**, check the ChordPro draft and click **Save song**. A saved chart includes the source metadata and works offline with the usual USB backup and transfer tools. Search and downloads require internet. Pasting works locally. HTML pages, redirects and lyrics-only files are unsupported.
+Leave the tempo blank to keep the chart's BPM, type a replacement or tap along. Choose **Preview in Songs**, check the ChordPro draft and click **Save song**. A saved chart includes the source metadata and works offline with the usual USB backup and transfer tools. Search and downloads require internet. Pasting works locally. Supported web pages provide the raw ChordPro view from Chordie. Redirects and lyrics-only files are unsupported.
 
 [OpenEWLD](https://github.com/00sapo/OpenEWLD) would require a separate MusicXML conversion and individual chart checks. [Open Chord Charts](https://github.com/open-chord-charts/web-api) publishes API code, but a usable catalog and redistribution permissions have not been verified. Neither is enabled. Audio beat estimation with [librosa](https://librosa.org/doc/main/generated/librosa.beat.beat_track.html) would add audio decoding and scientific computing dependencies and require confirmation of half/double-time estimates. This version uses manual tempo or tap tempo.
 
+
+### OpenSong and Nashville numbers
+
+Choose **Songs → Import → OpenSong / OpenChords files** to select one or several OpenSong XML song files, including extensionless files and exports from OpenChords. Review or edit each ChordPro draft and save it individually. Charts with explicit presentation order follow that order; duplicates are rejected by the normal song library.
+
+In **Settings → Default settings**, choose a chord display for the master and a default for musicians. Roles and individual members can override the default. Each musician can also choose Full chords, Root note or Nashville numbers in their own Display settings, or follow the selected profile. The local choice is remembered on the device. Nashville numbers are calculated from each active key directive. Minor keys use their relative major (Am is 6m in C major). Chords with missing or unsupported key information stay visible in their original form. The song source remains editable and is never rewritten by these display choices.

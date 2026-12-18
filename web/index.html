@@ -10,6 +10,7 @@
     <script src="/static/i18n.js" defer></script>
     <link rel="stylesheet" href="/static/stage.css">
     <script src="/static/stage.js" defer></script>
+    <script src="/static/chart-display.js" defer></script>
     <script src="/static/presence.js" defer></script>
     <script src="/static/app.js" defer></script>
   </head>
@@ -314,6 +315,9 @@
         <label class="band-name-field">Band name<input id="band-name-input" maxlength="100" placeholder="Your band name"></label>
         <label class="band-name-field">Language<select id="band-language"><option value="en">English</option><option value="da">Dansk</option></select></label>
               <label class="band-name-field">Default display lighting<select id="default-lighting"><option value="auto">Auto (master sensor)</option><option value="stage-dark">Stage dark</option><option value="bright-room">Bright room</option></select></label>
+              <label class="band-name-field">Master chord display<select id="master-chord-display"><option value="chords">Full chords</option><option value="bass">Root note</option><option value="nashville">Nashville numbers</option></select></label>
+              <label class="band-name-field">Default musician chord display<select id="musician-chord-display"><option value="chords">Full chords</option><option value="bass">Root note</option><option value="nashville">Nashville numbers</option></select></label>
+              <p class="settings-display-help">Nashville numbers use the relative major for minor keys (Am is 6m).</p>
             </section>
             <section id="musicians" hidden>
         <div class="members-heading">
@@ -330,7 +334,7 @@
         <template id="role-template">
           <div class="role-row">
             <label>Role name<input maxlength="60" required class="role-name"></label>
-            <label>Chart display<select class="role-display"><option value="chords">Full chords</option><option value="bass">Root note</option></select></label>
+            <label>Chart display<select class="role-display"><option value="follow">Follow band default</option><option value="chords">Full chords</option><option value="bass">Root note</option><option value="nashville">Nashville numbers</option></select></label>
             <label>Semitones<input type="number" min="-12" max="12" value="0" required class="role-offset"></label>
             <button type="button" class="button button-quiet">Remove</button>
           </div>
@@ -405,6 +409,7 @@
       <header class="dialog-header"><h2 id="import-heading">Import</h2><button class="button button-quiet" id="import-cancel">Cancel</button></header>
       <button id="import-song" class="button button-quiet">Song file</button>
       <button id="import-web" class="button button-quiet">Web chord chart</button>
+      <button id="import-opensong" class="button button-quiet">OpenSong / OpenChords files</button>
       <button id="import-demo" class="button button-quiet" type="button" data-i18n="Demo song">Demo song</button>
       <p id="demo-import-status" role="status"></p>
       <details>
@@ -421,9 +426,15 @@
     <dialog id="web-chart" class="app-dialog" aria-labelledby="web-heading">
       <header class="dialog-header"><h2 id="web-heading">Web chord chart</h2><button class="button button-quiet" id="web-close">Cancel</button></header>
       <p>Only import charts you have permission to use. Check each song’s license before sharing.</p>
+      <form id="chordie-search" class="web-row">
+        <label>Song title<input name="title" maxlength="160"></label>
+        <label>Artist<input name="artist" maxlength="160"></label>
+        <button class="button button-quiet">Search Chordie</button>
+      </form>
+      <div id="chordie-results"></div>
       <form id="web-form">
         <label>Song title (if missing from the chart)<input name="title"></label>
-        <label>Direct HTTPS file link (GitHub Raw)<input name="url" type="url" placeholder="https://"></label>
+        <label>Direct HTTPS chart link (Chordie or GitHub Raw)<input name="url" type="url" placeholder="https://"></label>
         <label>Or paste ChordPro or chords above lyrics<textarea name="text" rows="7" spellcheck="false"></textarea></label>
         <div class="web-row">
           <label>Tempo override (BPM)<input name="tempo" type="number" min="1" max="999"></label>
@@ -432,6 +443,23 @@
         </div>
       </form>
       <p id="web-message" role="status"></p>
+    </dialog>
+    <dialog id="opensong-dialog" class="app-dialog" aria-labelledby="opensong-heading">
+      <header class="dialog-header"><h2 id="opensong-heading">OpenSong / OpenChords files</h2><button id="opensong-close" class="button button-quiet">Close</button></header>
+      <p>Choose one or more OpenSong song files, including files exported from OpenChords. Review and save each chart.</p>
+      <input id="opensong-files" type="file" multiple aria-label="OpenSong song files">
+      <p id="opensong-status" role="status"></p>
+      <div id="opensong-review" hidden>
+        <label>Imported songs<select id="opensong-queue"></select></label>
+        <div class="opensong-review-grid">
+          <label>Song source<textarea id="opensong-source" spellcheck="false" rows="12"></textarea></label>
+          <div class="chart-preview" id="opensong-preview"></div>
+        </div>
+        <div class="dialog-actions">
+          <button id="opensong-next" class="button button-quiet">Next song</button>
+          <button id="opensong-save" class="button button-primary">Save song</button>
+        </div>
+      </div>
     </dialog>
     <dialog id="batch-dialog" class="app-dialog" aria-labelledby="batch-heading">
       <header class="dialog-header"><h2 id="batch-heading">LRCLIB song list</h2><button id="batch-close" class="button button-quiet">Close</button></header>
@@ -541,7 +569,8 @@
         <div class="dialog-actions">
           <span id="slave-version" class="version-badge">v0.1.0-dev</span>
           <button id="slave-open-changelog" class="button button-quiet" type="button" data-i18n="What's new">What's new</button>
-          <label>Role <select id="preview-role"><option value="">Full chords</option></select></label>
+          <label>Role or musician <select id="preview-role"><option value="">Band default</option></select></label>
+          <label>Chord display <select id="preview-display"><option value="follow">Follow profile</option><option value="chords">Full chords</option><option value="bass">Root note</option><option value="nashville">Nashville numbers</option></select></label>
           <button id="close-slave-preview" class="button button-quiet" type="button">Close preview</button>
         </div>
       </header>

@@ -34,6 +34,20 @@ class BandTransferTest(unittest.TestCase):
         app.save_state(self.state)
         self.snapshot = app.band_snapshot(app.load_state())
 
+    def test_nashville_preferences_survive_offline_archive(self):
+        self.state["band"]["master_display"] = "nashville"
+        self.state["band"]["musician_display"] = "bass"
+        self.state["band"]["roles"] = [{"name": "Bass", "display": "nashville", "offset": 0}]
+        self.state["band"]["members"][0]["display"] = "chords"
+        app.save_state(self.state)
+        snapshot = app.band_snapshot(app.load_state())
+        archive = app.transfer_archive({"kind": "backup"}, snapshot)
+        restored = transfer.open_archive(archive, app.validate_song)["content"]["settings"]["band"]
+        self.assertEqual(restored["master_display"], "nashville")
+        self.assertEqual(restored["musician_display"], "bass")
+        self.assertEqual(restored["roles"][0]["display"], "nashville")
+        self.assertEqual(restored["members"][0]["display"], "chords")
+
     def test_backup_integrity_and_note_consent(self):
         clean = app.transfer_archive({"kind": "backup"}, self.snapshot)
         private = app.transfer_archive({"kind": "backup", "include_private": True}, self.snapshot)
