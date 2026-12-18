@@ -1,5 +1,9 @@
 (() => {
   const da = {
+    "Check GitHub for the latest public RPCS release and open the installer for this computer.": "Søg på GitHub efter den seneste offentlige RPCS-udgivelse, og åbn installationsfilen til denne computer.",
+    "Use a GitHub access token (optional)": "Brug et GitHub-adgangstoken (valgfrit)",
+    "GitHub could not show the release. Open GitHub releases or use a read-only token if access is restricted.": "GitHub kunne ikke vise udgivelsen. Åbn udgivelsessiden, eller brug et token med læseadgang, hvis adgangen er begrænset.",
+    "The GitHub HTTPS certificate could not be verified. Open GitHub releases to download manually.": "GitHubs HTTPS-certifikat kunne ikke verificeres. Åbn GitHubs udgivelsesside for at hente manuelt.",
     "Chords": "Akkorder",
     "Tabs": "Tabulatur",
     "Medium": "Mellem",

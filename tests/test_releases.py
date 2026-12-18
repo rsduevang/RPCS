@@ -43,3 +43,39 @@ class ReleaseTest(unittest.TestCase):
             request, None, 302, "Found", {}, "https://codeload.github.com/rsduevang/RPCS/zip/v0.5.1"
         )
         self.assertIsNone(redirected.get_header("Authorization"))
+
+    @patch("app.sys.platform", "win32")
+    @patch("app.ssl.create_default_context")
+    def test_windows_updater_loads_only_server_auth_trusted_roots(self, default_context):
+        roots = [
+            (b"trusted-all", "x509_asn", True),
+            (b"trusted-server", "x509_asn", {app.ssl.Purpose.SERVER_AUTH.oid}),
+            (b"untrusted-server", "x509_asn", {"1.2.3.4"}),
+            (b"other-encoding", "pkcs_7_asn", True),
+        ]
+        with patch.object(app.ssl, "enum_certificates", return_value=roots, create=True):
+            context = app.github_update_context()
+        self.assertIs(context, default_context.return_value)
+        pem = context.load_verify_locations.call_args.kwargs["cadata"]
+        self.assertIn(app.ssl.DER_cert_to_PEM_cert(b"trusted-all"), pem)
+        self.assertIn(app.ssl.DER_cert_to_PEM_cert(b"trusted-server"), pem)
+        self.assertNotIn(app.ssl.DER_cert_to_PEM_cert(b"untrusted-server"), pem)
+        self.assertNotIn(app.ssl.DER_cert_to_PEM_cert(b"other-encoding"), pem)
+
+    @patch.dict(app.os.environ, {"RPCS_DESKTOP": "1"})
+    @patch("app.platform.machine", return_value="AMD64")
+    @patch("app.sys.platform", "win32")
+    @patch("app.urllib.request.urlopen")
+    def test_public_release_requires_no_token(self, urlopen, _machine):
+        installer = f"{app.RELEASES_URL}/download/v0.5.5/RPCS-Windows-x64-Setup.exe"
+        release = {"tag_name": "v0.5.5", "zipball_url": "https://api.github.com/repos/rsduevang/RPCS/zipball/v0.5.5",
+                   "assets": [{"name": "RPCS-Windows-x64-Setup.exe", "browser_download_url": installer}]}
+        urlopen.return_value = io.BytesIO(json.dumps(release).encode())
+        with patch.object(app, "app_version", return_value="0.5.2"):
+            result = app.latest_github_release()
+        self.assertTrue(result["update_available"])
+        self.assertEqual(result["installer_url"], installer)
+        self.assertIsNone(urlopen.call_args.args[0].get_header("Authorization"))
+        context = urlopen.call_args.kwargs["context"]
+        self.assertTrue(context.check_hostname)
+        self.assertEqual(context.verify_mode, app.ssl.CERT_REQUIRED)

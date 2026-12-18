@@ -2,6 +2,11 @@
 
 Her er de vigtigste ændringer i RPCS. Udgivelserne findes også på GitHub. Versionshistorikken kan læses lokalt på bandets netværk uden internet.
 
+## [0.5.5] - 2026-12-18
+
+### Rettet
+- Windows-programopdatering indlæser systemets betroede rodcertifikater. Offentlige RPCS-udgivelser kan søges uden en GitHub-konto eller et adgangstoken.
+
 ## [0.5.4] - 2026-12-18
 
 ### Nyt

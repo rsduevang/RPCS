@@ -2,6 +2,11 @@
 
 All notable changes to RPCS - Rehearsal, Performance & Chord System are recorded here. Published versions are also tagged and documented with GitHub Releases. This file is served locally so it remains available on the band's Wi-Fi without internet access.
 
+## [0.5.5] - 2026-12-18
+
+### Fixed
+- The Windows native updater explicitly loads trusted system root certificates. Public RPCS releases can be checked without a GitHub account or access token.
+
 ## [0.5.4] - 2026-12-18
 
 ### Added

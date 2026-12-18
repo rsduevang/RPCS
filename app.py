@@ -15,6 +15,7 @@ import platform
 import secrets
 import shutil
 import socket
+import ssl
 import sys
 import tempfile
 import threading
@@ -616,7 +617,20 @@ def app_version() -> str:
 
 
 RELEASES_URL = "https://github.com/rsduevang/RPCS/releases"
-PRIVATE_RELEASE_MESSAGE = "GitHub could not show the release. For this private repository, sign in on the releases page or use a read-only token."
+GITHUB_RELEASE_ACCESS_MESSAGE = "GitHub could not show the release. Open GitHub releases or use a read-only token if access is restricted."
+
+
+def github_update_context():
+    """Retain normal HTTPS verification and load the Windows trusted root store."""
+    context = ssl.create_default_context()
+    if sys.platform == "win32" and hasattr(ssl, "enum_certificates"):
+        roots = set()
+        for certificate, encoding, trust in ssl.enum_certificates("ROOT"):
+            if encoding == "x509_asn" and (trust is True or (isinstance(trust, (set, frozenset)) and ssl.Purpose.SERVER_AUTH.oid in trust)):
+                roots.add(certificate)
+        if roots:
+            context.load_verify_locations(cadata="".join(ssl.DER_cert_to_PEM_cert(cert) for cert in roots))
+    return context
 
 
 def github_update_request(url, token=""):
@@ -649,7 +663,7 @@ def installer_for_platform(release, tag):
 
 def latest_github_release(token="") -> dict[str, object]:
     request = github_update_request("https://api.github.com/repos/rsduevang/RPCS/releases/latest", token)
-    with urllib.request.urlopen(request, timeout=8) as response:
+    with urllib.request.urlopen(request, timeout=8, context=github_update_context()) as response:
         release = json.loads(response.read(2 * 1024 * 1024).decode("utf-8"))
     if not isinstance(release, dict):
         raise SongError("GitHub returned an invalid release.")
@@ -1358,10 +1372,14 @@ class RPCSHandler(BaseHTTPRequestHandler):
         try:
             self.send_json(200, latest_github_release(token))
         except urllib.error.HTTPError as exc:
-            message = PRIVATE_RELEASE_MESSAGE if exc.code in (401, 403, 404) else f"GitHub update check failed (HTTP {exc.code})."
+            message = GITHUB_RELEASE_ACCESS_MESSAGE if exc.code in (401, 403, 404) else f"GitHub update check failed (HTTP {exc.code})."
             self.send_json(502, {"error": message})
         except SongError as exc:
             self.send_json(400, {"error": str(exc)})
+        except urllib.error.URLError as exc:
+            message = ("The GitHub HTTPS certificate could not be verified. Open GitHub releases to download manually."
+                       if isinstance(exc.reason, ssl.SSLCertVerificationError) else "Could not check GitHub for updates.")
+            self.send_json(502, {"error": message})
         except (OSError, ValueError):
             self.send_json(502, {"error": "Could not check GitHub for updates."})
 
@@ -1427,7 +1445,7 @@ class RPCSHandler(BaseHTTPRequestHandler):
                     return
                 archive_request = github_update_request(str(release["archive_url"]), token)
                 total = 0
-                with urllib.request.urlopen(archive_request, timeout=30) as response:
+                with urllib.request.urlopen(archive_request, timeout=30, context=github_update_context()) as response:
                     with tempfile.NamedTemporaryFile(mode="wb", dir=updates_dir, prefix=".download-", suffix=".tmp", delete=False) as archive:
                         temp_name = archive.name
                         while True:
