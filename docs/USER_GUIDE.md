@@ -1,0 +1,149 @@
+# RPCS user guide
+
+[Back to README](../README.md) · [Releases](https://github.com/rsduevang/RPCS/releases/latest)
+
+## Installing the master
+
+Get a native installer from GitHub Releases. Windows uses the WebView2 runtime, macOS uses the system WebKit view, and Linux uses Qt and requires a graphical session. Install dependencies before taking a device offline. Unsigned macOS builds may require opening RPCS from Finder with **Open** the first time.
+
+For a native development launch, use the commands below.
+
+**Windows**
+
+```powershell
+py -3 -m pip install -r requirements-desktop.txt
+py -3 desktop.py
+```
+
+**Linux or macOS**
+
+```bash
+python3 -m pip install -r requirements-desktop.txt
+python3 desktop.py
+```
+
+The native app opens maximized on first launch, remembers its window layout and supports **F11** for fullscreen and **Escape** to exit fullscreen. Allow RPCS through the operating system firewall when musician devices need to connect.
+
+The desktop user data is separate from the installed program.
+
+| System | Data directory |
+|---|---|
+| Windows | `%LOCALAPPDATA%\RPCS` |
+| macOS | `~/Library/Application Support/RPCS` |
+| Linux | `$XDG_DATA_HOME/rpcs` or `~/.local/share/rpcs` |
+
+The source server uses `data/songs/` by default. Override the defaults using `RPCS_HOST`, `RPCS_PORT` and `RPCS_DATA_DIR`. The desktop launcher copies a legacy source data folder only when its destination is empty. Source data is ignored by Git.
+
+Open **Settings → Application updates** when online to check GitHub for a release. On desktop, open the installer link. A source installation can download the archive for manual or USB transfer. Releases are public. The optional GitHub token is available if repository access is restricted.
+
+## Connect the band
+
+Set up musicians, roles and the band name under **Settings**. In **Connect**, enable joining and share the join link or QR code, which includes the PIN. Musicians select their configured profile. Choose **Stop joining** to end PIN sessions. Hover over the connected count to see names and roles.
+
+Dedicated musician displays can open `/screen/<screen-id>`. Under **Connect**, match the displayed pairing code, select a profile and assign the device. Pairing is independent of PIN sessions. Clear or revoke pairing if the device changes hands.
+
+The master and musicians use local HTTP on a trusted isolated Wi-Fi network. Keep the PIN and QR code within the band. Anyone holding the shared PIN can choose a configured profile, so it is important to protect access. Private notes are scoped by profile, and the band leader can manage stored notes.
+
+Master controls are available on localhost. To sign in as a remote administrator, set `RPCS_ADMIN_PASSWORD` before startup. The Pi setup script generates a password in `/etc/rpcs-admin.env`. Keep it separate from the joining PIN.
+
+## Songs and imports
+
+Open **Songs → Import** to add material.
+
+- **Import file** accepts one or several ChordPro, OnSong, MIDI, OpenSong or OpenChords song files. OpenSong XML files can be extensionless. Review each draft and save it into the library.
+- **Paste song** converts chord rows, inline chords and headings into ChordPro. Review placement warnings and edit the chart before saving.
+- **Web chord chart** searches Chordie by artist or title and offers alternate chart versions, direct Chordie and GitHub Raw links, and a browser link to Ultimate Guitar. Use Paste song or Import file for material you have permission to reproduce. Direct automated Ultimate Guitar retrieval is not implemented.
+- **LRCLIB lyrics** searches for lyrics for one song or a list. A list can include keys and notes, such as `1. Example - Em (pause before chorus)`. When importing MIDI first, you can combine lyric search results with the current MIDI chord suggestions.
+- **Demo song** opens an original sample chart for exploring section jumps, cues and display settings.
+
+MIDI accepts Standard MIDI format 0 and 1 files up to 16 MB. Check estimated chords and lyric timing by ear. The MIDI details show tempo, meter, tracks and sample note timing. Online searches need internet, while file imports, paste conversion and saved charts work offline. Imports create new drafts and require an explicit save. Duplicates are rejected by the normal library.
+
+The song editor stores standard ChordPro text. Select lyrics and right-click to wrap a section or choose **Apply to all matches**. The searchable **All ChordPro tags** menu contains the official directive catalogue and custom tags. RPCS preserves formatter directives that it does not render itself.
+
+Use **Performance cues** to set count-in, tempo, tuning, capo, starting member and ending. Transpose the source with the plus/minus controls and save when ready. Live transposition changes the currently displayed chart for the performance.
+
+## Rehearsal, Live and display preferences
+
+Build and reorder set lists in **Setlists**. In **Rehearsal**, the band can play through songs and add private or shared notes to lyric lines, section headings and gaps. Notes are saved separately from the chart. The leader can add notes for one musician or everyone and edit or delete them.
+
+Enter **Live** for a focused song chart, set list and performance controls. Navigate previous/next, reorder the list, jump to a section or queue a crowd request from the library. Connected screens follow the master and retain independent scrolling between section jumps. Use **Exit Live** to return to the previous workspace.
+
+Under **Settings**, choose the default musician display, master display, role offsets and musician overrides. Each screen can independently follow its profile or select:
+
+- Full chords
+- Root notes (minor markers retained, slash bass note shown)
+- Nashville numbers
+- Full chords + Nashville numbers
+- Root notes + Nashville numbers
+
+Nashville numbers follow the current key. Minor keys use their relative major, so Am is 6m in C major. Unrecognized chords remain visible. Chord display choices never rewrite the saved source. Screen settings include font size, line spacing and lighting. Dedicated screens also support stacked or inline chords. The app supports English and Danish.
+
+Lighting can be **Auto**, **Stage dark** or **Bright room**. Auto uses the IIO ambient-light sensor or a value file configured with `RPCS_LIGHT_SENSOR_PATH`. The bright-room threshold is configurable through `RPCS_BRIGHT_LUX_THRESHOLD`, defaulting to 100 lux. When no sensor is available, Auto uses Stage dark.
+
+For keyboard-style USB or Bluetooth footswitches, choose the key pair under **Connect → Footswitch**. Page Up and Page Down are the defaults. Arm the pedal in Live or Rehearsal, and keep the master window focused. Changing workspace or reloading disarms it.
+
+During Wi-Fi interruptions, musician screens retain the current chart and may browse cached charts in the active set or rehearsal list. They resume following the master when Wi-Fi returns. The additional charts are held in memory while the page is open.
+
+## Backups and home rehearsal
+
+Use **Settings → Application updates → Backup and USB transfer** to save an archive as a local `.rpcs` file.
+
+| Archive | Purpose |
+|---|---|
+| Full backup | Songs, setlists, profiles and settings. Optionally include private notes. |
+| Changes only | Compare current data with a selected original backup or home copy. |
+| Home copy for one musician | Library, selected profile and role, shared notes and optional private notes for that member. |
+
+For home rehearsal, restore a home copy into the musician's own installation, keep the original archive and join a local rehearsal session. When ready, export Changes only using the original as baseline. Review and apply the desired changes on the master through **Review an archive**. Conflicting records and deletions require deliberate selection.
+
+A full restore replaces the selected computer's band library and starts a new session. Screens will need to pair again. Keep a backup before restoring onto a working master. Archives are readable files, so store copies containing private notes securely. RPCS checks the archive's integrity with SHA-256, which does not authenticate the sender.
+
+For online sharing, create a private GitHub repository and use **Private GitHub transfer** with a token scoped to that repository. Give it Contents read permission for downloading or read/write for uploading. RPCS verifies repository privacy and uses the token only for the requested operation. Closing the panel clears the token. Use repositories you trust and grant access only to the intended recipients.
+
+## Raspberry Pi Wi-Fi and kiosk setup
+
+Install Python dependencies from [requirements.txt](../requirements.txt) and prepare Chromium and NetworkManager before taking the Pi offline. RPCS does not need the desktop GUI dependencies on a Pi running the browser master.
+
+On the master Pi, from the RPCS source folder, run:
+
+```bash
+sudo bash scripts/setup-master-ap.sh
+```
+
+Enter the Wi-Fi network name and password. The script configures a WPA2 access point and starts the master at boot. Its fixed local address is `10.42.0.1`.
+
+On each musician Pi, run the slave setup script with its own screen ID:
+
+```bash
+sudo bash scripts/setup-slave.sh bass
+```
+
+Enter the same Wi-Fi credentials. NetworkManager reconnects automatically and Chromium opens the kiosk when installed. Otherwise, open [http://10.42.0.1:8000/screen/bass](http://10.42.0.1:8000/screen/bass) manually. Kiosks look for the master via local UDP discovery (port 39843) and fall back to the fixed IP. Assign the screen under **Connect**.
+
+Raspberry Pi Zero 2 W is recommended for new low-cost musician screens. Full-size Pi models and the original Zero W can also run browser-based displays, subject to available processing power.
+
+## Development and custom catalogs
+
+The optional home preparation tool (`prepare.py`, with Tk installed) can search LRCLIB or a band-approved HTTPS JSON catalog. Preview results, review lyrics and chord suggestions, then export ChordPro to the master.
+
+A custom catalog is a JSON array with title, artist and ChordPro fields. Optional author, license and URL fields preserve credits.
+
+```json
+[
+  {
+    "title": "Example song",
+    "artist": "My band",
+    "chordpro": "[C]One [G]two",
+    "author": "Band",
+    "license": "Band use only"
+  }
+]
+```
+
+Run automated tests from the project directory:
+
+```bash
+python -m unittest discover -s tests
+```
+
+Version history lives in [CHANGELOG.md](../CHANGELOG.md) and [CHANGELOG.da.md](../CHANGELOG.da.md), with the active version in `VERSION`. Tagged releases trigger native installer builds on GitHub Actions. Feature requests and planned work live in [GitHub Issues](https://github.com/rsduevang/RPCS/issues) and [Milestones](https://github.com/rsduevang/RPCS/milestones).
