@@ -216,6 +216,8 @@ Leave the tempo blank to keep the chart's BPM, type a replacement or tap along. 
 
 ### OpenSong and Nashville numbers
 
-Choose **Songs → Import → OpenSong / OpenChords files** to select one or several OpenSong XML song files, including extensionless files and exports from OpenChords. Review or edit each ChordPro draft and save it individually. Charts with explicit presentation order follow that order; duplicates are rejected by the normal song library.
+Choose **Songs → Import → Import file** to select one or several ChordPro, OnSong, MIDI or OpenSong files, including extensionless OpenSong files and exports from OpenChords. Review or edit each ChordPro draft and save it individually. Charts with explicit presentation order follow that order; duplicates are rejected by the normal song library.
 
 In **Settings → Default settings**, choose a chord display for the master and a default for musicians. Roles and individual members can override the default. Each musician can also choose Full chords, Root note or Nashville numbers in their own Display settings, or follow the selected profile. The local choice is remembered on the device. Nashville numbers are calculated from each active key directive. Minor keys use their relative major (Am is 6m in C major). Chords with missing or unsupported key information stay visible in their original form. The song source remains editable and is never rewritten by these display choices.
+
+Use **Paste song** to convert copied chord sheets into ChordPro, preview the chart and review ambiguous chord placements. The web importer can open Ultimate Guitar's normal search in your browser. Import charts you have permission to use through Paste song or the file picker. An authorized direct Ultimate Guitar retrieval integration has not been identified.

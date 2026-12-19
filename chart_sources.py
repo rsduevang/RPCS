@@ -247,6 +247,170 @@ def web_chart(data):
     return "\n".join(result).rstrip() + "\n"
 
 
+
+SECTION_HEADING = re.compile(r"\[(verse|chorus|bridge|pre[- ]chorus|intro|outro|instrumental|solo|interlude|tag)(?:\s+([^\]\n]+))?\]", re.I)
+PASTED_CHORD = re.compile(r"(?:[A-G][#b♯♭]?(?:maj|min|dim|aug|sus|add|omit|alt|no|dom|[mMΔ°ø0-9+#b()\-]|/\d+)*(?:/[A-G][#b♯♭]?)?|N\.C\.)")
+
+
+def paste_chart(data):
+    """Convert pasted chart text while flagging placement guesses for review."""
+    source = data.get("text", "")
+    if not isinstance(source, str) or not source.strip() or "\x00" in source:
+        raise ValueError("Paste a song to convert.")
+    if len(source.encode("utf-8")) > 256 * 1024:
+        raise ValueError("Chart exceeds 256 KB.")
+    if re.search(r"(?i)<!doctype|<html\b|<body\b|<script\b", source):
+        raise ValueError("Unsupported page. Paste chart text or use a direct chart file.")
+
+    def clean(value):
+        return re.sub(r"[{}\r\n]", " ", str(value or "")).strip()
+
+    def strip_bold(line):
+        return re.sub(r"\*\*([^*]+)\*\*", lambda m: m[1] if PASTED_CHORD.fullmatch(m[1]) else m[0], line)
+
+    def chord_row(line):
+        return bool(line.strip()) and all(PASTED_CHORD.fullmatch(token) for token in strip_bold(line).split())
+
+    def align(chords, lyric):
+        pieces = []
+        cursor = 0
+        for offset, symbol in chords:
+            position = min(max(cursor, offset), len(lyric))
+            pieces.extend([lyric[cursor:position], "[" + symbol + "]"])
+            cursor = position
+        return "".join(pieces) + lyric[cursor:]
+
+    source = source.lstrip("\ufeff").replace("\r\n", "\n").replace("\r", "\n").expandtabs(8)
+    source = SECTION_HEADING.sub(lambda m: "\n" + m[0] + "\n", source)
+    lines = source.splitlines()
+    known_chord_context = any(chord_row(line) or re.match(r"^\s*[B-G](?:[#b][^\s]*)?\s+", line) for line in lines)
+    output = []
+    section = None
+    guessed = False
+    ambiguous_a = False
+    found = False
+
+    def close_section():
+        nonlocal section
+        if section:
+            while output and not output[-1].strip():
+                output.pop()
+            output.append("{end_of_" + section + "}")
+            section = None
+
+    i = 0
+    while i < len(lines):
+        line = lines[i].rstrip()
+        i += 1
+        stripped = line.strip()
+        heading = SECTION_HEADING.fullmatch(stripped)
+        if heading:
+            close_section()
+            section = heading[1].lower().replace("-", "_").replace(" ", "_")
+            label = " " + clean(heading[2]) if heading[2] else ""
+            output.append("{start_of_" + section + ": " + heading[1].title() + label + "}")
+            continue
+        metadata = re.fullmatch(r"\s*(title|artist|key|tempo|bpm|capo|time|time signature|copyright):\s*(.+)", line, re.I)
+        if metadata:
+            field = {"bpm": "tempo", "time signature": "time"}.get(metadata[1].lower(), metadata[1].lower())
+            output.append("{" + field + ": " + clean(metadata[2]) + "}")
+            continue
+        if not stripped or stripped.startswith(("{", "#")):
+            if re.match(r"^\{\s*(?:start_of_|soc|sov)", stripped, re.I):
+                close_section()
+            if stripped or (output and output[-1] and not output[-1].startswith("{start_of_")):
+                output.append(line)
+            continue
+        if chord_row(line):
+            found = True
+            chords = [(match.start(), match[0]) for match in re.finditer(r"\S+", strip_bold(line))]
+            lyric = ""
+            if i < len(lines) and lines[i].strip() and not chord_row(lines[i]) and not lines[i].lstrip().startswith(("{", "[")):
+                lyric = lines[i].rstrip()
+                i += 1
+            output.append(align(chords, lyric))
+            continue
+        if any(PASTED_CHORD.fullmatch(token) for token in re.findall(r"\[([^\[\]]+)\]", line)):
+            found = True
+            output.append(line)
+            continue
+
+        # Explicit bold chord markers are unambiguous. Bare letter A in running
+        # lyrics is kept unless spacing or its position identifies a chord.
+        tokens = list(re.finditer(r"\*\*([^*\n]+)\*\*|\S+", line))
+        candidates = []
+        for match in tokens:
+            symbol = match[1] if match[1] is not None else match[0]
+            if not PASTED_CHORD.fullmatch(symbol):
+                continue
+            bold = match[1] is not None
+            before = line[:match.start()]
+            after = line[match.end():]
+            separated = bool(re.search(r"\s{2,}$", before) or re.match(r"\s{2,}", after))
+            if symbol == "A" and not bold and before.strip() and not separated:
+                ambiguous_a = True
+                continue
+            if symbol == "A" and not bold and not before.strip() and not separated:
+                ambiguous_a = True
+                if not known_chord_context:
+                    continue
+            candidates.append((match.start(), match.end(), symbol))
+        if not candidates:
+            output.append(line)
+            continue
+        found = True
+        guessed = True
+        # A flattened web paste can contain several former chord rows. Split at
+        # successive chord runs, then apply their relative columns to the lyrics.
+        if len(line) > 160 and len(candidates) >= 3:
+            groups = []
+            for item in candidates:
+                if groups and not line[groups[-1][-1][1]:item[0]].strip():
+                    groups[-1].append(item)
+                else:
+                    groups.append([item])
+            if line[:groups[0][0][0]].strip():
+                output.append(line[:groups[0][0][0]].rstrip())
+            for index, group in enumerate(groups):
+                end = groups[index + 1][0][0] if index + 1 < len(groups) else len(line)
+                lyric = line[group[-1][1]:end].strip()
+                first = group[0][0]
+                output.append(align([(start - first, symbol) for start, _, symbol in group], lyric))
+        else:
+            pieces, cursor = [], 0
+            for start, end, symbol in candidates:
+                pieces.extend([line[cursor:start], "[" + symbol + "]"])
+                cursor = end
+                # The space used to separate a chord label from its lyric is
+                # not part of the lyric itself.
+                if cursor < len(line) and line[cursor] == " ":
+                    cursor += 1
+            output.append("".join(pieces) + line[cursor:])
+    close_section()
+    if not found and not ambiguous_a:
+        raise ValueError("No chords found. Choose a chart with chords above or inside the lyrics.")
+    missing_metadata = []
+    for field in ("title", "artist", "key", "tempo"):
+        aliases = "title|t" if field == "title" else field
+        if not any(re.match(r"^\s*\{\s*(?:" + aliases + r")\s*:", line, re.I) for line in output):
+            value = clean(data.get(field))
+            if field == "title" and not value:
+                raise ValueError("Enter a song title for this chart.")
+            if field == "tempo" and value and not re.fullmatch(r"[1-9]\d{0,2}", value):
+                raise ValueError("Enter a tempo from 1 to 999 BPM.")
+            if value:
+                missing_metadata.append("{" + field + ": " + value + "}")
+    output = missing_metadata + output
+    if data.get("source"):
+        output.insert(1, "{meta: source " + clean(data["source"]) + "}")
+    warnings = []
+    if guessed:
+        warnings.append("Some inline chord positions were inferred. Review the chart before saving.")
+    if ambiguous_a:
+        warnings.append("Unmarked A may be a lyric word or a chord. Check its placement and brackets before saving.")
+    return {"text": "\n".join(output).strip() + "\n", "warnings": warnings}
+
+
 def opensong_chart(raw, filename):
     """Convert an OpenSong XML song, including explicitly ordered sections."""
     from pathlib import Path

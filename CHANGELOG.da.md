@@ -4,6 +4,10 @@ Her er de vigtigste ændringer i RPCS. Udgivelserne findes også på GitHub. Ver
 
 ## [0.5.6-dev] - In development
 
+### Nyt
+- En ny importmenu med én filvælger til alle understøttede formater, gennemgang af flere filtyper og én LRCLIB-indgang til både enkeltsange og sanglister.
+- Indsæt akkordark i en redigerbar ChordPro-kladde med afsnit, akkordplacering og advarsler ved usikkerhed. Åbn Ultimate Guitar i browseren for at finde akkordark, du har tilladelse til at bruge.
+
 ### Rettet
 - Sikkerhedskopiering i desktopprogrammet åbner en Gem-dialog til fulde kopier, hjemmekopier og ændringsarkiver.
 - Nashville-numre kan vises ved siden af alle akkorder eller grundtoner, med uafhængige valg på masteren og musikerskærme.

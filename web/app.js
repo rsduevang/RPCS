@@ -1632,73 +1632,74 @@ function normalizeImportedChordPro(text) {
   return output.join("\n").replace(/^\n+|\n+$/g, "");
 }
 
-async function importSongFile(file) {
-  if (!file) return;
-  if (saveStatus.dataset.message === "Unsaved changes" && !window.confirm(window.RPCS.t("Discard the current unsaved edits and open this import draft?"))) {
-    songFileInput.value = "";
-    return;
-  }
-  const extension = file.name.split(".").pop().toLowerCase();
-  const isMidi = ["mid", "midi"].includes(extension);
+async function decodeImportFile(file) {
+  const extension = file.name.includes(".") ? file.name.split(".").pop().toLowerCase() : "";
+  const bytes = new Uint8Array(await file.slice(0, 512).arrayBuffer());
+  const isMidi = ["mid", "midi"].includes(extension) || String.fromCharCode(...bytes.slice(0, 4)) === "MThd";
+  const encoding = bytes[0] === 255 && bytes[1] === 254 ? "utf-16le" : bytes[0] === 254 && bytes[1] === 255 ? "utf-16be" : "utf-8";
+  const sample = new TextDecoder(encoding).decode(bytes).trimStart();
+  const isXml = ["xml", "ost"].includes(extension) || /^<\?xml\b|^<song\b/i.test(sample);
   const isOnSong = extension === "onsong";
-  const isChordPro = ["pro", "chopro", "cho", "txt"].includes(extension);
-  if (!isMidi && !isChordPro && !isOnSong) {
-    setSaveStatus("Supported imports: MIDI, OnSong (.onsong), and ChordPro files.", "error");
-    songFileInput.value = "";
-    return;
+  if (!isMidi && !isXml && !isOnSong && !["pro", "chopro", "cho", "txt", "chordpro", "crd", ""].includes(extension)) {
+    throw new Error(RPCS.t("Unsupported song file format."));
   }
   if (file.size > (isMidi ? 16 * 1024 * 1024 : 256 * 1024)) {
-    setSaveStatus(isMidi ? "MIDI files must be 16 MB or smaller." : "ChordPro files must be 256 KB or smaller.", "error");
-    songFileInput.value = "";
-    return;
+    throw new Error(RPCS.t(isMidi ? "MIDI files must be 16 MB or smaller." : "ChordPro files must be 256 KB or smaller."));
   }
+  let text;
+  let info;
+  let summary = "ChordPro draft loaded. Review it, then save it to the library.";
+  if (isMidi || isXml) {
+    const route = isMidi ? "import-midi" : "import-opensong";
+    const response = await fetch("/api/" + route + "?filename=" + encodeURIComponent(file.name), {
+      method: "POST", headers: {"Content-Type": "application/octet-stream"}, body: file
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error);
+    text = result.text;
+    info = result.info;
+    summary = isMidi ? "MIDI chart draft. Review and edit before saving." : "OpenSong chart draft. Review before saving.";
+  } else {
+    text = new TextDecoder(encoding).decode(await file.arrayBuffer()).replace(/\r\n?/g, "\n");
+    if (!text.trim() || text.includes("\u0000")) throw new Error(RPCS.t("The selected file is empty or invalid."));
+    if (isOnSong) {
+      text = normalizeOnSongSpacing(onsongToChordPro(text));
+      summary = "OnSong song converted to a ChordPro draft. Review the chart, then save it to the library.";
+    }
+    if (!parseMetadata(text).title) {
+      const title = file.name.replace(/\.[^.]+$/, "").replace(/[{}\r\n]/g, " ").trim() || "Imported song";
+      text = "{title: " + title + "}\n" + text;
+    }
+  }
+  return {text: normalizeImportedChordPro(text), info, summary};
+}
+
+function showMidiImportDetails(info) {
+  midiImportDetails.hidden = !info;
+  if (!info) return;
+  midiImportSummary.textContent = [info.tempo_bpm + " BPM", info.time_signature, info.ticks_per_beat + " ticks per beat", info.note_events.toLocaleString() + " note events", RPCS.t(info.lyrics)].join(" · ");
+  midiTrackDetails.replaceChildren();
+  for (const track of info.tracks) {
+    const item = document.createElement("li");
+    item.textContent = track.name + ": " + track.note_events.toLocaleString() + " notes";
+    midiTrackDetails.append(item);
+  }
+  midiNoteDetails.textContent = info.note_preview.length
+    ? "Sample note events (track · beat · pitch): " + info.note_preview.slice(0, 24).map(note => note.track + " · " + note.beat + " · " + note.pitch).join("; ")
+    : "No pitched note events were found.";
+  midiImportDetails.open = false;
+}
+
+async function importSongFile(file) {
+  if (!file) return;
+  if (saveStatus.dataset.message === "Unsaved changes" && !confirm(RPCS.t("Discard the current unsaved edits and open this import draft?"))) return;
   setSaveStatus("Reading import…");
   try {
-    let text;
-    let summary = "";
-    midiImportDetails.hidden = true;
-    if (isMidi) {
-      const url = `/api/import-midi?filename=${encodeURIComponent(file.name)}`;
-      const response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || `Import failed (${response.status}).`);
-      text = result.text;
-      const info = result.info;
-      const chordText = info.embedded_chords
-        ? `${info.embedded_chords} embedded chord markers`
-        : `${info.estimated_chords} estimated measure chords`;
-      summary = `Readable MIDI draft: ${info.tempo_bpm} BPM, ${info.time_signature}, ${info.tracks.length} tracks, ${info.note_events.toLocaleString()} note events. ${chordText}. ${info.lyrics} Review and edit before saving.`;
-      midiImportSummary.textContent = `${info.tempo_bpm} BPM · ${info.time_signature} · ${info.ticks_per_beat} ticks per beat · ${info.note_events.toLocaleString()} note events · ${window.RPCS.t(info.lyrics)}`;
-      midiTrackDetails.replaceChildren();
-      for (const track of info.tracks) {
-        const item = document.createElement("li");
-        item.textContent = `${track.name}: ${track.note_events.toLocaleString()} notes`;
-        midiTrackDetails.append(item);
-      }
-      midiNoteDetails.textContent = info.note_preview.length
-        ? `Sample note events (track · beat · pitch): ${info.note_preview.slice(0, 24).map((note) => `${note.track} · ${note.beat} · ${note.pitch}`).join("; ")}`
-        : "No pitched note events were found.";
-      midiImportDetails.hidden = false;
-      midiImportDetails.open = false;
-    } else {
-      text = (await file.text()).replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
-      if (!text.trim()) throw new Error("The selected file is empty.");
-      if (isOnSong) text = normalizeOnSongSpacing(onsongToChordPro(text));
-      if (!parseMetadata(text).title) {
-        const title = file.name.replace(/\.[^.]+$/, "").replace(/[{}\r\n]/g, " ").trim() || "Imported song";
-        text = `{title: ${title}}\n${text}`;
-      }
-      summary = isOnSong
-        ? "OnSong song converted to a ChordPro draft. Review the chart, then save it to the library."
-        : "ChordPro draft loaded. Review it, then save it to the library.";
-      midiImportDetails.hidden = true;
-    }
-    text = normalizeImportedChordPro(text);
-    openImportDraft(text, summary);
+    const draft = await decodeImportFile(file);
+    showMidiImportDetails(draft.info);
+    openImportDraft(draft.text, draft.summary);
   } catch (error) {
-    setSaveStatus(`Could not import file: ${error.message}`, "error");
-  } finally {
-    songFileInput.value = "";
+    setSaveStatus("Could not import file: " + error.message, "error");
   }
 }
 
@@ -1745,6 +1746,7 @@ function searchLyrics(title, artist, midi, signal) {
   });
 }
 document.querySelector("#songs-lyrics").onclick = () => {
+  document.querySelector("#lrclib-menu").close();
   startSingleImport();
   const text = chordproInput.value;
   const metadata = parseMetadata(text);
@@ -1905,6 +1907,7 @@ function setupListImport() {
   }
 
   document.querySelector("#songs-list-import").onclick = () => {
+    document.querySelector("#lrclib-menu").close();
     importMenu.close();
     dialog.showModal();
     if (items.length) { progress(); showItem(); }
@@ -1995,14 +1998,31 @@ document.querySelector("#songs-browse").addEventListener("click", () => openSong
 document.querySelector("#songs-import").onclick = () => importMenu.showModal();
 document.querySelector("#import-cancel").onclick = () => importMenu.close();
 document.querySelector("#songs-new").addEventListener("click", startNewSong);
-importSongButton.onclick = () => { startSingleImport(); songFileInput.click(); };
-document.querySelector("#import-demo").onclick = async function () {
+importSongButton.onclick = () => songFileInput.click();
+document.querySelector("#import-lrclib").onclick = () => {
+  importMenu.close();
+  document.querySelector("#lrclib-menu").showModal();
+};
+document.querySelector("#lrclib-cancel").onclick = () => {
+  document.querySelector("#lrclib-menu").close();
+  importMenu.showModal();
+};
+document.querySelector("#import-demo").onclick = () => {
+  importMenu.close();
+  document.querySelector("#demo-dialog").showModal();
+};
+document.querySelector("#demo-cancel").onclick = () => {
+  document.querySelector("#demo-dialog").close();
+  importMenu.showModal();
+};
+document.querySelector("#demo-open").onclick = async function () {
   const status = document.querySelector("#demo-import-status");
   this.disabled = true;
   status.textContent = "";
   try {
     const song = await requestJson("/api/demo-song");
     if (chordproInput.value && !window.confirm(window.RPCS.t("Replace the editor contents with this draft? Unsaved edits will be lost."))) return;
+    document.querySelector("#demo-dialog").close();
     startSingleImport();
     openImportDraft(song.text, "Demo song opened as a draft.");
   } catch (error) {
@@ -2011,7 +2031,17 @@ document.querySelector("#import-demo").onclick = async function () {
     this.disabled = false;
   }
 };
-songFileInput.addEventListener("change", () => importSongFile(songFileInput.files?.[0]));
+songFileInput.addEventListener("change", () => {
+  const selected = [...songFileInput.files];
+  songFileInput.value = "";
+  if (selected.length === 1) {
+    startSingleImport();
+    importSongFile(selected[0]);
+  } else if (selected.length > 1) {
+    startSingleImport();
+    openFileBatch(selected);
+  }
+});
 document.querySelector("#close-song-picker").addEventListener("click", () => songPickerDialog.close());
 newSongButton.addEventListener("click", startNewSong);
 document.querySelector("#new-setlist").addEventListener("click", async () => {
@@ -2645,6 +2675,16 @@ function setupWebChart() {
   const fields = form.elements;
   const search = dialog.querySelector("#chordie-search");
   const results = dialog.querySelector("#chordie-results");
+  const ug = dialog.querySelector("#open-ultimate-guitar");
+  function updateUltimateGuitarLink() {
+    const query = [search.elements.title.value, search.elements.artist.value].filter(Boolean).join(" ");
+    ug.href = query ? "https://www.ultimate-guitar.com/search.php?" + new URLSearchParams({search_type: "title", value: query}) : "https://www.ultimate-guitar.com/";
+  }
+  search.addEventListener("input", updateUltimateGuitarLink);
+  dialog.querySelector("#web-paste").onclick = () => {
+    dialog.close();
+    openPasteSong({title: search.elements.title.value, artist: search.elements.artist.value, source: fields.url.value, text: fields.text.value});
+  };
   let taps = [];
   let pending;
   function reset() {
@@ -2652,6 +2692,7 @@ function setupWebChart() {
     taps = [];
     form.reset();
     search.reset();
+    updateUltimateGuitarLink();
     results.replaceChildren();
     fields.url.disabled = fields.text.disabled = false;
     message.textContent = "";
@@ -2724,7 +2765,7 @@ function setupWebChart() {
     message.textContent = "Loading chart data…";
     try {
       const payload = Object.fromEntries(new FormData(form));
-      const result = await requestJson("/api/web-chart", {
+      const result = await requestJson(payload.text?.trim() ? "/api/paste-chart" : "/api/web-chart", {
         method:"POST", headers:{"X-RPCS-Home":"search"}, signal:controller.signal, body:JSON.stringify(payload)
       });
       if (!dialog.open || controller.signal.aborted) return;
@@ -2732,7 +2773,7 @@ function setupWebChart() {
       if (chordproInput.value && !window.confirm(RPCS.t("Replace the editor contents with this draft? Unsaved edits will be lost."))) return;
       dialog.close();
       startSingleImport();
-      openImportDraft(normalizeImportedChordPro(result.text), "Web chart draft. Review the source and tempo before saving.");
+      openImportDraft(normalizeImportedChordPro(result.text), result.warnings?.length ? result.warnings.map(item => RPCS.t(item)).join(" ") : "Web chart draft. Review the source and tempo before saving.");
     } catch (error) {
       if (!controller.signal.aborted) message.textContent = error.message;
     }
@@ -2741,13 +2782,12 @@ function setupWebChart() {
 }
 setupWebChart();
 
-function setupOpenSongImport() {
+function setupFileBatchImport() {
   const ui = name => document.querySelector("#opensong-" + name);
   const dialog = ui("dialog");
   const source = ui("source");
   const queue = ui("queue");
   const status = ui("status");
-  const files = ui("files");
   const previewArea = ui("preview");
   let items = [];
   let loading = false;
@@ -2770,7 +2810,7 @@ function setupOpenSongImport() {
     ui("next").disabled = saving || loading || items.length < 2;
     queue.disabled = saving;
     previewArea.dataset.lighting = document.documentElement.dataset.lighting;
-    renderChartInto(previewArea, source.value, "Choose an OpenSong file to preview.");
+    renderChartInto(previewArea, source.value, "Choose a song file to preview.");
     status.textContent = item?.error || (item?.saved ? "Saved" : "");
   }
 
@@ -2785,14 +2825,9 @@ function setupOpenSongImport() {
     showPreview();
     status.textContent = "Reading import…";
     try {
-      if (item.file.size > 256 * 1024) throw new Error(RPCS.t("Choose an OpenSong file up to 256 KB."));
-      const response = await fetch("/api/import-opensong?filename=" + encodeURIComponent(item.file.name), {
-        method: "POST", headers: {"Content-Type": "application/octet-stream"}, body: item.file
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error);
-      item.text = normalizeImportedChordPro(result.text);
-      item.title = result.title;
+      const draft = await decodeImportFile(item.file);
+      item.text = draft.text;
+      item.title = parseMetadata(item.text).title || item.file.name;
     } catch (error) {
       item.error = error.message;
     } finally {
@@ -2804,26 +2839,8 @@ function setupOpenSongImport() {
     }
   }
 
-  document.querySelector("#import-opensong").onclick = () => {
-    importMenu.close();
-    dialog.showModal();
-    if (items.length) loadCurrent();
-  };
   ui("close").onclick = () => { if (!saving) dialog.close(); };
   dialog.addEventListener("cancel", event => { if (saving) event.preventDefault(); });
-  files.onchange = () => {
-    if (!files.files.length) return;
-    if (items.some(item => item.edited && !item.saved) && !confirm(RPCS.t("Discard unsaved import edits?"))) {
-      files.value = "";
-      return;
-    }
-    items = Array.from(files.files, file => ({file}));
-    ui("review").hidden = false;
-    queue.selectedIndex = -1;
-    updateQueue();
-    files.value = "";
-    loadCurrent();
-  };
   queue.onchange = loadCurrent;
   ui("next").onclick = () => {
     queue.selectedIndex = (queue.selectedIndex + 1) % items.length;
@@ -2837,14 +2854,14 @@ function setupOpenSongImport() {
     item.edited = true;
     item.error = "";
     status.textContent = "";
-    renderChartInto(previewArea, item.text, "Choose an OpenSong file to preview.");
+    renderChartInto(previewArea, item.text, "Choose a song file to preview.");
   };
   ui("save").onclick = async () => {
     const item = current();
     if (!item || saving || loading || item.saved) return;
     item.error = validateForSave(source.value);
     if (item.error) { showPreview(); return; }
-    saving = files.disabled = ui("close").disabled = true;
+    saving = ui("close").disabled = true;
     showPreview();
     try {
       const result = await requestJson("/api/songs", {method: "POST", body: JSON.stringify({text: item.text})});
@@ -2854,10 +2871,83 @@ function setupOpenSongImport() {
     } catch (error) {
       item.error = error.message;
     } finally {
-      saving = files.disabled = ui("close").disabled = false;
+      saving = ui("close").disabled = false;
       updateQueue();
       showPreview();
     }
   };
+  return selected => {
+    if (items.some(item => item.edited && !item.saved) && !confirm(RPCS.t("Discard unsaved import edits?"))) return;
+    items = selected.map(file => ({file}));
+    ui("review").hidden = false;
+    queue.selectedIndex = -1;
+    updateQueue();
+    dialog.showModal();
+    loadCurrent();
+  };
 }
-setupOpenSongImport();
+const openFileBatch = setupFileBatchImport();
+
+function setupPasteSong() {
+  const dialog = document.querySelector("#paste-dialog");
+  const form = document.querySelector("#paste-form");
+  const source = document.querySelector("#paste-source");
+  const previewArea = document.querySelector("#paste-preview");
+  const status = document.querySelector("#paste-status");
+  const review = document.querySelector("#paste-review");
+  const button = form.querySelector("button");
+  let pending;
+  let warnings = [];
+  function render() {
+    previewArea.dataset.lighting = document.documentElement.dataset.lighting;
+    renderChartInto(previewArea, source.value, "Add ChordPro text to preview the chart.");
+  }
+  function open(values = {}) {
+    importMenu.close();
+    form.reset();
+    for (const [field, value] of Object.entries(values)) {
+      if (form.elements.namedItem(field)) form.elements[field].value = value || "";
+    }
+    source.value = "";
+    warnings = [];
+    review.hidden = true;
+    status.textContent = "";
+    dialog.showModal();
+    form.elements.text.focus();
+  }
+  document.querySelector("#import-paste").onclick = () => open();
+  document.querySelector("#paste-close").onclick = () => dialog.close();
+  dialog.onclose = () => pending?.abort();
+  form.onsubmit = async event => {
+    event.preventDefault();
+    pending?.abort();
+    const controller = pending = new AbortController();
+    button.disabled = true;
+    review.hidden = true;
+    status.textContent = "Reading import…";
+    try {
+      const result = await requestJson("/api/paste-chart", {method:"POST", signal:controller.signal, body:JSON.stringify(Object.fromEntries(new FormData(form)))});
+      if (controller.signal.aborted) return;
+      source.value = normalizeImportedChordPro(result.text);
+      warnings = result.warnings || [];
+      status.textContent = warnings.length ? warnings.map(item => RPCS.t(item)).join(" ") : "Chart converted. Review before saving.";
+      review.hidden = false;
+      render();
+    } catch (error) {
+      if (!controller.signal.aborted) status.textContent = RPCS.t(error.message);
+    } finally {
+      if (pending === controller) button.disabled = false;
+    }
+  };
+  source.oninput = render;
+  document.querySelector("#paste-apply").onclick = () => {
+    if (!source.value.trim()) return;
+    if (chordproInput.value && !confirm(RPCS.t("Replace the editor contents with this draft? Unsaved edits will be lost."))) return;
+    dialog.close();
+    startSingleImport();
+    showMidiImportDetails(null);
+    openImportDraft(source.value, warnings.length ? warnings.map(item => RPCS.t(item)).join(" ") : "Chart converted. Review before saving.");
+  };
+  return open;
+}
+const openPasteSong = setupPasteSong();

@@ -4,6 +4,10 @@ All notable changes to RPCS - Rehearsal, Performance & Chord System are recorded
 
 ## [0.5.6-dev] - In development
 
+### Added
+- A reorganized Import menu with one file picker for every supported format, mixed-file review, and one LRCLIB entry for single-song and song-list searches.
+- Paste chord sheets into an editable ChordPro draft with section detection, chord placement and review warnings. Open Ultimate Guitar in the browser to find authorized charts.
+
 ### Fixed
 - Native desktop backup export opens a Save dialog for full backups, home copies and changes archives.
 - Nashville numbers can be displayed next to full chords or root notes, with independent choices on the master and musician screens.

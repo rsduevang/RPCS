@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import app
 import band_transfer
-from chart_sources import web_chart, chordie_search, chordie_versions, opensong_chart
+from chart_sources import web_chart, chordie_search, chordie_versions, opensong_chart, paste_chart
 
 
 class WebCharts(unittest.TestCase):
@@ -92,3 +92,30 @@ Over the sea
             opensong_chart(b"<set/>", "invalid")
         with self.assertRaises(ValueError):
             opensong_chart(b"<!DOCTYPE song><song><lyrics>test</lyrics></song>", "invalid")
+
+    def test_paste_song_preserves_chords_sections_and_lyrics(self):
+        data = {"title": "Original rehearsal tune", "artist": "RPCS", "key": "D", "tempo": "110", "text":
+                "[Verse 1]\nD     A\nFirst phrase\nG Another line with A word\n[Chorus]\n**G** A new day\n**Em7/B** Last line\n[Chorus]\n[A]Existing chord"}
+        result = paste_chart(data)
+        text = result["text"]
+        self.assertIn("{title: Original rehearsal tune}", text)
+        self.assertIn("{key: D}", text)
+        self.assertIn("{tempo: 110}", text)
+        self.assertIn("[D]First [A]phrase", text)
+        self.assertIn("[G]Another line with A word", text)
+        self.assertIn("[G]A new day", text)
+        self.assertIn("[Em7/B]Last line", text)
+        self.assertIn("[A]Existing chord", text)
+        self.assertEqual(text.count("{start_of_chorus: Chorus}"), 2)
+        self.assertTrue(result["warnings"])
+
+    def test_flattened_paste_and_unmarked_a(self):
+        original = "[Verse 1] D First phrase about arriving in the morning G Second phrase about walking home in the evening D                 A Third phrase and then a long line about a dream that will not disappear [Chorus] **G** A new day **D** Home again"
+        result = paste_chart({"title": "Original", "text": original})
+        text = result["text"]
+        self.assertIn("[D]First phrase", text)
+        self.assertIn("[G]Second phrase", text)
+        self.assertIn("[A]", text)
+        self.assertIn("{start_of_chorus: Chorus}", text)
+        self.assertIn("A new day", text)
+        self.assertTrue(result["warnings"])

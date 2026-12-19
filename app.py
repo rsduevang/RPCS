@@ -1305,6 +1305,17 @@ class RPCSHandler(BaseHTTPRequestHandler):
             except (ValueError, RecursionError) as exc:
                 self.send_json(400, {"error": str(exc)})
             return
+        if request.path == "/api/paste-chart":
+            if not self.local_master():
+                return
+            from chart_sources import paste_chart
+            try:
+                result = paste_chart(self.read_json())
+                result["text"], _ = validate_song(result["text"])
+                self.send_json(200, result)
+            except ValueError as exc:
+                self.send_json(400, {"error": str(exc)})
+            return
         if request.path in ("/api/import-lyrics", "/api/web-chart", "/api/chordie-search"):
             # Never hold the performance state lock during an online search.
             if not ipaddress.ip_address(self.client_address[0]).is_loopback or self.headers.get("X-RPCS-Home") != "search":
