@@ -241,7 +241,7 @@ function showSectionTagMenu(event) {
   sectionTagMenu.querySelector("[role=menuitem]")?.focus();
 }
 
-function addSectionTagsToSelection(sectionName) {
+function addSectionTagsToSelection(sectionName, selector = "") {
   const source = chordproInput.value;
   const selectionStart = sectionTagSelection?.start ?? chordproInput.selectionStart;
   const selectionEnd = sectionTagSelection?.end ?? chordproInput.selectionEnd;
@@ -249,7 +249,7 @@ function addSectionTagsToSelection(sectionName) {
   sectionTagSelection = null;
   if (selectionStart === selectionEnd) {
     const safeName = sectionName.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
-    if (safeName) insertDirectiveBlock("{start_of_" + safeName + "}\n\n{end_of_" + safeName + "}", selectionStart);
+    if (safeName) insertDirectiveBlock("{start_of_" + safeName + selector + "}\n\n{end_of_" + safeName + "}", selectionStart);
     return;
   }
 
@@ -260,7 +260,7 @@ function addSectionTagsToSelection(sectionName) {
   const selectedLines = source.slice(blockStart, blockEnd);
   const safeSectionName = sectionName.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
   if (!selectedLines.trim() || !safeSectionName) return;
-  const replacement = `{start_of_${safeSectionName}}\n${selectedLines}\n{end_of_${safeSectionName}}`;
+  const replacement = `{start_of_${safeSectionName}${selector}}\n${selectedLines}\n{end_of_${safeSectionName}}`;
   chordproInput.setRangeText(replacement, blockStart, blockEnd, "select");
   chordproInput.dispatchEvent(new Event("input", { bubbles: true }));
   chordproInput.focus();
@@ -3027,7 +3027,8 @@ function setupDirectivePicker() {
     dialog.close();
     if (name.startsWith("start_of_")) {
       sectionTagSelection = saved;
-      addSectionTagsToSelection(name.slice(9));
+      const [sectionName, ...selector] = name.slice(9).split("-");
+      addSectionTagsToSelection(sectionName, selector.length ? "-" + selector.join("-") : "");
       return;
     }
     const value = chordproInput.value;
