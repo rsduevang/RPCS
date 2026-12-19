@@ -127,6 +127,29 @@ def remember_window(window, path, initial):
     window.expose(toggle_rpc_fullscreen)
 
 
+def save_transfer_archive(window, archive, validate_song):
+    import band_transfer
+    import webview
+
+    try:
+        band_transfer.open_archive(archive, validate_song)
+        filename = f"rpcs-{archive['kind']}-{archive['created'].replace(':', '-').replace('+', '-')}.rpcs"
+        selected = window.create_file_dialog(
+            webview.FileDialog.SAVE if hasattr(webview, "FileDialog") else webview.SAVE_DIALOG,
+            save_filename=filename,
+            file_types=("RPCS archives (*.rpcs)",),
+        )
+        if not selected:
+            return {"saved": False}
+        destination = Path(selected if isinstance(selected, str) else selected[0])
+        with destination.open("wb") as file:
+            file.write(band_transfer.canonical(archive))
+        return {"saved": True, "name": destination.name}
+    except (OSError, ValueError, TypeError) as error:
+        logging.warning("Could not save RPCS archive: %s", error)
+        return {"saved": False, "error": "Could not save the archive. Choose a writable location."}
+
+
 def main() -> None:
     data_dir = prepare_data_dir()
     logging.basicConfig(
@@ -165,6 +188,10 @@ def main() -> None:
             f"http://127.0.0.1:{server.server_address[1]}",
             **initial,
         )
+        def save_archive(archive):
+            return save_transfer_archive(window, archive, rpcs.validate_song)
+
+        window.expose(save_archive)
         remember_window(window, state_path, initial)
         webview.start(debug=False)
     except Exception:

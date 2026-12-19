@@ -2,6 +2,12 @@
 
 Her er de vigtigste ændringer i RPCS. Udgivelserne findes også på GitHub. Versionshistorikken kan læses lokalt på bandets netværk uden internet.
 
+## [0.5.6-dev] - In development
+
+### Rettet
+- Sikkerhedskopiering i desktopprogrammet åbner en Gem-dialog til fulde kopier, hjemmekopier og ændringsarkiver.
+- Nashville-numre kan vises ved siden af alle akkorder eller grundtoner, med uafhængige valg på masteren og musikerskærme.
+
 ## [0.5.5] - 2026-12-18
 
 ### Rettet

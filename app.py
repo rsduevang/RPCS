@@ -379,7 +379,7 @@ def transpose_song(song: dict[str, object] | None, state: dict[str, object]) -> 
     return result
 
 
-CHART_DISPLAYS = ("chords", "bass", "nashville")
+CHART_DISPLAYS = ("chords", "bass", "nashville", "chords-nashville", "bass-nashville")
 DISPLAY_CHOICES = ("follow", *CHART_DISPLAYS)
 
 
@@ -387,7 +387,7 @@ def display_choice(value, default="chords"):
     return value if value in CHART_DISPLAYS else default
 
 
-def nashville_text(text):
+def nashville_text(text, mode="nashville"):
     letters = "CDEFGAB"
     degrees = (0, 2, 4, 5, 7, 9, 11)
     root_pattern = re.compile(r"([A-G][#b]?)(?:((?:maj|min|dim|aug|sus|add|omit|no|alt|dom|m|M|Δ|ø|°|[0-9+#b()\-]|/\d+)*))?(?:/([A-G][#b]?))?")
@@ -423,7 +423,13 @@ def nashville_text(text):
                 if not chord:
                     return match[0]
                 root, quality, bass = chord.groups()
-                return "[" + number(root) + (quality or "") + ("/" + number(bass) if bass else "") + "]"
+                numbers = number(root) + (quality or "") + ("/" + number(bass) if bass else "")
+                if mode == "chords-nashville":
+                    numbers = symbol + " · " + numbers
+                elif mode == "bass-nashville":
+                    root_label = bass or root + ("m" if (quality or "").startswith("m") and not (quality or "").startswith("maj") else "")
+                    numbers = root_label + " · " + numbers
+                return "[" + numbers + "]"
 
             line = re.sub(r"\[([^\]\n]+)\]", convert, line)
         output.append(line)
@@ -462,8 +468,8 @@ def role_chart(state, instrument, song, override=None):
             minor = quality.startswith("m") and not quality.startswith("maj")
             return f"[{root[1]}{'m' if minor else ''}]"
         result["text"] = re.sub(r"\[([^\]\n]+)\]", bass, result["text"])
-    elif display == "nashville":
-        result["text"] = nashville_text(result["text"])
+    elif display in ("nashville", "chords-nashville", "bass-nashville"):
+        result["text"] = nashville_text(result["text"], display)
     return result
 
 

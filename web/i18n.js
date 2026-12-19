@@ -1,5 +1,13 @@
 (() => {
   const da = {
+    "Full chords + Nashville numbers": "Alle akkorder + Nashville-numre",
+    "Root notes + Nashville numbers": "Grundtoner + Nashville-numre",
+    "Save archive": "Gem arkiv",
+    "Preparing archive…": "Forbereder arkiv…",
+    "Archive saved.": "Arkivet er gemt.",
+    "Archive save cancelled.": "Lagring af arkiv annulleret.",
+    "Archive download requested.": "Download af arkiv er startet.",
+    "Could not save the archive. Choose a writable location.": "Kunne ikke gemme arkivet. Vælg en placering med skriveadgang.",
     "Check GitHub for the latest public RPCS release and open the installer for this computer.": "Søg på GitHub efter den seneste offentlige RPCS-udgivelse, og åbn installationsfilen til denne computer.",
     "Use a GitHub access token (optional)": "Brug et GitHub-adgangstoken (valgfrit)",
     "GitHub could not show the release. Open GitHub releases or use a read-only token if access is restricted.": "GitHub kunne ikke vise udgivelsen. Åbn udgivelsessiden, eller brug et token med læseadgang, hvis adgangen er begrænset.",

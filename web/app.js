@@ -1311,7 +1311,7 @@ function renderBandMembers(members) {
     const display = document.createElement("select");
     display.className = "member-chord-display";
     display.replaceChildren(new Option("Follow role or band default", "follow"),
-      new Option("Full chords", "chords"), new Option("Root note", "bass"), new Option("Nashville numbers", "nashville"));
+      new Option("Full chords", "chords"), new Option("Root note", "bass"), new Option("Nashville numbers", "nashville"), new Option("Full chords + Nashville numbers", "chords-nashville"), new Option("Root notes + Nashville numbers", "bass-nashville"));
     display.value = member.display || "follow";
     displayLabel.append(display);
     const singsLabel = document.createElement("label");
@@ -2100,7 +2100,12 @@ function setupBandTransfer() {
     try { return JSON.parse(await selectedFile.text()); }
     catch { throw new Error(t("The archive is incomplete or invalid.")); }
   }
-  function downloadArchive(archive) {
+  async function downloadArchive(archive) {
+    if (window.pywebview?.api?.save_archive) {
+      const result = await window.pywebview.api.save_archive(archive);
+      if (result.error) throw new Error(t(result.error));
+      return result.saved ? t("Archive saved.") + " " + result.name : t("Archive save cancelled.");
+    }
     const url = URL.createObjectURL(new Blob([JSON.stringify(archive)], { type: "application/json" }));
     const link = document.createElement("a");
     link.href = url;
@@ -2109,6 +2114,7 @@ function setupBandTransfer() {
     link.click();
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 30000);
+    return t("Archive download requested.");
   }
   function showFields() {
     const kind = field("kind").value;
@@ -2122,23 +2128,23 @@ function setupBandTransfer() {
   document.querySelector('[data-panel="transfer"]').addEventListener("click", showFields);
   field("kind").addEventListener("change", showFields);
 
+  const exportStatus = field("export-status");
   field("export").addEventListener("click", async () => {
     if (busy) return;
     const includePrivate = field("private").checked;
     if (includePrivate && !confirm(t("This archive will contain private musician notes. Export it?"))) return;
-    busy = true;
-    status.textContent = "";
+    busy = field("export").disabled = true;
+    exportStatus.textContent = t("Preparing archive…");
     try {
       const kind = field("kind").value;
-      const baseline = kind === "changes" && field("baseline").files[0] ? await readArchive(field("baseline").files[0]) : null;
+      const baseline = kind === "changes" ? await readArchive(field("baseline").files[0]) : null;
       const memberId = kind === "home" ? field("member").value : "";
       const { archive } = await send("export", { kind, member_id: memberId, include_private: includePrivate, baseline });
-      downloadArchive(archive);
-      status.textContent = "Archive ready to copy to USB.";
+      exportStatus.textContent = await downloadArchive(archive);
     } catch (error) {
-      status.textContent = error.message;
+      exportStatus.textContent = t(error.message);
     } finally {
-      busy = false;
+      busy = field("export").disabled = false;
     }
   });
 
@@ -2248,8 +2254,7 @@ function setupBandTransfer() {
           field("remote-file").replaceChildren(...result.files.map(item => new Option(item, item)));
           remoteStatus.textContent = result.files.length ? "Remote archives loaded." : "No remote archives found.";
         } else if (action === "download") {
-          downloadArchive(result.archive);
-          remoteStatus.textContent = "Archive ready to copy to USB.";
+          remoteStatus.textContent = await downloadArchive(result.archive);
         } else {
           remoteStatus.textContent = "Archive uploaded to the private repository.";
         }

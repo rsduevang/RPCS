@@ -315,8 +315,8 @@
         <label class="band-name-field">Band name<input id="band-name-input" maxlength="100" placeholder="Your band name"></label>
         <label class="band-name-field">Language<select id="band-language"><option value="en">English</option><option value="da">Dansk</option></select></label>
               <label class="band-name-field">Default display lighting<select id="default-lighting"><option value="auto">Auto (master sensor)</option><option value="stage-dark">Stage dark</option><option value="bright-room">Bright room</option></select></label>
-              <label class="band-name-field">Master chord display<select id="master-chord-display"><option value="chords">Full chords</option><option value="bass">Root note</option><option value="nashville">Nashville numbers</option></select></label>
-              <label class="band-name-field">Default musician chord display<select id="musician-chord-display"><option value="chords">Full chords</option><option value="bass">Root note</option><option value="nashville">Nashville numbers</option></select></label>
+              <label class="band-name-field">Master chord display<select id="master-chord-display"><option value="chords">Full chords</option><option value="bass">Root note</option><option value="nashville">Nashville numbers</option><option value="chords-nashville">Full chords + Nashville numbers</option><option value="bass-nashville">Root notes + Nashville numbers</option></select></label>
+              <label class="band-name-field">Default musician chord display<select id="musician-chord-display"><option value="chords">Full chords</option><option value="bass">Root note</option><option value="nashville">Nashville numbers</option><option value="chords-nashville">Full chords + Nashville numbers</option><option value="bass-nashville">Root notes + Nashville numbers</option></select></label>
               <p class="settings-display-help">Nashville numbers use the relative major for minor keys (Am is 6m).</p>
             </section>
             <section id="musicians" hidden>
@@ -334,7 +334,7 @@
         <template id="role-template">
           <div class="role-row">
             <label>Role name<input maxlength="60" required class="role-name"></label>
-            <label>Chart display<select class="role-display"><option value="follow">Follow band default</option><option value="chords">Full chords</option><option value="bass">Root note</option><option value="nashville">Nashville numbers</option></select></label>
+            <label>Chart display<select class="role-display"><option value="follow">Follow band default</option><option value="chords">Full chords</option><option value="bass">Root note</option><option value="nashville">Nashville numbers</option><option value="chords-nashville">Full chords + Nashville numbers</option><option value="bass-nashville">Root notes + Nashville numbers</option></select></label>
             <label>Semitones<input type="number" min="-12" max="12" value="0" required class="role-offset"></label>
             <button type="button" class="button button-quiet">Remove</button>
           </div>
@@ -373,7 +373,8 @@
         </label>
         <label class="settings-checkbox"><input id="transfer-private" type="checkbox"> Include private musician notes</label>
         <p>Archives are readable files. Keep any archive with private notes on a trusted device or private storage.</p>
-        <button id="transfer-export" class="button button-primary" type="button">Download archive</button>
+        <button id="transfer-export" class="button button-primary" type="button">Save archive</button>
+          <p id="transfer-export-status" role="status"></p>
         </div>
         <div class="settings-group">
           <h4>Review an archive</h4>
@@ -570,7 +571,7 @@
           <span id="slave-version" class="version-badge">v0.1.0-dev</span>
           <button id="slave-open-changelog" class="button button-quiet" type="button" data-i18n="What's new">What's new</button>
           <label>Role or musician <select id="preview-role"><option value="">Band default</option></select></label>
-          <label>Chord display <select id="preview-display"><option value="follow">Follow profile</option><option value="chords">Full chords</option><option value="bass">Root note</option><option value="nashville">Nashville numbers</option></select></label>
+          <label>Chord display <select id="preview-display"><option value="follow">Follow profile</option><option value="chords">Full chords</option><option value="bass">Root note</option><option value="nashville">Nashville numbers</option><option value="chords-nashville">Full chords + Nashville numbers</option><option value="bass-nashville">Root notes + Nashville numbers</option></select></label>
           <button id="close-slave-preview" class="button button-quiet" type="button">Close preview</button>
         </div>
       </header>

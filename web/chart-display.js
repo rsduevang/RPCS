@@ -4,7 +4,7 @@
   const letters = "CDEFGAB";
   const scale = [0,2,4,5,7,9,11];
   const chordPattern = /^([A-G][#b]?)((?:maj|min|dim|aug|sus|add|omit|no|alt|dom|m|M|Δ|ø|°|[0-9+#b()\-]|\/\d+)*)?(?:\/([A-G][#b]?))?$/;
-  const valid = ["chords", "bass", "nashville"];
+  const valid = ["chords", "bass", "nashville", "chords-nashville", "bass-nashville"];
   const warningText = "Nashville numbers need a valid song key and recognizable chords. Unconverted chords are shown as written.";
   function normalize(value) { return value.replaceAll("♯", "#").replaceAll("♭", "b"); }
   function keyReference(value) {
@@ -20,6 +20,7 @@
   }
   function convert(text, mode) {
     if (!text || mode === "chords" || !valid.includes(mode)) return {text, warning: ""};
+    const showNumbers = mode.includes("nashville");
     let key = null;
     let warning = "";
     let inTab = false;
@@ -32,13 +33,16 @@
       return line.replace(/\[([^\]\n]+)\]/g, (original, symbol) => {
         if (/^N\.?C\.?$/i.test(symbol.trim())) return original;
         const chord = normalize(symbol.trim()).match(chordPattern);
-        if (!chord || (mode === "nashville" && !key)) {
-          if (mode === "nashville") warning = warningText;
+        if (!chord || (showNumbers && !key)) {
+          if (showNumbers) warning = warningText;
           return original;
         }
         const [, root, quality = "", bass] = chord;
-        if (mode === "bass") return "[" + (bass || root + (/^m(?!aj)/.test(quality) ? "m" : "")) + "]";
-        return "[" + degree(root, key) + quality + (bass ? "/" + degree(bass, key) : "") + "]";
+        const rootLabel = bass || root + (/^m(?!aj)/.test(quality) ? "m" : "");
+        if (mode === "bass") return "[" + rootLabel + "]";
+        const numbers = degree(root, key) + quality + (bass ? "/" + degree(bass, key) : "");
+        const prefix = mode === "chords-nashville" ? normalize(symbol.trim()) + " · " : mode === "bass-nashville" ? rootLabel + " · " : "";
+        return "[" + prefix + numbers + "]";
       });
     }).join("\n");
     return {text: converted, warning};

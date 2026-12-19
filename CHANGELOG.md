@@ -2,6 +2,12 @@
 
 All notable changes to RPCS - Rehearsal, Performance & Chord System are recorded here. Published versions are also tagged and documented with GitHub Releases. This file is served locally so it remains available on the band's Wi-Fi without internet access.
 
+## [0.5.6-dev] - In development
+
+### Fixed
+- Native desktop backup export opens a Save dialog for full backups, home copies and changes archives.
+- Nashville numbers can be displayed next to full chords or root notes, with independent choices on the master and musician screens.
+
 ## [0.5.5] - 2026-12-18
 
 ### Fixed

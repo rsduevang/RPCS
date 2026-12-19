@@ -7,6 +7,10 @@ from unittest.mock import patch
 import app
 import band_transfer as transfer
 import private_remote
+import desktop
+from types import SimpleNamespace
+import sys
+import json
 
 
 class BandTransferTest(unittest.TestCase):
@@ -47,6 +51,23 @@ class BandTransferTest(unittest.TestCase):
         self.assertEqual(restored["musician_display"], "bass")
         self.assertEqual(restored["roles"][0]["display"], "nashville")
         self.assertEqual(restored["members"][0]["display"], "chords")
+
+    def test_native_save_for_all_archive_types(self):
+        baseline = app.transfer_archive({"kind": "backup"}, self.snapshot)
+        archives = [
+            baseline,
+            app.transfer_archive({"kind": "home", "member_id": "member0001"}, self.snapshot),
+            app.transfer_archive({"kind": "changes", "baseline": baseline}, self.snapshot),
+        ]
+        for archive in archives:
+            destination = app.DATA_DIR / (archive["kind"] + ".rpcs")
+            window = SimpleNamespace(create_file_dialog=lambda *args, **kwargs: (str(destination),))
+            with patch.dict(sys.modules, {"webview": SimpleNamespace(FileDialog=SimpleNamespace(SAVE=30))}):
+                result = desktop.save_transfer_archive(window, archive, app.validate_song)
+            self.assertTrue(result["saved"])
+            restored = json.loads(destination.read_text(encoding="utf-8"))
+            self.assertEqual(restored, archive)
+            transfer.open_archive(restored, app.validate_song)
 
     def test_backup_integrity_and_note_consent(self):
         clean = app.transfer_archive({"kind": "backup"}, self.snapshot)

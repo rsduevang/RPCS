@@ -42,3 +42,10 @@ class NashvilleDisplayTest(unittest.TestCase):
         self.assertIn("[Bm13]line", keys["display_source"])
         self.assertEqual(song["text"], text)
 
+
+    def test_combined_displays(self):
+        text = "{title: Combined}\n{key: C}\n[Am13]line [E7/G#]two\n{key: D}\n[F#m]three"
+        self.assertIn("[Am13 · 6m13]line [E7/G# · 37/#5]two", app.nashville_text(text, "chords-nashville"))
+        self.assertIn("[Am · 6m13]line [G# · 37/#5]two", app.nashville_text(text, "bass-nashville"))
+        self.assertIn("[F#m · 3m]three", app.nashville_text(text, "chords-nashville"))
+        self.assertEqual(app.nashville_text("[Am]no key", "bass-nashville"), "[Am]no key")
