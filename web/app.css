@@ -740,3 +740,13 @@ body:not(.master-mode-live) .workspace :is(.button, select, .prep-tabs button) {
 #paste-review[hidden] { display: none; }
 #paste-preview { min-height: 200px; max-height: 42vh; overflow: auto; }
 #paste-status { color: var(--blue); line-height: 1.5; font-size: 13px; }
+
+#directive-dialog { width: min(840px, 94vw); }
+.directive-search, #directive-custom label { display: grid; gap: 7px; color: var(--muted); font-size: 13px; }
+#directive-dialog input { padding: 10px 12px; min-height: 44px; border: 1px solid var(--line); border-radius: 8px; background: var(--page); color: var(--text); width: 100%; }
+#directive-list { max-height: 48dvh; overflow-y: auto; margin: 10px 0; }
+.directive-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 7px; }
+.directive-grid button { min-height: 40px; justify-content: start; font-family: monospace; font-weight: 400; white-space: normal; }
+.directive-help { color: var(--muted); font-size: 13px; line-height: 1.5; }
+#directive-custom { margin-top: 12px; }
+#section-tag-menu button:disabled { opacity: .4; pointer-events: none; }

@@ -245,7 +245,8 @@
 {key: C}
 
 [C]Add lyrics with [G]chords in brackets…" disabled></textarea>
-            <div id="section-tag-menu" class="section-tag-menu" role="menu" aria-label="Add ChordPro section tags" hidden>
+            <div id="section-tag-menu" class="section-tag-menu" role="menu" aria-label="ChordPro tags" hidden>
+              <button id="all-directives" type="button" role="menuitem">All ChordPro tags…</button>
               <button id="repeat-tags" type="button" role="menuitem">Apply to all matches…</button>
               <span class="section-tag-menu-title">Wrap selected lines as</span>
               <button type="button" role="menuitem" data-section-tag="chorus">Chorus</button>
@@ -265,7 +266,7 @@
             </details>
             <div class="editor-help">
               <span>Metadata goes in braces, like <code>{title: Song name}</code>.</span>
-              <span>Chords go in brackets, like <code>[Am]</code>.</span>
+              <span>Chords go in brackets, like <code>[Am]</code>.</span><button id="source-directives" type="button" class="button button-quiet">ChordPro tags</button>
             </div>
             <div id="validation-message" class="validation-message" role="status"></div>
           </section>
@@ -406,6 +407,16 @@
       </main>
     </div>
 
+    <dialog id="directive-dialog" class="app-dialog import-dialog" aria-labelledby="directive-heading">
+      <header class="dialog-header"><h2 id="directive-heading">ChordPro tags</h2><button id="directive-close" class="button button-quiet">Close</button></header>
+      <label class="directive-search">Find a tag<input id="directive-search" type="search" placeholder="title, chorus, soc, font…"></label>
+      <div id="directive-list"></div>
+      <p class="directive-help">Tags are inserted into the source. Some formatting directives are preserved for use by other ChordPro applications.</p>
+      <form id="directive-custom" class="web-row">
+        <label>Custom or conditional tag<input name="name" placeholder="comment-guitar" pattern="[A-Za-z][A-Za-z0-9_]*(?:-[A-Za-z0-9_]+!?)?" required></label>
+        <button class="button button-quiet" type="submit">Insert custom tag</button>
+      </form>
+    </dialog>
     <dialog id="import-menu" class="app-dialog import-dialog" aria-labelledby="import-heading">
       <header class="dialog-header"><h2 id="import-heading">Import songs</h2><button class="button button-quiet" id="import-cancel">Cancel</button></header>
       <h3>From your computer</h3>

@@ -229,10 +229,11 @@ function setEditorEnabled(enabled) {
 let sectionTagSelection = null;
 
 function showSectionTagMenu(event) {
-  if (chordproInput.disabled || chordproInput.selectionStart === chordproInput.selectionEnd) return;
+  if (chordproInput.disabled) return;
   event.preventDefault();
   sectionTagSelection = { start: chordproInput.selectionStart, end: chordproInput.selectionEnd };
   sectionTagMenu.hidden = false;
+  document.querySelector("#repeat-tags").disabled = chordproInput.selectionStart === chordproInput.selectionEnd;
   const menuWidth = sectionTagMenu.offsetWidth;
   const menuHeight = sectionTagMenu.offsetHeight;
   sectionTagMenu.style.left = `${Math.max(8, Math.min(event.clientX, window.innerWidth - menuWidth - 8))}px`;
@@ -247,7 +248,8 @@ function addSectionTagsToSelection(sectionName) {
   sectionTagMenu.hidden = true;
   sectionTagSelection = null;
   if (selectionStart === selectionEnd) {
-    chordproInput.focus();
+    const safeName = sectionName.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+    if (safeName) insertDirectiveBlock("{start_of_" + safeName + "}\n\n{end_of_" + safeName + "}", selectionStart);
     return;
   }
 
@@ -2951,3 +2953,129 @@ function setupPasteSong() {
   return open;
 }
 const openPasteSong = setupPasteSong();
+
+
+const directiveGroups = [
+  ["Preamble", [["new_song", "", "ns"]]],
+  ["Metadata", [
+    ["title", "Song title", "t"], ["sorttitle", "Song title"], ["subtitle", "Subtitle", "st"],
+    ["artist", "Artist"], ["sortartist", "Artist"], ["composer", "Composer"], ["lyricist", "Lyricist"],
+    ["copyright", "Copyright"], ["album", "Album"], ["year", "2026"], ["key", "C"], ["time", "4/4"],
+    ["tempo", "120"], ["duration", "3:30"], ["capo", "2"], ["tag", "Tag"], ["meta", "name value"]
+  ]],
+  ["Comments and images", [
+    ["comment", "Comment", "c"], ["highlight", "Comment"], ["comment_italic", "Comment", "ci"],
+    ["comment_box", "Comment", "cb"], ["image", 'src="image.png" scale="50%"']
+  ]],
+  ["Sections and environments", [
+    ["start_of_chorus", "", "soc"], ["end_of_chorus", "", "eoc"], ["chorus", ""],
+    ["start_of_verse", "", "sov"], ["end_of_verse", "", "eov"],
+    ["start_of_bridge", "", "sob"], ["end_of_bridge", "", "eob"],
+    ["start_of_tab", "", "sot"], ["end_of_tab", "", "eot"],
+    ["start_of_grid", "", "sog"], ["end_of_grid", "", "eog"],
+    ["start_of_abc", ""], ["end_of_abc", ""], ["start_of_ly", ""], ["end_of_ly", ""],
+    ["start_of_svg", ""], ["end_of_svg", ""], ["start_of_textblock", ""], ["end_of_textblock", ""]
+  ]],
+  ["Chords and transposition", [
+    ["define", "C base-fret 1 frets x 3 2 0 1 0"], ["chord", "Am"], ["transpose", "2"]
+  ]],
+  ["Fonts, sizes and colours", [
+    ...["chord", "chorus", "footer", "grid", "tab", "label", "toc", "text", "title"].flatMap(kind => [
+      [kind + "font", "Arial", kind === "chord" ? "cf" : kind === "text" ? "tf" : ""],
+      [kind + "size", "14", kind === "chord" ? "cs" : kind === "text" ? "ts" : ""],
+      [kind + "colour", "#000000"]
+    ])
+  ]],
+  ["Layout and legacy", [
+    ["new_page", "", "np"], ["new_physical_page", "", "npp"], ["column_break", "", "colb"],
+    ["pagetype", "type"], ["diagrams", "off"], ["grid", "", "g"], ["no_grid", "", "ng"],
+    ["titles", "center"], ["columns", "2", "col"]
+  ]]
+];
+
+function insertDirectiveBlock(block, caret, selectValue = "") {
+  const text = chordproInput.value;
+  const lineStart = caret === 0 ? 0 : text.lastIndexOf("\n", caret - 1) + 1;
+  chordproInput.setRangeText(block + "\n", lineStart, lineStart, "end");
+  const offset = selectValue ? block.indexOf(selectValue) : block.indexOf("\n\n") + 1;
+  if (selectValue && offset >= 0) chordproInput.setSelectionRange(lineStart + offset, lineStart + offset + selectValue.length);
+  else if (offset > 0) chordproInput.setSelectionRange(lineStart + offset, lineStart + offset);
+  chordproInput.focus();
+  chordproInput.dispatchEvent(new Event("input", {bubbles:true}));
+}
+
+function setupDirectivePicker() {
+  const dialog = document.querySelector("#directive-dialog");
+  const search = document.querySelector("#directive-search");
+  const list = document.querySelector("#directive-list");
+  let selection = null;
+
+  function open() {
+    if (chordproInput.disabled) return;
+    selection = sectionTagSelection || {start: chordproInput.selectionStart, end: chordproInput.selectionEnd};
+    sectionTagSelection = null;
+    sectionTagMenu.hidden = true;
+    search.value = "";
+    render();
+    dialog.showModal();
+    search.focus();
+  }
+
+  function apply(name, example) {
+    const saved = selection;
+    if (!saved) return;
+    dialog.close();
+    if (name.startsWith("start_of_")) {
+      sectionTagSelection = saved;
+      addSectionTagsToSelection(name.slice(9));
+      return;
+    }
+    const value = chordproInput.value;
+    const selected = value.slice(saved.start, saved.end).trim();
+    const lineStart = saved.start === 0 ? 0 : value.lastIndexOf("\n", saved.start - 1) + 1;
+    const nextNewline = value.indexOf("\n", saved.end);
+    const lineEnd = nextNewline < 0 ? value.length : nextNewline;
+    const textTag = /^(?:title|sorttitle|subtitle|artist|sortartist|composer|lyricist|copyright|album|comment|highlight|comment_italic|comment_box|tag)$/;
+    if (example && selected && !/[{}\r\n]/.test(selected) && textTag.test(name) && selected === value.slice(lineStart, lineEnd).trim()) {
+      chordproInput.setRangeText("{" + name + ": " + selected + "}", lineStart, lineEnd, "end");
+      chordproInput.focus();
+      chordproInput.dispatchEvent(new Event("input", {bubbles:true}));
+      return;
+    }
+    insertDirectiveBlock("{" + name + (example ? ": " + example : "") + "}", saved.start, example);
+  }
+  function render() {
+    const query = search.value.trim().toLowerCase();
+    list.replaceChildren();
+    for (const [group, entries] of directiveGroups) {
+      const filtered = entries.filter(([name, value, alias]) => [name, alias, group].filter(Boolean).join(" ").toLowerCase().includes(query));
+      if (!filtered.length) continue;
+      const title = document.createElement("h3");
+      title.textContent = group;
+      list.append(title);
+      const grid = document.createElement("div");
+      grid.className = "directive-grid";
+      for (const [name, example, alias] of filtered) {
+        const button = document.createElement("button");
+        button.className = "button button-quiet";
+        button.type = "button";
+        button.dataset.i18nProtected = "";
+        button.textContent = name + (alias ? " (" + alias + ")" : "");
+        button.onclick = () => apply(name, example);
+        grid.append(button);
+      }
+      list.append(grid);
+    }
+    if (!list.childElementCount) list.textContent = "No matching tags.";
+  }
+  document.querySelector("#all-directives").onclick = open;
+  document.querySelector("#source-directives").onclick = () => { sectionTagSelection = null; open(); };
+  document.querySelector("#directive-close").onclick = () => dialog.close();
+  search.oninput = render;
+  document.querySelector("#directive-custom").onsubmit = event => {
+    event.preventDefault();
+    const name = event.target.elements.name.value.trim().toLowerCase();
+    if (/^[a-z][a-z0-9_]*(?:-[a-z0-9_]+!?)?$/.test(name)) apply(name, "value");
+  };
+}
+setupDirectivePicker();

@@ -5,6 +5,7 @@ All notable changes to RPCS - Rehearsal, Performance & Chord System are recorded
 ## [0.5.6-dev] - In development
 
 ### Added
+- Search all documented ChordPro directives in the source editor right-click menu, with section wrapping, alias lookup and custom tag insertion.
 - A reorganized Import menu with one file picker for every supported format, mixed-file review, and one LRCLIB entry for single-song and song-list searches.
 - Paste chord sheets into an editable ChordPro draft with section detection, chord placement and review warnings. Open Ultimate Guitar in the browser to find authorized charts.
 

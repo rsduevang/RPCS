@@ -5,6 +5,7 @@ Her er de vigtigste ændringer i RPCS. Udgivelserne findes også på GitHub. Ver
 ## [0.5.6-dev] - In development
 
 ### Nyt
+- Søg blandt alle dokumenterede ChordPro-tags i sangkildens højrekliksmenu med afsnitstags, forkortelser og brugerdefinerede tags.
 - En ny importmenu med én filvælger til alle understøttede formater, gennemgang af flere filtyper og én LRCLIB-indgang til både enkeltsange og sanglister.
 - Indsæt akkordark i en redigerbar ChordPro-kladde med afsnit, akkordplacering og advarsler ved usikkerhed. Åbn Ultimate Guitar i browseren for at finde akkordark, du har tilladelse til at bruge.
 
