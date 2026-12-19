@@ -2,6 +2,11 @@
 
 Her er de vigtigste ændringer i RPCS. Udgivelserne findes også på GitHub. Versionshistorikken kan læses lokalt på bandets netværk uden internet.
 
+## [0.5.7] - 2026-12-19
+
+### Rettet
+- Sikkerhedskopiering og USB-overførsel findes nu under Programopdateringer. Indstillinger viser kun den valgte side.
+
 ## [0.5.6] - 2026-12-19
 
 ### Nyt

@@ -308,7 +308,6 @@
             <button type="button" data-panel="musicians">Musicians</button>
             <button type="button" data-panel="roles">Roles</button>
             <button type="button" data-panel="updates">Application updates</button>
-            <button type="button" data-panel="transfer" data-i18n="Backup and USB transfer">Backup and USB transfer</button>
           </nav>
           <form id="band-settings-form">
             <section id="defaults">
@@ -356,9 +355,8 @@
           <label class="settings-field">GitHub access token <input id="update-token" type="password" maxlength="300" autocomplete="off"></label>
         </details>
         <p id="update-status" role="status">Updates are not checked automatically.</p>
-      </section>
-      <section id="transfer" class="update-section" hidden>
-        <h3 data-i18n="Backup and USB transfer">Backup and USB transfer</h3>
+      <section id="transfer" class="update-section" aria-labelledby="transfer-heading">
+        <h3 id="transfer-heading" data-i18n="Backup and USB transfer">Backup and USB transfer</h3>
         <div class="settings-group">
           <h4>Create an archive</h4>
           <label class="settings-field">Archive type
@@ -397,6 +395,7 @@
           </div>
           <p id="transfer-remote-status" role="status"></p>
         </details>
+      </section>
       </section>
         <div class="settings-actions">
           <span id="band-settings-status" class="save-status" role="status"></span>

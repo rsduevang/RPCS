@@ -103,7 +103,7 @@ body.master-mode-live .live-focus-chart .chart-chord { font-size: 14px; }
   .topbar .topbar-actions { grid-column: 1 / -1; margin: 0; }
 }
 #settings-view { display: grid; grid-template-columns: 215px minmax(0, 1fr); align-items: start; gap: 20px; margin: 20px auto; max-width: 1180px; }
-#settings-view [hidden] { display: none; }
+#settings-view [hidden] { display: none !important; }
 .settings-nav { display: grid; gap: 5px; }
 .settings-nav button { border: 1px solid transparent; background: transparent; padding: 12px 14px; text-align: left; font-size: 13px; font-weight: 600; cursor: pointer; border-radius: 8px; }
 .settings-nav button:hover { background: var(--panel-raised); }
@@ -579,6 +579,11 @@ body:not(.master-mode-live) .workspace :is(.button, select, .prep-tabs button) {
   display: grid;
   gap: 16px;
   align-items: start;
+}
+#band-settings-form #transfer {
+  border-top: 1px solid var(--line);
+  margin-top: 8px;
+  padding-top: 24px;
 }
 #band-settings-form .update-section h3,
 #band-settings-form .settings-group h4 {

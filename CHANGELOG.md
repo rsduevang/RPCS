@@ -2,6 +2,11 @@
 
 All notable changes to RPCS - Rehearsal, Performance & Chord System are recorded here. Published versions are also tagged and documented with GitHub Releases. This file is served locally so it remains available on the band's Wi-Fi without internet access.
 
+## [0.5.7] - 2026-12-19
+
+### Fixed
+- Backup and USB transfer is now available inside Application updates. Settings displays only the selected panel.
+
 ## [0.5.6] - 2026-12-19
 
 ### Added

@@ -2096,7 +2096,7 @@ function showSettingsPanel(id) {
     button.setAttribute("aria-pressed", String(selected));
     document.getElementById(button.dataset.panel).hidden = !selected;
   }
-  settingsView.querySelector(".settings-actions").hidden = ["updates", "transfer"].includes(id);
+  settingsView.querySelector(".settings-actions").hidden = id === "updates";
 }
 for (const button of settingsView.querySelectorAll("[data-panel]")) {
   button.addEventListener("click", () => showSettingsPanel(button.dataset.panel));
@@ -2105,7 +2105,7 @@ showSettingsPanel("defaults");
 defaultLighting.addEventListener("change", () => { defaultLighting.dataset.dirty = "true"; });
 settingsView.addEventListener("invalid", event => {
   const first = settingsView.querySelector(":invalid:not(form)");
-  if (event.target === first) showSettingsPanel(first.closest("section").id);
+  if (event.target === first) showSettingsPanel(first.closest("#band-settings-form > section").id);
 }, true);
 document.querySelector("#band-settings-form").addEventListener("submit", saveBandSettings);
 
@@ -2157,7 +2157,7 @@ function setupBandTransfer() {
     members.replaceChildren(new Option(t("Choose a musician"), ""), ...bandSettings.members.map(person => new Option(person.name, person.id)));
     if ([...members.options].some(option => option.value === selected)) members.value = selected;
   }
-  document.querySelector('[data-panel="transfer"]').addEventListener("click", showFields);
+  document.querySelector('[data-panel="updates"]').addEventListener("click", showFields);
   field("kind").addEventListener("change", showFields);
 
   const exportStatus = field("export-status");
