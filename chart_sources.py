@@ -5,6 +5,7 @@ from html import unescape
 from html.parser import HTMLParser
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
+from https_trust import create_context
 
 LRCLIB = "https://lrclib.net/api/search"
 
@@ -16,7 +17,7 @@ def search(title, artist, catalog=""):
     if urlsplit(url).scheme != "https":
         raise ValueError("Use an HTTPS catalog.")
     agent = "RPCS/0.5.1 (https://github.com/rsduevang/RPCS)"
-    with urlopen(Request(url, headers={"User-Agent": agent, "X-User-Agent": agent}), timeout=12) as res:
+    with urlopen(Request(url, headers={"User-Agent": agent, "X-User-Agent": agent}), timeout=12, context=create_context()) as res:
         if urlsplit(res.url).scheme != "https":
             raise ValueError("Catalog redirected away from HTTPS.")
         raw = res.read(8_000_001)
@@ -69,14 +70,14 @@ CHORDIE = "https://www.chordie.com"
 
 def fetch_text(url, limit=1_000_000):
     """Retrieve an explicit public request without following redirects."""
-    from urllib.request import build_opener, HTTPRedirectHandler
+    from urllib.request import build_opener, HTTPRedirectHandler, HTTPSHandler
 
     class NoRedirect(HTTPRedirectHandler):
         def redirect_request(self, *args):
             return None
 
     request = Request(url, headers={"User-Agent": "RPCS (https://github.com/rsduevang/RPCS)"})
-    with build_opener(NoRedirect).open(request, timeout=12) as response:
+    with build_opener(NoRedirect, HTTPSHandler(context=create_context())).open(request, timeout=12) as response:
         raw = response.read(limit + 1)
     if len(raw) > limit:
         raise ValueError("Chart exceeds the import size limit.")

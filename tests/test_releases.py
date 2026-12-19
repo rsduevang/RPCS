@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 import app
+import https_trust
 
 
 class ReleaseTest(unittest.TestCase):
@@ -45,7 +46,7 @@ class ReleaseTest(unittest.TestCase):
         )
         self.assertIsNone(redirected.get_header("Authorization"))
 
-    @patch("app.sys", SimpleNamespace(platform="win32"))
+    @patch("https_trust.sys", SimpleNamespace(platform="win32"))
     @patch("app.ssl.create_default_context")
     def test_windows_updater_loads_only_server_auth_trusted_roots(self, default_context):
         roots = [
@@ -80,3 +81,11 @@ class ReleaseTest(unittest.TestCase):
         context = urlopen.call_args.kwargs["context"]
         self.assertTrue(context.check_hostname)
         self.assertEqual(context.verify_mode, app.ssl.CERT_REQUIRED)
+
+    @patch("https_trust.certifi", SimpleNamespace(where=lambda: "public-ca.pem"))
+    @patch("https_trust.sys", SimpleNamespace(platform="linux"))
+    @patch("https_trust.ssl.create_default_context")
+    def test_bundled_public_roots_are_explicitly_loaded(self, default_context):
+        context = app.github_update_context()
+        default_context.assert_called_once_with()
+        context.load_verify_locations.assert_called_once_with(cafile="public-ca.pem")

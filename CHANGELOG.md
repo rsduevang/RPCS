@@ -2,7 +2,7 @@
 
 All notable changes to RPCS - Rehearsal, Performance & Chord System are recorded here. Published versions are also tagged and documented with GitHub Releases. This file is served locally so it remains available on the band's Wi-Fi without internet access.
 
-## [0.5.6-dev] - In development
+## [0.5.6] - 2026-12-19
 
 ### Added
 - Search all documented ChordPro directives in the source editor right-click menu, with section wrapping, alias lookup and custom tag insertion.
@@ -10,6 +10,7 @@ All notable changes to RPCS - Rehearsal, Performance & Chord System are recorded
 - Paste chord sheets into an editable ChordPro draft with section detection, chord placement and review warnings. Open Ultimate Guitar in the browser to find authorized charts.
 
 ### Fixed
+- The native updater and other explicit HTTPS requests load the bundled public CA certificate store alongside trusted system roots, retaining certificate and hostname verification.
 - Native desktop backup export opens a Save dialog for full backups, home copies and changes archives.
 - Nashville numbers can be displayed next to full chords or root notes, with independent choices on the master and musician screens.
 

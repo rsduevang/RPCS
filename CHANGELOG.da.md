@@ -2,7 +2,7 @@
 
 Her er de vigtigste ændringer i RPCS. Udgivelserne findes også på GitHub. Versionshistorikken kan læses lokalt på bandets netværk uden internet.
 
-## [0.5.6-dev] - In development
+## [0.5.6] - 2026-12-19
 
 ### Nyt
 - Søg blandt alle dokumenterede ChordPro-tags i sangkildens højrekliksmenu med afsnitstags, forkortelser og brugerdefinerede tags.
@@ -10,6 +10,7 @@ Her er de vigtigste ændringer i RPCS. Udgivelserne findes også på GitHub. Ver
 - Indsæt akkordark i en redigerbar ChordPro-kladde med afsnit, akkordplacering og advarsler ved usikkerhed. Åbn Ultimate Guitar i browseren for at finde akkordark, du har tilladelse til at bruge.
 
 ### Rettet
+- Programopdatering og andre eksplicitte HTTPS-forespørgsler indlæser de medfølgende offentlige CA-certifikater sammen med systemets betroede rodcertifikater. Certifikat- og kontrol af værtsnavn er fortsat aktiveret.
 - Sikkerhedskopiering i desktopprogrammet åbner en Gem-dialog til fulde kopier, hjemmekopier og ændringsarkiver.
 - Nashville-numre kan vises ved siden af alle akkorder eller grundtoner, med uafhængige valg på masteren og musikerskærme.
 

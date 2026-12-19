@@ -1,6 +1,6 @@
 # PyInstaller build recipe for RPCS Desktop. Build on each target operating system.
 import sys
-from PyInstaller.utils.hooks import collect_all
+from PyInstaller.utils.hooks import collect_all, collect_data_files
 
 webview_datas, webview_binaries, webview_hiddenimports = collect_all("webview")
 desktop_datas = [
@@ -10,6 +10,7 @@ desktop_datas = [
     ("CHANGELOG.md", "."),
     ("CHANGELOG.da.md", "."),
     *webview_datas,
+    *collect_data_files("certifi"),
 ]
 desktop_binaries = list(webview_binaries)
 desktop_hiddenimports = list(webview_hiddenimports) + ["app"]

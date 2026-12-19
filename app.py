@@ -8,6 +8,7 @@ import connections
 import json
 import os
 import private_remote
+from https_trust import create_context as github_update_context
 import re
 import io
 import ipaddress
@@ -624,19 +625,6 @@ def app_version() -> str:
 
 RELEASES_URL = "https://github.com/rsduevang/RPCS/releases"
 GITHUB_RELEASE_ACCESS_MESSAGE = "GitHub could not show the release. Open GitHub releases or use a read-only token if access is restricted."
-
-
-def github_update_context():
-    """Retain normal HTTPS verification and load the Windows trusted root store."""
-    context = ssl.create_default_context()
-    if sys.platform == "win32" and hasattr(ssl, "enum_certificates"):
-        roots = set()
-        for certificate, encoding, trust in ssl.enum_certificates("ROOT"):
-            if encoding == "x509_asn" and (trust is True or (isinstance(trust, (set, frozenset)) and ssl.Purpose.SERVER_AUTH.oid in trust)):
-                roots.add(certificate)
-        if roots:
-            context.load_verify_locations(cadata="".join(ssl.DER_cert_to_PEM_cert(cert) for cert in roots))
-    return context
 
 
 def github_update_request(url, token=""):

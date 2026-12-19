@@ -5,6 +5,7 @@ import json
 import re
 import urllib.error
 import urllib.request
+from https_trust import create_context
 from datetime import datetime, timezone
 
 import band_transfer
@@ -31,7 +32,7 @@ def github_request(repo, token, endpoint="", body=None, raw=False):
         headers["Content-Type"] = "application/json"
     request = urllib.request.Request(url, data=body, headers=headers, method="PUT" if body is not None else "GET")
     request.add_unredirected_header("Authorization", f"Bearer {token}")
-    with urllib.request.build_opener(NoRedirect()).open(request, timeout=16) as response:
+    with urllib.request.build_opener(NoRedirect(), urllib.request.HTTPSHandler(context=create_context())).open(request, timeout=16) as response:
         limit = REMOTE_LIMIT if raw else 2 * 1024 * 1024
         data = response.read(limit + 1)
     if len(data) > limit:
