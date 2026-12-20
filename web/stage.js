@@ -62,6 +62,12 @@ const Stage = (() => {
       input.name = key;
       input.maxLength = 100;
       input.pattern = "[^\\{\\}]*";
+      if (key === "tempo") {
+        input.type = "number";
+        input.min = "1";
+        input.max = "999";
+        input.step = "any";
+      }
       label.append(name, input);
       document.querySelector("#cue-fields").append(label);
     }
@@ -170,7 +176,7 @@ const Stage = (() => {
         status.textContent = "";
         try {
           const result = await control("jump", {mode, song_id, index: Number(select.value)});
-          if (chart.dataset.songId === song_id && masterModeSelect.value === mode) {
+          if (chart.dataset.songId === song_id && masterMode === mode) {
             follow(chart, {mode, song:{id:song_id}, jump:result.jump});
           }
         } catch (error) { status.textContent = error.message; }
@@ -190,7 +196,7 @@ const Stage = (() => {
     };
     let last = -Infinity;
     document.addEventListener("keydown", async event => {
-      if (!armed || armed.dataset.stage !== masterModeSelect.value || document.hidden ||
+      if (!armed || armed.dataset.stage !== masterMode || document.hidden ||
           document.querySelector("dialog[open], [role=menu]:not([hidden])")) return;
       const keys = mapping.value.split(",");
       const now = performance.now();

@@ -35,6 +35,7 @@ let masterPalette = "stage-dark";
 const memberLighting = document.querySelector("#member-lighting");
 const memberChordDisplay = document.querySelector("#member-chord-display");
 const qrPin = new URLSearchParams(location.search).get("pin") || "";
+const timedScroll = TimedScroll.setupRemote(chart, () => `rpcs.member.${currentMemberId}.scroll`);
 
 if (/^\d{6}$/.test(qrPin)) joinForm.elements.pin.value = qrPin;
 
@@ -101,6 +102,7 @@ async function request(action, values = {}) {
 }
 
 function showJoin(message = "") {
+  timedScroll.offline();
   joinPanel.hidden = false;
   sessionPanel.hidden = true;
   joinMessage.textContent = message;
@@ -444,11 +446,13 @@ async function refreshSession() {
       renderCurrentChart(sameSong);
     }
     Stage.follow(chart, data);
+    timedScroll.follow(data);
     document.querySelector("#song-status").textContent = data.song
       ? `${modeTitle}: ${data.song.title}${data.song.key ? ` · Key ${data.song.key}` : ""}`
       : "Waiting for the master to select a song…";
     renderNotes(notes.filter((note) => note.participant_id === data.participant.id && note.created_by !== "band-leader"));
   } catch (error) {
+    timedScroll.offline();
     if (error.status !== 401) {
       offlineCharts.offline();
       connection.textContent = "Reconnecting…";

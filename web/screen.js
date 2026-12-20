@@ -24,6 +24,7 @@ const offlineCharts = ChartCache(document.querySelector("#offline-charts"), song
 });
 
 const screenId = decodeURIComponent(location.pathname.split("/").filter(Boolean).slice(1).join("/") || "Local screen");
+const timedScroll = TimedScroll.setupRemote(chart, `rpcs.screen.${screenId}.scroll`);
 document.querySelector("#screen-identity").textContent = screenId;
 const preferenceKey = `rpcs.screen.${screenId}.preferences`;
 const privateNoteSessionKey = `rpcs.screen.${screenId}.private-note-session`;
@@ -609,7 +610,9 @@ async function pollMaster() {
       }
     }
     Stage.follow(chart, data);
+    timedScroll.follow(data);
   } catch {
+    timedScroll.offline();
     offlineCharts.offline();
     connectionStatus.dataset.state = "offline";
     connectionStatus.textContent = "Reconnecting…";

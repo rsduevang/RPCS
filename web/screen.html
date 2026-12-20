@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="/static/screen.css">
     <link rel="stylesheet" href="/static/stage.css">
     <script src="/static/stage.js" defer></script>
+    <script src="/static/autoscroll.js" defer></script>
     <script src="/static/chart-display.js" defer></script>
     <script src="/static/presence.js" defer></script>
     <script src="/static/i18n.js" defer></script>
@@ -31,6 +32,7 @@
     </header>
     <main>
       <label class="offline-chart-picker" hidden>Offline charts <select id="offline-charts" aria-label="Offline charts"></select></label>
+      <div data-autoscroll="remote" hidden></div>
       <article id="screen-chart" class="chart-preview">
         <div class="empty-preview">Waiting for the master to select a song…</div>
       </article>
@@ -42,6 +44,7 @@
     </dialog>
     <dialog id="settings-dialog">
       <header><h2>My display</h2><button id="close-settings" type="button">Done</button></header>
+      <div data-scroll-preferences></div>
       <label>Chart format
         <select id="screen-format">
           <option value="stacked">Chords above lyrics</option>

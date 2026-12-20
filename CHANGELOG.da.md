@@ -2,6 +2,17 @@
 
 Her er de vigtigste ændringer i RPCS. Udgivelserne findes også på GitHub. Versionshistorikken kan læses lokalt på bandets netværk uden internet.
 
+## [0.6.0] - 2026-12-20
+
+### Nyt
+- Automatisk rulning med timer i Live og Øve. Grundhastigheden er som standard 0,2 i Indstillinger og ganges med sangens BPM for at beregne pixels pr. sekund.
+- Automatisk grønt taktslag, redigerbart sangtempo, tid og afspilningsknapper på masteren. Musikerskærmene følger afspilningen og kan selv vælge rullehastighed, automatisk rulning og BPM-indikator.
+- Tastaturgenveje i Live og Øve. Enter starter eller stopper, Mellemrum sætter på pause eller fortsætter, hold Enter for at nulstille, og pil op/ned skifter sang.
+
+### Ændret
+- Toplinjen i Live er fjernet for at give mere plads til sangen. Esc går tilbage til den forrige arbejdsvisning.
+- MIDI-import bevarer starttempoet i ChordPro-kilden.
+
 ## [0.5.7] - 2026-12-19
 
 ### Rettet

@@ -176,7 +176,7 @@ for (const tab of prepTabs) {
     setMasterMode(tab.dataset.mode);
     if (masterMode === "live") {
       refreshLiveState();
-      exitLive.focus();
+      document.querySelector("#live-queue-list [aria-current=true]")?.focus({preventScroll: true});
     }
   };
 }
@@ -189,9 +189,21 @@ function setMasterMode(mode) {
   Stage.disarm();
   const modes = ["live", "rehearsal", "songs", "setlists", "settings", "connect"];
   const selected = modes.includes(mode) ? mode : "live";
+  TimedScroll.modeChanged(selected);
   document.body.classList.remove(...modes.map(name => "master-mode-" + name));
   document.body.classList.add(`master-mode-${selected}`);
   masterMode = selected;
+  const presence = document.querySelector(".presence");
+  const version = document.querySelector("#app-version");
+  if (selected === "live") {
+    const info = document.querySelector(".live-session-info");
+    if (presence) info.append(presence);
+    info.append(version);
+  } else {
+    const actions = document.querySelector(".topbar-actions");
+    actions.prepend(version);
+    if (presence) actions.prepend(presence);
+  }
   if (selected !== "live") lastPreparationMode = selected;
   exitLive.hidden = selected !== "live";
   for (const tab of prepTabs) {
@@ -1076,6 +1088,7 @@ function renderLiveState(data) {
     "move-song-up", "move-song-down", "remove-set-song");
   renderLiveQueue(active?.song_ids || [], data.current_song_id);
   updateMasterCharts(data.gig_song);
+  if (masterMode === "live") TimedScroll.follow(liveFocusChart, data.mode === "live" ? data.transport : null, data.gig_song?.id);
   for (const id of ["previous-song", "next-song"]) document.querySelector(`#${id}`).disabled = !active?.song_ids.length;
   document.querySelector("#new-setlist").disabled = false;
   addOpenSongButton.disabled = !active;
@@ -1344,6 +1357,8 @@ async function loadBandSettings() {
     document.querySelector("#band-language").value = bandSettings.language;
     document.querySelector("#master-chord-display").value = bandSettings.master_display || "chords";
     document.querySelector("#musician-chord-display").value = bandSettings.musician_display || "chords";
+    document.querySelector("#base-scroll-speed").value = bandSettings.scroll_speed ?? 0.2;
+    document.querySelector("#bpm-pulse-enabled").checked = bandSettings.bpm_pulse !== false;
     if (chordproInput.value) renderPreview(chordproInput.value);
     window.RPCS?.setLanguage(bandSettings.language);
     bandNameLabel.textContent = bandSettings.name || window.RPCS?.t("Band setup") || "Band setup";
@@ -1382,7 +1397,7 @@ async function saveBandSettings(event) {
   button.disabled = true;
   try {
     const lighting = defaultLighting.dataset.dirty ? defaultLighting.value : undefined;
-    bandSettings = await requestJson("/api/settings", { method: "POST", body: JSON.stringify({ name: document.querySelector("#band-name-input").value.trim(), language: document.querySelector("#band-language").value, members, roles, lighting, master_display: document.querySelector("#master-chord-display").value, musician_display: document.querySelector("#musician-chord-display").value }) });
+    bandSettings = await requestJson("/api/settings", { method: "POST", body: JSON.stringify({ name: document.querySelector("#band-name-input").value.trim(), language: document.querySelector("#band-language").value, members, roles, lighting, master_display: document.querySelector("#master-chord-display").value, musician_display: document.querySelector("#musician-chord-display").value, scroll_speed: Number(document.querySelector("#base-scroll-speed").value), bpm_pulse: document.querySelector("#bpm-pulse-enabled").checked }) });
     if (!bandSettings.roles) throw new Error("Restart the RPCS master to enable Roles, then save again.");
     delete defaultLighting.dataset.dirty;
     refreshLiveState();
@@ -1437,6 +1452,7 @@ async function refreshRehearsalMaster() {
       for (const target of [liveFocusChart, rehearsalMasterChart]) showChartNotes(target, target.dataset.songId);
     }
     updateMasterCharts(liveState?.gig_song, data.song);
+    if (masterMode === "rehearsal") TimedScroll.follow(rehearsalMasterChart, data.transport, data.song?.id);
     const hasRehearsalSong = Boolean(rehearsalSongSelect.value);
     openLeaderNoteButton.disabled = !hasRehearsalSong;
     if (data.active) {
@@ -2545,6 +2561,7 @@ async function publishView() {
     published = key;
     publishing = false;
     publishView();
+    if (mode === "live" || mode === "rehearsal") refreshLiveState();
   } catch (error) {
     publishing = false;
     liveStatus.textContent = error.message;
@@ -2651,6 +2668,7 @@ applyRepeat.onclick = () => {
   repeatDialog.close();
 };
 
+TimedScroll.setupMaster(liveFocusChart, rehearsalMasterChart);
 Stage.setupMaster();
 let savedMode = "live";
 try {

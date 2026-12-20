@@ -46,12 +46,16 @@ WRITE_LOCK = threading.RLock()
 UPDATE_LOCK = threading.Lock()
 SCREEN_SESSIONS: dict[str, float] = {}
 SCREEN_SESSIONS_LOCK = threading.Lock()
+TRANSPORT_BOOT = secrets.token_hex(8)
+TRANSPORT_EPOCH = time.monotonic()
+TEMPO_PATTERN = re.compile(r"(?im)^[ \t]*\{\s*tempo\s*:\s*([^}\r\n]*)\}[ \t]*$")
 ID_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]{0,79}$")
 METADATA_PATTERN = re.compile(
     r"^\s*\{\s*(title|t|artist|key)\s*:\s*([^}]*)\}\s*$", re.IGNORECASE
 )
 STATIC_FILES = {
     "/static/stage.js": ("stage.js", "text/javascript; charset=utf-8"),
+    "/static/autoscroll.js": ("autoscroll.js", "text/javascript; charset=utf-8"),
     "/static/stage.css": ("stage.css", "text/css; charset=utf-8"),
     "/static/chart-display.js": ("chart-display.js", "text/javascript; charset=utf-8"),
     "/static/chart-cache.js": ("chart-cache.js", "text/javascript; charset=utf-8"),
@@ -237,7 +241,7 @@ def midi_to_chordpro(data: bytes, filename: str) -> tuple[str, dict[str, object]
                         candidates.append((score, NOTE_NAMES[root] + suffix))
             estimated_chords.append(max(candidates)[1] if candidates else "")
 
-    lines = [f"{{title: {title}}}", "", f"{{comment: MIDI draft — {bpm} BPM, {numerator}/{denominator} time. Review all chord suggestions.}}"]
+    lines = [f"{{title: {title}}}", f"{{tempo: {bpm}}}", "", f"{{comment: MIDI draft — {bpm} BPM, {numerator}/{denominator} time. Review all chord suggestions.}}"]
     if tempos and len({value for _, value in tempos}) > 1:
         lines.append("{comment: This song changes tempo; see MIDI source details.}")
     if embedded_chords:
@@ -504,6 +508,102 @@ def active_song_id(state: dict[str, object]) -> object:
     return state["rehearsal"].get("current_song_id") if state["view"]["mode"] == "rehearsal" else state.get("current_song_id")
 
 
+def scroll_speed(value, default=0.2):
+    if type(value) in (int, float) and 0.01 <= value <= 5:
+        return value
+    return default
+
+
+def song_tempo(text):
+    matches = TEMPO_PATTERN.findall(text)
+    try:
+        value = float(matches[-1])
+        if 1 <= value <= 999:
+            return value
+    except (IndexError, ValueError):
+        pass
+    return 120
+
+
+def sync_transport(state, now=None, *, reading=False):
+    """Keep the host's clock scoped to the current performance chart."""
+    now = time.monotonic() if now is None else now
+    mode = state["view"]["mode"]
+    song_id = active_song_id(state) if mode in ("live", "rehearsal") else None
+    song = read_song(song_id) if isinstance(song_id, str) else None
+    if not song:
+        state["transport"] = None
+        return None
+    bpm = song_tempo(song[0])
+    transport = state.get("transport")
+    if not transport or (transport.get("boot"), transport.get("mode"), transport.get("song_id")) != (TRANSPORT_BOOT, mode, song_id):
+        # Older state files have no clock; use a stable phase until the next write.
+        epoch = TRANSPORT_EPOCH if reading else now
+        transport = {"boot": TRANSPORT_BOOT, "mode": mode, "song_id": song_id,
+                     "bpm": bpm, "status": "stopped", "elapsed": 0.0,
+                     "started": epoch, "beat_started": epoch,
+                     "reset_id": f"{TRANSPORT_BOOT}:{mode}:{song_id}:{epoch}"}
+        state["transport"] = transport
+    elif transport["bpm"] != bpm:
+        transport.update(bpm=bpm, beat_started=now)
+    return transport
+
+
+def transport_payload(state, now=None):
+    now = time.monotonic() if now is None else now
+    transport = sync_transport(state, now, reading=True)
+    if not transport:
+        return None
+    elapsed = transport["elapsed"]
+    if transport["status"] == "running":
+        elapsed += max(0, now - transport["started"])
+    return {"mode": transport["mode"], "song_id": transport["song_id"],
+            "bpm": transport["bpm"], "status": transport["status"],
+            "elapsed": elapsed, "beat_phase": ((now - transport["beat_started"]) * transport["bpm"] / 60) % 1,
+            "reset_id": transport["reset_id"], "base_speed": scroll_speed(state["band"].get("scroll_speed")),
+            "pulse": state["band"].get("bpm_pulse") is not False, "revision": state["revision"],
+            "clock_id": TRANSPORT_BOOT, "sampled_at": now}
+
+
+def transport_action(state, payload, now=None):
+    now = time.monotonic() if now is None else now
+    transport = sync_transport(state, now)
+    if not transport or payload.get("mode") != transport["mode"] or payload.get("song_id") != transport["song_id"]:
+        raise SongError("The current song changed. Try again.")
+    command = payload.get("command")
+    status = transport["status"]
+    if command == "tempo":
+        bpm = payload.get("bpm")
+        if type(bpm) not in (int, float) or not 1 <= bpm <= 999:
+            raise SongError("Enter a tempo between 1 and 999 BPM.")
+        text, _ = read_song(transport["song_id"])
+        directive = f"{{tempo: {bpm:g}}}"
+        if TEMPO_PATTERN.search(text):
+            text = TEMPO_PATTERN.sub(directive, text)
+        else:
+            lines = text.splitlines(keepends=True)
+            index = 0
+            while index < len(lines) and METADATA_PATTERN.match(lines[index]):
+                index += 1
+            lines.insert(index, directive + "\n")
+            text = "".join(lines)
+        write_song(transport["song_id"], validate_song(text)[0])
+        transport.update(bpm=bpm, beat_started=now)
+    elif command == "reset":
+        transport.update(status="stopped", elapsed=0.0, started=now, reset_id=secrets.token_hex(8))
+    elif command in ("start", "pause", "resume", "stop"):
+        if status == "running" and command in ("pause", "stop"):
+            transport["elapsed"] += max(0, now - transport["started"])
+        if command in ("start", "resume") and status != "running":
+            transport.update(status="running", started=now)
+        elif command == "pause" and status == "running":
+            transport["status"] = "paused"
+        elif command == "stop":
+            transport["status"] = "stopped"
+    else:
+        raise SongError("Unknown transport command.")
+
+
 def performance_action(state, payload):
     """Only accept commands for the chart the leader is looking at."""
     mode = state["view"]["mode"]
@@ -758,6 +858,7 @@ def load_state() -> dict[str, object]:
     return {
         "view": value.get("view") or {"mode": "live", "selection": ""},
         "jump": value.get("jump") if isinstance(value.get("jump"), dict) else None,
+        "transport": value.get("transport") if isinstance(value.get("transport"), dict) else None,
         "devices": value.get("devices") or {},
         "setlists": [item for item in setlists if isinstance(item, dict)] if isinstance(setlists, list) else [],
         "active_setlist_id": value.get("active_setlist_id"),
@@ -782,6 +883,8 @@ def load_state() -> dict[str, object]:
             "roles": band.get("roles", []),
             "master_display": display_choice(band.get("master_display")),
             "musician_display": display_choice(band.get("musician_display")),
+            "scroll_speed": scroll_speed(band.get("scroll_speed")),
+            "bpm_pulse": band.get("bpm_pulse") is not False,
         },
     }
 
@@ -790,6 +893,7 @@ def save_state(state: dict[str, object]) -> None:
     jump = state.get("jump")
     if jump and (jump.get("mode") != state["view"]["mode"] or jump.get("song_id") != active_song_id(state)):
         state["jump"] = None
+    sync_transport(state)
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     temp_name = None
     try:
@@ -895,7 +999,7 @@ def apply_band_snapshot(snapshot, state, *, restore=False):
     current = settings.get("current_song")
     state.update(band=band, setlists=lists, active_setlist_id=active["id"] if active else None,
                  current_song_id=current if current in ids else ids[0] if ids else None,
-                 lighting_mode=settings.get("lighting", "auto"), jump=None,
+                 lighting_mode=settings.get("lighting", "auto"), jump=None, transport=None,
                  transpose_song_id=None, transpose_semitones=0, revision=state["revision"] + 1)
 
     DATA_DIR.mkdir(parents=True, exist_ok=True)
@@ -1001,6 +1105,7 @@ def live_state() -> dict[str, object]:
         "set_position": {"current": set_index + 1 if set_index >= 0 else 0, "total": len(set_song_ids)},
         "song": followed_song(state),
         "jump": state.get("jump"),
+        "transport": transport_payload(state),
         "mode": state["view"]["mode"],
         "version": app_version(),
         "ambient_lux": lux,
@@ -1190,6 +1295,9 @@ class RPCSHandler(BaseHTTPRequestHandler):
         if path == "/api/settings":
             self.send_json(200, load_state()["band"])
             return
+        if path == "/api/transport":
+            self.send_json(200, {"transport": transport_payload(load_state())})
+            return
         if path == "/api/rehearsal/master":
             state = load_state()
             rehearsal = state["rehearsal"]
@@ -1204,6 +1312,7 @@ class RPCSHandler(BaseHTTPRequestHandler):
                 "song_ids": rehearsal["song_ids"],
                 "current_song_id": rehearsal["current_song_id"],
                 "song": rehearsal_song(state),
+                "transport": transport_payload(state),
             })
             return
         if path == "/api/rehearsal/qr.svg":
@@ -1415,6 +1524,8 @@ class RPCSHandler(BaseHTTPRequestHandler):
                     reset_transposition_for_song(state, active_song_id(state))
                 elif action in ("jump", "pedal"):
                     performance_action(state, payload)
+                elif action == "transport":
+                    transport_action(state, payload)
                 elif action in ("assign", "revoke"):
                     connections.assign(state, payload)
                 elif action == "preview":
@@ -1427,7 +1538,7 @@ class RPCSHandler(BaseHTTPRequestHandler):
                     raise SongError("Unknown action.")
                 state["revision"] += 1
                 save_state(state)
-                self.send_json(200, {"ok": True, "jump": state.get("jump")})
+                self.send_json(200, {"ok": True, "jump": state.get("jump"), "transport": transport_payload(state)})
             except ValueError as exc:
                 self.send_json(400, {"error": str(exc)})
             return
@@ -1533,8 +1644,15 @@ class RPCSHandler(BaseHTTPRequestHandler):
                 musician_display = payload.get("musician_display", state["band"]["musician_display"])
                 if master_display not in CHART_DISPLAYS or musician_display not in CHART_DISPLAYS:
                     raise SongError("Invalid chart display.")
+                speed = scroll_speed(payload.get("scroll_speed", state["band"]["scroll_speed"]), None)
+                if speed is None:
+                    raise SongError("Scroll speed must be between 0.01 and 5.")
+                pulse = payload.get("bpm_pulse", state["band"]["bpm_pulse"])
+                if type(pulse) is not bool:
+                    raise SongError("Invalid BPM indicator setting.")
                 state["band"] = {"name": name, "language": language, "members": members, "roles": list(roles.values()),
-                                 "master_display": master_display, "musician_display": musician_display}
+                                 "master_display": master_display, "musician_display": musician_display,
+                                 "scroll_speed": speed, "bpm_pulse": pulse}
                 ids = {m["id"] for m in members}
                 state["devices"] = {key: device for key, device in state["devices"].items() if device.get("member") in ids}
                 session = state["rehearsal"]
@@ -1630,6 +1748,7 @@ class RPCSHandler(BaseHTTPRequestHandler):
                         "song": current_song, "language": state["band"]["language"], "revision": state["revision"],
                         "lighting_palette": lighting_palette(state["lighting_mode"], ambient_light_lux()),
                         "jump": state.get("jump"),
+                        "transport": transport_payload(state),
                         "notes": notes_for_member(state, participant["id"], (current_song or {}).get("id")),
                         **({"cached_charts": display_chart_cache(state, participant["id"], current_song)}
                            if payload.get("cache") is True or payload.get("cache_revision") != state["revision"] else {}),

@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="/static/rehearsal.css">
     <link rel="stylesheet" href="/static/stage.css">
     <script src="/static/stage.js" defer></script>
+    <script src="/static/autoscroll.js" defer></script>
     <script src="/static/chart-display.js" defer></script>
     <script src="/static/presence.js" defer></script>
     <script src="/static/i18n.js" defer></script>
@@ -48,6 +49,7 @@
         <details class="member-display-settings">
           <summary>My chart display</summary>
           <div class="member-display-controls">
+            <div data-scroll-preferences></div>
             <label>Chord display<select id="member-chord-display"><option value="follow">Follow profile</option><option value="chords">Full chords</option><option value="bass">Root note</option><option value="nashville">Nashville numbers</option><option value="chords-nashville">Full chords + Nashville numbers</option><option value="bass-nashville">Root notes + Nashville numbers</option></select></label>
             <label>Lighting<select id="member-lighting"><option value="follow">Follow master</option><option value="stage-dark">Stage dark</option><option value="bright-room">Bright room</option></select></label>
             <label>Lyric font size<select id="member-font-size"><option value="">Default</option><option value="16">16 px</option><option value="18">18 px</option><option value="20">20 px</option><option value="24">24 px</option><option value="28">28 px</option><option value="32">32 px</option></select></label>
@@ -55,6 +57,7 @@
           </div>
         </details>
         <label class="offline-chart-picker" hidden>Offline charts <select id="offline-charts" aria-label="Offline charts"></select></label>
+        <div data-autoscroll="remote" hidden></div>
         <article id="rehearsal-chart" class="chart-preview" aria-live="polite">
           <div class="empty-preview">Waiting for the master to select a song…</div>
         </article>

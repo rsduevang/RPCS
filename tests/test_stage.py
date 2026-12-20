@@ -80,3 +80,41 @@ class StageTest(unittest.TestCase):
         self.send("pedal", mode="rehearsal", step=1)
         self.assertEqual(self.state["rehearsal"]["current_song_id"], "c")
         self.assertEqual(self.state["current_song_id"], "a")
+
+    @patch.object(app, "read_song", return_value=("{title: Test}\n{tempo: 108}\n[G]Hello\n", {}))
+    def test_autoscroll_clock_and_song_changes(self, _read):
+        state = self.state
+        state.update(band={"scroll_speed": 0.2, "bpm_pulse": True}, revision=1)
+        command = {"mode": "live", "song_id": "a"}
+        initial = app.transport_payload(state, 10)
+        self.assertEqual(initial["status"], "stopped")
+        self.assertEqual(initial["bpm"], 108)
+        self.assertEqual(initial["base_speed"], 0.2)
+        app.transport_action(state, {**command, "command": "start"}, 10)
+        self.assertEqual(app.transport_payload(state, 13)["elapsed"], 3)
+        app.transport_action(state, {**command, "command": "pause"}, 14)
+        self.assertEqual(app.transport_payload(state, 20)["elapsed"], 4)
+        app.transport_action(state, {**command, "command": "resume"}, 20)
+        self.assertEqual(app.transport_payload(state, 22)["elapsed"], 6)
+        app.transport_action(state, {**command, "command": "stop"}, 23)
+        self.assertEqual(app.transport_payload(state, 30)["elapsed"], 7)
+        app.transport_action(state, {**command, "command": "reset"}, 30)
+        reset = app.transport_payload(state, 31)
+        self.assertEqual(reset["elapsed"], 0)
+        self.assertNotEqual(reset["reset_id"], initial["reset_id"])
+        self.send("pedal", step=1)
+        next_song = app.transport_payload(state, 32)
+        self.assertEqual(next_song["song_id"], "b")
+        self.assertEqual(next_song["status"], "stopped")
+        self.assertEqual(next_song["elapsed"], 0)
+        with self.assertRaises(app.SongError):
+            app.transport_action(state, {**command, "command": "start"}, 33)
+
+    def test_tempo_edit_preserves_chart(self):
+        self.state.update(band={"scroll_speed": 0.2}, revision=1)
+        source = "{title: Test}\n{tempo: 108}\n[G]Hello\n"
+        with patch.object(app, "read_song", return_value=(source, {})), patch.object(app, "write_song") as write:
+            app.transport_action(self.state, {"mode": "live", "song_id": "a", "command": "tempo", "bpm": 132}, 10)
+            write.assert_called_once_with("a", source.replace("108", "132"))
+        self.assertEqual(app.song_tempo("No tempo"), 120)
+        self.assertEqual(app.song_tempo("{tempo: 96.5}"), 96.5)

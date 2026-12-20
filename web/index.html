@@ -10,6 +10,7 @@
     <script src="/static/i18n.js" defer></script>
     <link rel="stylesheet" href="/static/stage.css">
     <script src="/static/stage.js" defer></script>
+    <script src="/static/autoscroll.js" defer></script>
     <script src="/static/chart-display.js" defer></script>
     <script src="/static/presence.js" defer></script>
     <script src="/static/app.js" defer></script>
@@ -59,7 +60,6 @@
             <span id="app-version" class="version-badge">v0.1.0-dev</span>
             <button id="open-changelog" class="button button-quiet" type="button" data-i18n="What's new">What's new</button>
           </div>
-          <button id="exit-live" class="button button-quiet" type="button" hidden>Exit Live</button>
         </header>
 
         <div class="prep-nav">
@@ -125,15 +125,18 @@
             <button id="add-open-song" class="button button-quiet live-request" type="button" disabled>＋ Add request</button>
             <p id="live-request-status" class="live-request-status" role="status"></p>
             <span id="live-status" class="live-status" role="status">No active set</span>
+            <button id="exit-live" class="live-exit-shortcut" type="button"><kbd>Esc</kbd> <span>Exit Live</span></button>
+            <div class="live-session-info"></div>
           </section>
           <section class="live-focus" aria-label="Current live song">
             <div class="live-focus-heading">
               <div><p class="eyebrow">Now playing</p><h3 id="live-focus-title">Waiting for a song</h3><p id="live-focus-meta"></p><p id="live-set-context" class="live-set-context"></p></div>
               <div class="transport-actions">
-                <button id="previous-song" class="button button-quiet" type="button">← Previous</button>
-                <button id="next-song" class="button button-primary" type="button">Next →</button>
+                <button id="previous-song" class="button button-quiet" type="button">↑ Previous</button>
+                <button id="next-song" class="button button-primary" type="button">Next ↓</button>
               </div>
             </div>
+            <div data-autoscroll="live"></div>
             <details class="live-tools">
               <summary>Performance tools</summary>
               <div class="transpose-controls" data-transpose-panel><button class="button button-quiet" data-transpose-direction="down" type="button" aria-label="Transpose down one semitone">−</button><output data-transpose-label>No song selected</output><button class="button button-quiet" data-transpose-direction="up" type="button" aria-label="Transpose up one semitone">+</button><button class="button button-quiet" data-transpose-direction="reset" type="button">Reset</button></div>
@@ -189,6 +192,7 @@
           <section class="rehearsal-chart-panel">
             <div class="rehearsal-master-header"><div><p class="eyebrow">Play through together</p><h3>Current rehearsal song</h3><span id="rehearsal-chart-title" class="rehearsal-chart-title"></span></div><div class="transpose-controls" data-transpose-panel><button class="button button-quiet" data-transpose-direction="down" type="button" aria-label="Transpose down one semitone">−</button><output data-transpose-label>No song selected</output><button class="button button-quiet" data-transpose-direction="up" type="button" aria-label="Transpose up one semitone">+</button><button class="button button-quiet" data-transpose-direction="reset" type="button">Reset</button></div><button id="edit-rehearsal-song" class="button button-quiet" type="button">Edit chart in Songs</button></div>
             <div class="stage-controls" data-stage="rehearsal"></div>
+            <div data-autoscroll="rehearsal"></div>
             <article id="rehearsal-master-chart" class="chart-preview rehearsal-master-chart"><div class="empty-preview">Choose or add a song to the rehearsal.</div></article>
             <div id="rehearsal-note-menu" class="section-tag-menu" role="menu" aria-label="Add a note to this location" hidden>
               <button id="add-note-at-location" type="button" role="menuitem">Add note here</button>
@@ -318,6 +322,9 @@
               <label class="band-name-field">Master chord display<select id="master-chord-display"><option value="chords">Full chords</option><option value="bass">Root note</option><option value="nashville">Nashville numbers</option><option value="chords-nashville">Full chords + Nashville numbers</option><option value="bass-nashville">Root notes + Nashville numbers</option></select></label>
               <label class="band-name-field">Default musician chord display<select id="musician-chord-display"><option value="chords">Full chords</option><option value="bass">Root note</option><option value="nashville">Nashville numbers</option><option value="chords-nashville">Full chords + Nashville numbers</option><option value="bass-nashville">Root notes + Nashville numbers</option></select></label>
               <p class="settings-display-help">Nashville numbers use the relative major for minor keys (Am is 6m).</p>
+              <label class="band-name-field">Base scroll speed<input id="base-scroll-speed" type="number" min="0.01" max="5" step="0.01" value="0.2" required></label>
+              <p class="settings-display-help">Scroll speed in pixels per second is base speed multiplied by the song's BPM.</p>
+              <label class="settings-checkbox"><input id="bpm-pulse-enabled" type="checkbox" checked> Show blinking BPM indicator</label>
             </section>
             <section id="musicians" hidden>
         <div class="members-heading">

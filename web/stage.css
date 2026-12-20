@@ -11,6 +11,47 @@
 .offline-chart-picker { margin: 0 0 10px; color: var(--text); }
 .offline-chart-picker:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .offline-chart-picker select { max-width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--text); }
+.scroll-transport {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  margin: 0 0 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+}
+.scroll-transport[hidden], .beat-dot[hidden] { display: none; }
+.bpm-block { display: flex; align-items: center; gap: 12px; padding: 0 20px 0 5px; border-right: 1px solid var(--line); }
+.beat-dot { width: 14px; height: 14px; flex: 0 0 14px; border-radius: 50%; background: #61de96; opacity: .35; }
+.beat-dot.beat-on { opacity: 1; box-shadow: 0 0 0 5px #61de9633, 0 0 12px #61de9655; }
+[data-lighting="bright-room"] .beat-dot { background: #138744; }
+.bpm-value { display: flex; align-items: baseline; gap: 5px; }
+.bpm-number { font: 700 28px/1.1 "Segoe UI", sans-serif; color: var(--text); font-variant-numeric: tabular-nums; }
+.bpm-value input.bpm-number { width: 4ch; min-width: 64px; padding: 0; border: 0; background: transparent; appearance: textfield; }
+.bpm-value input::-webkit-inner-spin-button { appearance: none; }
+.bpm-value > span:last-child { color: var(--muted); font-size: 11px; font-weight: 600; }
+.scroll-label { display: block; color: var(--muted); font-size: 10px; font-weight: 600; margin-bottom: 4px; }
+.scroll-timer { min-width: 76px; }
+.scroll-timer output { font: 600 23px/1.15 "Segoe UI", sans-serif; font-variant-numeric: tabular-nums; }
+.scroll-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: auto; }
+.scroll-actions .button { min-height: 42px; white-space: nowrap; }
+.scroll-actions kbd, .live-exit-shortcut kbd { font: 10px/1 "Segoe UI", sans-serif; border: 1px solid currentColor; border-radius: 4px; padding: 3px 4px; opacity: .75; }
+.scroll-status { flex: 1 1 100%; color: var(--orange, #e6aa70); font-size: 12px; }
+.scroll-status:empty { display: none; }
+[data-autoscroll="remote"] { width: min(1200px, 100%); margin-inline: auto; }
+body .chart-preview.remote-performance-chart { height: 72dvh; min-height: 240px; overflow-y: auto; }
+[data-scroll-preferences] { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; }
+[data-scroll-preferences] label { display: grid; gap: 5px; color: var(--muted); font-size: 12px; }
+[data-scroll-preferences] input[type="number"] { width: 155px; min-height: 34px; padding: 5px; border: 1px solid var(--line); border-radius: 7px; background: var(--page); color: var(--text); }
+[data-scroll-preferences] input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--blue); }
+@media (max-width: 860px) {
+  .scroll-actions { margin-left: 0; }
+  .scroll-transport { gap: 8px; }
+}
 #cue-dialog { width: min(94vw, 540px); max-height: 90dvh; border-radius: 12px; padding: 22px; }
 #cue-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px,100%),1fr)); gap: 14px; }
 #cue-fields label { display: grid; gap: 5px; font-size: 13px; }

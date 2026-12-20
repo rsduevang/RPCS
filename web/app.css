@@ -678,6 +678,16 @@ body:not(.master-mode-live) .workspace :is(.button, select, .prep-tabs button) {
 #band-settings-form .update-section > details > .button { justify-self: start; }
 #band-settings-form #transfer-preview { width: 100%; min-width: 0; }
 #band-settings-form .update-section [role="status"] { overflow-wrap: anywhere; }
+body.master-mode-live .topbar { display: none; }
+body.master-mode-live #live-view:not([hidden]) { padding-top: 0; }
+.live-exit-shortcut { justify-self: start; border: 0; background: transparent; color: var(--muted); padding: 6px 0; font-size: 12px; cursor: pointer; }
+.live-session-info { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--muted); }
+body.master-mode-live .live-focus-chart { height: calc(100dvh - 270px); min-height: 280px; overflow-y: auto; }
+body.master-mode-rehearsal .rehearsal-master-chart { height: 60dvh; min-height: 260px; overflow-y: auto; }
+#defaults .settings-checkbox input { width: 18px; height: 18px; accent-color: var(--blue); }
+@media (max-width: 740px) {
+  body.master-mode-live .live-focus-chart { height: 52dvh; }
+}
 @media (max-width: 760px) {
   #settings-view .settings-nav { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
   #band-settings-form .settings-field { width: 100%; }

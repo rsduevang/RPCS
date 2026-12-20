@@ -71,7 +71,9 @@ def validate_record(group, key, value, validate_song):
                 value.get("language") in ("en", "da") and isinstance(value.get("members"), list) and
                 isinstance(value.get("roles"), list) and len(value["members"]) <= 40 and len(value["roles"]) <= 100 and
                 value.get("master_display", "chords") in ("chords", "bass", "nashville", "chords-nashville", "bass-nashville") and
-                value.get("musician_display", "chords") in ("chords", "bass", "nashville", "chords-nashville", "bass-nashville"))
+                value.get("musician_display", "chords") in ("chords", "bass", "nashville", "chords-nashville", "bass-nashville") and
+                type(value.get("scroll_speed", 0.2)) in (int, float) and 0.01 <= value.get("scroll_speed", 0.2) <= 5 and
+                type(value.get("bpm_pulse", True)) is bool)
         for member in value["members"]:
             require(isinstance(member, dict) and valid_key(member.get("id")) and len(member["id"]) >= 8 and
                     valid_text(member.get("name"), 60, True) and valid_text(member.get("instrument"), 60, True) and

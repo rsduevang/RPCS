@@ -2,6 +2,17 @@
 
 All notable changes to RPCS - Rehearsal, Performance & Chord System are recorded here. Published versions are also tagged and documented with GitHub Releases. This file is served locally so it remains available on the band's Wi-Fi without internet access.
 
+## [0.6.0] - 2026-12-20
+
+### Added
+- Timer-based autoscroll in Live and Rehearsal. The base speed defaults to 0.2 in Settings and is multiplied by the song's BPM to determine pixels per second.
+- An automatic green beat pulse, editable song tempo, elapsed timer and playback controls on the master. Musician screens follow the playback clock, with independent scroll speed, autoscroll and BPM indicator preferences.
+- Keyboard controls in Live and Rehearsal. Enter starts or stops, Space pauses or resumes, holding Enter resets, and Up/Down navigate songs.
+
+### Changed
+- The Live header is removed to provide more chart space. Escape returns to the previous workspace.
+- MIDI imports retain their initial tempo in the ChordPro source.
+
 ## [0.5.7] - 2026-12-19
 
 ### Fixed

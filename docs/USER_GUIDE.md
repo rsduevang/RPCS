@@ -66,7 +66,23 @@ Use **Performance cues** to set count-in, tempo, tuning, capo, starting member a
 
 Build and reorder set lists in **Setlists**. In **Rehearsal**, the band can play through songs and add private or shared notes to lyric lines, section headings and gaps. Notes are saved separately from the chart. The leader can add notes for one musician or everyone and edit or delete them.
 
-Enter **Live** for a focused song chart, set list and performance controls. Navigate previous/next, reorder the list, jump to a section or queue a crowd request from the library. Connected screens follow the master and retain independent scrolling between section jumps. Use **Exit Live** to return to the previous workspace.
+Enter **Live** for a focused song chart, set list and performance controls. Navigate previous/next, reorder the list, jump to a section or queue a crowd request from the library. Connected screens follow the master. Press **Esc** or select the compact Exit Live shortcut to return to the previous workspace.
+
+### Autoscroll and tempo
+
+In **Live** and **Rehearsal**, the green BPM dot begins pulsing when a song is selected. The tempo comes from its ChordPro `{tempo: 108}` directive or defaults to 120 BPM. Editing the BPM field saves the tempo to the song. The pulse is independent of autoscroll.
+
+Set **Base scroll speed** under **Settings → Default settings**. The default 0.2 multiplied by a song at 108 BPM scrolls at 21.6 pixels per second. Adjust this setting for your band's charts.
+
+| Key | Action |
+|---|---|
+| Enter | Start / Stop |
+| Space | Pause / Resume |
+| Hold Enter | Reset scrolling and timer |
+| Up / Down | Previous / Next song |
+| Esc | Exit Live |
+
+These transport shortcuts operate in Live and Rehearsal when you are outside editing fields and dialogs. Each musician can override the base speed and indicator or disable autoscroll in their display settings. Manual scrolling remains available. If Wi-Fi is interrupted, automatic movement pauses until connection returns.
 
 Under **Settings**, choose the default musician display, master display, role offsets and musician overrides. Each screen can independently follow its profile or select:
 
