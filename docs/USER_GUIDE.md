@@ -64,7 +64,7 @@ MIDI accepts Standard MIDI format 0 and 1 files up to 16 MB. Check estimated cho
 
 The song editor stores standard ChordPro text. Select lyrics and right-click to wrap a section or choose **Apply to all matches**. The searchable **All ChordPro tags** menu contains the official directive catalogue and custom tags. RPCS preserves formatter directives that it does not render itself.
 
-Use **Performance cues** to set count-in, tempo, tuning, capo, starting member and ending. Transpose the source with the plus/minus controls and save when ready. Live transposition changes the currently displayed chart for the performance.
+Set the tempo directly in the **Tempo (BPM)** field in Song source and save the song. Use **Performance cues** to set count-in, tempo, tuning, capo, starting member and ending. Transpose the source with the plus/minus controls and save when ready. Live transposition changes the currently displayed chart for the performance.
 
 ## Rehearsal, Live and display preferences
 
@@ -75,6 +75,8 @@ Enter **Live** for a focused song chart, set list and performance controls. Navi
 ### Autoscroll and tempo
 
 In **Live** and **Rehearsal**, the green BPM dot begins pulsing when a song is selected. The tempo comes from its ChordPro `{tempo: 108}` directive or defaults to 120 BPM. Editing the BPM field saves the tempo to the song. The pulse is independent of autoscroll.
+
+Set **Count-in** to a number of beats, for example 4, in **Songs → Performance cues** and save the song. When starting from the beginning, RPCS displays 4, 3, 2, 1 at the song's tempo on the master and connected screens. The elapsed timer and chart scrolling start after the countdown. Space pauses or resumes the count-in and holding Enter resets it.
 
 Set **Base scroll speed** under **Settings → Default settings**. The default 0.2 multiplied by a song at 108 BPM scrolls at 21.6 pixels per second. Adjust this setting for your band's charts.
 

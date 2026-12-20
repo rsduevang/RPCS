@@ -34,6 +34,11 @@ const TimedScroll = (() => {
     bar.classList.add("scroll-transport");
     bar.innerHTML = '<div class="bpm-block"><span class="beat-dot" aria-hidden="true"></span><div><span class="scroll-label">Tempo</span><div class="bpm-value"><span class="bpm-number" data-i18n-protected>—</span><span>BPM</span></div></div></div><div class="scroll-timer"><span class="scroll-label">Elapsed</span><output data-i18n-protected>0:00</output></div>';
     const bpm = bar.querySelector(".bpm-number");
+    const countdown = document.createElement("div");
+    countdown.className = "count-in-overlay";
+    countdown.hidden = true;
+    countdown.innerHTML = '<div class="count-in-number" aria-label="Count-in"></div>';
+    chart.before(countdown);
     let input = null;
     if (!remote) {
       input = document.createElement("input");
@@ -43,14 +48,19 @@ const TimedScroll = (() => {
       input.max = "999";
       input.step = "any";
       input.setAttribute("aria-label", "Tempo (BPM)");
+      input.title = "Edit song tempo (BPM)";
       bpm.replaceWith(input);
       input.addEventListener("change", () => {
         if (input.reportValidity() && input.value) send(controller, "tempo", {bpm: Number(input.value)});
         else input.value = controller.state?.bpm ?? "";
       });
+      input.addEventListener("keydown", event => {
+        if (event.key === "Enter") input.blur();
+      });
     }
     const controller = {
       chart, mode, remote, bar, input, bpm: input || bpm,
+      countdown, countNumber: countdown.querySelector(".count-in-number"),
       dot: bar.querySelector(".beat-dot"), clock: bar.querySelector("output"),
       state: null, received: 0, lastFrame: 0, position: 0, lastWritten: 0,
       busy: false, endSent: false, prefs: {enabled: true, speed: "", pulse: "follow"},
@@ -99,7 +109,7 @@ const TimedScroll = (() => {
       controller.pause.disabled = !ready || state.status === "stopped";
       controller.reset.disabled = !ready;
       caption(controller.start, state?.status === "stopped" ? "Start" : state ? "Stop" : "Start");
-      caption(controller.pause, state?.status === "paused" ? "Resume" : "Pause");
+      caption(controller.pause, ["paused", "count_paused"].includes(state?.status) ? "Resume" : "Pause");
     }
   }
 
@@ -137,7 +147,13 @@ const TimedScroll = (() => {
       if (masterModeActive === mode && controller.chart.dataset.songId === song_id) {
         follow(controller.chart, result.transport, song_id);
       }
-      if (command === "tempo") await refreshLiveState();
+      if (command === "tempo") {
+        if (activeSongId === song_id) {
+          if (saveStatus.dataset.message === "Unsaved changes") Stage.applySourceTempo(values.bpm);
+          else await openSong(song_id);
+        }
+        await refreshLiveState();
+      }
     } catch (error) {
       controller.status.textContent = error.message;
       if (command === "tempo") controller.input.value = controller.state?.bpm ?? "";
@@ -153,8 +169,8 @@ const TimedScroll = (() => {
   }
 
   function togglePause(controller) {
-    if (controller?.state?.status === "running") send(controller, "pause");
-    else if (controller?.state?.status === "paused") send(controller, "resume");
+    if (["running", "counting"].includes(controller?.state?.status)) send(controller, "pause");
+    else if (["paused", "count_paused"].includes(controller?.state?.status)) send(controller, "resume");
   }
 
   function frame(now) {
@@ -165,17 +181,25 @@ const TimedScroll = (() => {
       const visible = remote ? !controller.bar.hidden : masterModeActive === controller.mode;
       if (!state || !visible || controller.offline) {
         controller.dot.classList.remove("beat-on");
+        controller.countdown.hidden = true;
         continue;
       }
       const since = Math.max(0, (now - controller.received) / 1000);
-      const elapsed = Math.floor(state.elapsed + (state.status === "running" ? since : 0));
+      const remaining = state.status === "counting" ? Math.max(0, state.count_remaining - since)
+        : state.status === "count_paused" ? state.count_remaining : 0;
+      const number = Math.max(0, Math.ceil(remaining * state.bpm / 60 - 1e-8));
+      controller.countdown.hidden = number === 0;
+      if (number && controller.countNumber.textContent !== String(number)) controller.countNumber.textContent = String(number);
+      const running = state.status === "running" || (state.status === "counting" && remaining === 0);
+      const runningTime = state.status === "running" ? since : state.status === "counting" ? Math.max(0, since - state.count_remaining) : 0;
+      const elapsed = Math.floor(state.elapsed + runningTime);
       const clock = Math.floor(elapsed / 60) + ":" + String(elapsed % 60).padStart(2, "0");
       if (controller.clock.textContent !== clock) controller.clock.textContent = clock;
       const pulse = remote && prefs.pulse !== "follow" ? prefs.pulse === "on" : state.pulse;
       controller.dot.hidden = !pulse;
       const phase = (state.beat_phase + since * state.bpm / 60) % 1;
       controller.dot.classList.toggle("beat-on", pulse && phase < 0.18);
-      if (state.status !== "running" || (remote && !prefs.enabled) || document.hidden) continue;
+      if (!running || (remote && !prefs.enabled) || document.hidden) continue;
 
       // Preserve manual scroll/section jumps and subpixel progress.
       if (Math.abs(chart.scrollTop - controller.lastWritten) > 1) controller.position = chart.scrollTop;

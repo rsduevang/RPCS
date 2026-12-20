@@ -87,6 +87,32 @@ const Stage = (() => {
       }
       dialog.close();
     };
+    const tempo = document.querySelector("#source-tempo");
+    tempo.addEventListener("change", () => {
+      if (!tempo.reportValidity()) {
+        tempo.value = readCues(chordproInput.value).tempo || "";
+        return;
+      }
+      applySourceTempo(tempo.value);
+    });
+    tempo.addEventListener("keydown", event => {
+      if (event.key === "Enter") tempo.blur();
+    });
+  }
+
+  function updateSourceTempo(text) {
+    const input = document.querySelector("#source-tempo");
+    const value = readCues(text).tempo || "";
+    if (document.activeElement !== input && input.value !== value) input.value = value;
+  }
+
+  function applySourceTempo(tempo) {
+    const cues = readCues(chordproInput.value);
+    const next = writeCues(chordproInput.value, {...cues, tempo: String(tempo)});
+    if (next !== chordproInput.value) {
+      chordproInput.value = next;
+      chordproInput.dispatchEvent(new Event("input"));
+    }
   }
 
   const bars = new Map();
@@ -218,5 +244,5 @@ const Stage = (() => {
       finally { busy = false; }
     });
   }
-  return {renderCues, updateSections, follow, setupMaster, disarm: () => arm(null)};
+  return {renderCues, updateSourceTempo, applySourceTempo, updateSections, follow, setupMaster, disarm: () => arm(null)};
 })();

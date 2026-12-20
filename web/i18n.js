@@ -1,5 +1,6 @@
 (() => {
   const da = {
+    "Edit song tempo (BPM)": "Redigér sangens tempo (BPM)",
     "Update available": "Opdatering tilgængelig",
     "Application update available": "Programopdatering tilgængelig",
     "Check for updates at startup": "Søg efter opdateringer ved opstart",

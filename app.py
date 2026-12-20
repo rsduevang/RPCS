@@ -525,6 +525,37 @@ def song_tempo(text):
     return 120
 
 
+def song_count_in(text):
+    matches = re.findall(r"(?im)^[ \t]*\{\s*meta\s*:\s*rpcs_count_in\s+([^}\r\n]*)\}[ \t]*$", text)
+    if not matches:
+        return 0
+    value = matches[-1].strip().lower()
+    match = re.match(r"^(\d{1,2})(?:\s|$)", value)
+    if match:
+        count = int(match[1])
+        return count if 1 <= count <= 32 else 0
+    return {"one": 1, "two": 2, "three": 3, "four": 4, "eight": 8,
+            "en": 1, "et": 1, "to": 2, "tre": 3, "fire": 4, "otte": 8}.get(value.split()[0], 0) if value else 0
+
+
+def remaining_count_in(transport, now):
+    if transport["status"] == "counting":
+        return max(0, transport["count_until"] - now)
+    if transport["status"] == "count_paused":
+        return transport["count_remaining"]
+    return 0
+
+
+def set_transport_tempo(transport, bpm, now):
+    remaining = remaining_count_in(transport, now) * transport["bpm"] / bpm
+    if transport["status"] == "counting":
+        transport["count_until"] = now + remaining
+    elif transport["status"] == "count_paused":
+        transport["count_remaining"] = remaining
+    phase = (-remaining * bpm / 60) % 1
+    transport.update(bpm=bpm, beat_started=now - phase * 60 / bpm)
+
+
 def sync_transport(state, now=None, *, reading=False):
     """Keep the host's clock scoped to the current performance chart."""
     now = time.monotonic() if now is None else now
@@ -535,6 +566,7 @@ def sync_transport(state, now=None, *, reading=False):
         state["transport"] = None
         return None
     bpm = song_tempo(song[0])
+    count = song_count_in(song[0])
     transport = state.get("transport")
     if not transport or (transport.get("boot"), transport.get("mode"), transport.get("song_id")) != (TRANSPORT_BOOT, mode, song_id):
         # Older state files have no clock; use a stable phase until the next write.
@@ -544,8 +576,11 @@ def sync_transport(state, now=None, *, reading=False):
                      "started": epoch, "beat_started": epoch,
                      "reset_id": f"{TRANSPORT_BOOT}:{mode}:{song_id}:{epoch}"}
         state["transport"] = transport
-    elif transport["bpm"] != bpm:
-        transport.update(bpm=bpm, beat_started=now)
+    elif transport["status"] == "counting" and now >= transport["count_until"]:
+        transport.update(status="running", started=transport["count_until"])
+    if transport["bpm"] != bpm:
+        set_transport_tempo(transport, bpm, now)
+    transport["count_in"] = count
     return transport
 
 
@@ -560,6 +595,8 @@ def transport_payload(state, now=None):
     return {"mode": transport["mode"], "song_id": transport["song_id"],
             "bpm": transport["bpm"], "status": transport["status"],
             "elapsed": elapsed, "beat_phase": ((now - transport["beat_started"]) * transport["bpm"] / 60) % 1,
+            "count_remaining": remaining_count_in(transport, now),
+            "count_in": transport["count_in"],
             "reset_id": transport["reset_id"], "base_speed": scroll_speed(state["band"].get("scroll_speed")),
             "pulse": state["band"].get("bpm_pulse") is not False, "revision": state["revision"],
             "clock_id": TRANSPORT_BOOT, "sampled_at": now}
@@ -588,16 +625,28 @@ def transport_action(state, payload, now=None):
             lines.insert(index, directive + "\n")
             text = "".join(lines)
         write_song(transport["song_id"], validate_song(text)[0])
-        transport.update(bpm=bpm, beat_started=now)
+        set_transport_tempo(transport, bpm, now)
     elif command == "reset":
         transport.update(status="stopped", elapsed=0.0, started=now, reset_id=secrets.token_hex(8))
     elif command in ("start", "pause", "resume", "stop"):
         if status == "running" and command in ("pause", "stop"):
             transport["elapsed"] += max(0, now - transport["started"])
-        if command in ("start", "resume") and status != "running":
+        if command == "start" and status == "stopped":
+            if transport["elapsed"] == 0 and transport["count_in"]:
+                transport.update(status="counting", count_until=now + transport["count_in"] * 60 / transport["bpm"], beat_started=now)
+            else:
+                transport.update(status="running", started=now)
+        elif command == "resume" and status == "count_paused":
+            remaining = transport["count_remaining"]
+            phase = (-remaining * transport["bpm"] / 60) % 1
+            transport.update(status="counting", count_until=now + remaining, beat_started=now - phase * 60 / transport["bpm"])
+        elif command == "resume" and status == "paused":
             transport.update(status="running", started=now)
-        elif command == "pause" and status == "running":
-            transport["status"] = "paused"
+        elif command == "pause":
+            if status == "counting":
+                transport.update(count_remaining=remaining_count_in(transport, now), status="count_paused")
+            elif status == "running":
+                transport["status"] = "paused"
         elif command == "stop":
             transport["status"] = "stopped"
     else:

@@ -42,6 +42,9 @@
 .scroll-actions kbd, .live-exit-shortcut kbd { font: 10px/1 "Segoe UI", sans-serif; border: 1px solid currentColor; border-radius: 4px; padding: 3px 4px; opacity: .75; }
 .scroll-status { flex: 1 1 100%; color: var(--orange, #e6aa70); font-size: 12px; }
 .scroll-status:empty { display: none; }
+.count-in-overlay { position: relative; z-index: 3; height: 0; pointer-events: none; min-width: 0; }
+.count-in-overlay[hidden] { display: none; }
+.count-in-number { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); display: grid; place-items: center; min-width: clamp(100px, 16vw, 180px); min-height: clamp(100px, 16vw, 180px); padding: 10px 24px; border: 2px solid var(--blue); border-radius: 22px; background: var(--panel); color: var(--text); box-shadow: 0 8px 26px #0006; font: 800 clamp(66px, 12vw, 134px)/1 "Segoe UI", system-ui, sans-serif; font-variant-numeric: tabular-nums; }
 [data-autoscroll="remote"] { width: min(1200px, 100%); margin-inline: auto; }
 body .chart-preview.remote-performance-chart { height: 72dvh; min-height: 240px; overflow-y: auto; }
 [data-scroll-preferences] { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; }

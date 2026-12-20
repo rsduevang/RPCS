@@ -234,6 +234,7 @@ function setEditorEnabled(enabled) {
   if (!enabled) sectionTagMenu.hidden = true;
   previewButton.disabled = !enabled;
   document.querySelector("#edit-cues").disabled = !enabled;
+  document.querySelector("#source-tempo").disabled = !enabled;
   saveButton.disabled = !enabled;
   deleteSongButton.disabled = !enabled || isNewSong || !activeSongId;
   sourceTransposeButtons.forEach((button) => { button.disabled = !enabled; });
@@ -743,6 +744,7 @@ function showChartNotes(target, songId) {
 }
 
 function renderPreview(text) {
+  Stage.updateSourceTempo(text);
   publishView();
   const display = RPCSChartDisplay.convert(text, bandSettings.master_display || "chords");
   const metadata = renderChartInto(preview, display.text, "Add ChordPro text to preview the chart.");

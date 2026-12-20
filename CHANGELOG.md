@@ -2,6 +2,15 @@
 
 All notable changes to RPCS - Rehearsal, Performance & Chord System are recorded here. Published versions are also tagged and documented with GitHub Releases. This file is served locally so it remains available on the band's Wi-Fi without internet access.
 
+## [0.6.2] - 2026-12-20
+
+### Fixed
+- Update availability and other hidden action buttons now respect their visibility state. The Update available indicator appears only when a newer public release has been detected.
+- The song editor has a dedicated editable BPM field that updates the ChordPro draft. The rehearsal tempo field is visibly editable and saves the tempo to the song.
+
+### Added
+- A numeric count-in cue displays large countdown numbers on the master and connected musician charts at the song's BPM before autoscroll starts.
+
 ## [0.6.1] - 2026-12-20
 
 ### Added

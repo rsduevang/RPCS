@@ -114,6 +114,10 @@ class ReleaseTest(unittest.TestCase):
             release["prerelease"] = True
             urlopen.return_value = io.BytesIO(json.dumps(release).encode())
             self.assertFalse(app.latest_github_release()["update_available"])
+        release["prerelease"] = False
+        urlopen.return_value = io.BytesIO(json.dumps(release).encode())
+        with patch.object(app, "app_version", return_value="0.10.0"):
+            self.assertFalse(app.latest_github_release()["update_available"])
 
     def test_update_preference_persistence(self):
         with tempfile.TemporaryDirectory() as root, patch.object(app, "DATA_DIR", Path(root)):

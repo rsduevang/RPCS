@@ -2,6 +2,15 @@
 
 Her er de vigtigste ændringer i RPCS. Udgivelserne findes også på GitHub. Versionshistorikken kan læses lokalt på bandets netværk uden internet.
 
+## [0.6.2] - 2026-12-20
+
+### Rettet
+- Opdateringsknappen og andre skjulte handlingsknapper følger nu deres synlighedsindstilling. Opdatering tilgængelig vises kun, når en nyere offentlig udgivelse er fundet.
+- Sangredigering har nu et særskilt BPM-felt, der opdaterer ChordPro-kladden. Tempoet i Øve har et synligt redigeringsfelt og gemmes på sangen.
+
+### Nyt
+- En numerisk indtælling viser store nedtællingstal på masteren og tilsluttede musikerskærme i sangens tempo, før automatisk rulning begynder.
+
 ## [0.6.1] - 2026-12-20
 
 ### Nyt
