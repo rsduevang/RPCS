@@ -226,6 +226,7 @@ function setMasterMode(mode) {
   try { localStorage.setItem("rpcs.masterMode", selected); } catch { /* Keep the current mode for this page session. */ }
   publishView();
   if (selected === "songs" && chordproInput.value) renderPreview(chordproInput.value);
+  maybeShowUpdate();
 }
 
 function setEditorEnabled(enabled) {
@@ -2319,62 +2320,227 @@ function setupBandTransfer() {
 }
 setupBandTransfer();
 let checkedReleaseTag = "";
+let pendingRelease = null;
+let nativeInstall = false;
+let updateChecking = false;
+let updateBusy = false;
+let autoPrompt = false;
 const releaseInstaller = document.querySelector("#open-update-installer");
 const updateToken = document.querySelector("#update-token");
 const privateUpdateCheck = document.querySelector("#private-update-check");
-privateUpdateCheck.hidden = !["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+const localMaster = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+const updateDialog = document.querySelector("#update-dialog");
+const updateStatus = document.querySelector("#update-status");
+const updateDialogStatus = document.querySelector("#update-dialog-status");
+const updateApprove = document.querySelector("#update-approve");
+const updateProgress = document.querySelector("#update-progress");
+const autoCheck = document.querySelector("#auto-update-check");
+const updateIndicator = document.querySelector("#update-available-indicator");
+const installUpdate = document.querySelector("#install-update");
+const sourceDownload = document.querySelector("#download-update");
+const checkUpdateButton = document.querySelector("#check-updates");
+const updateHeaders = {"X-RPCS-Update": "1"};
+privateUpdateCheck.hidden = !localMaster;
+document.querySelector("#auto-update-setting").hidden = !localMaster;
 privateUpdateCheck.addEventListener("toggle", () => { if (!privateUpdateCheck.open) updateToken.value = ""; });
-document.querySelector("#check-updates").addEventListener("click", async (event) => {
-  const button = event.currentTarget;
-  const status = document.querySelector("#update-status");
-  const download = document.querySelector("#download-update");
-  button.disabled = true;
-  download.hidden = true;
+
+function canInstallUpdate(release) {
+  return nativeInstall && Boolean(release?.installer_url && release.installer_digest);
+}
+
+function safeToPromptUpdate() {
+  return !["live", "rehearsal"].includes(masterMode) && !document.querySelector("dialog[open]") &&
+    !document.activeElement?.matches("input,textarea,select,[contenteditable=true]");
+}
+
+function showUpdateDialog() {
+  if (!pendingRelease || updateDialog.open || !safeToPromptUpdate()) return;
+  autoPrompt = false;
+  const release = pendingRelease;
+  document.querySelector("#update-dialog-version").textContent = "v" + release.current_version.replace(/^v/, "") + " → " + release.latest_version;
+  document.querySelector("#update-release-notes").textContent = document.documentElement.lang === "da" && release.release_notes_da
+    ? release.release_notes_da : release.release_notes || RPCS.t("No release notes available.");
+  updateApprove.textContent = canInstallUpdate(release) ? "Update now" : release.installer_url ? "Open installer download" : "Download source archive";
+  updateDialogStatus.textContent = canInstallUpdate(release)
+    ? "RPCS will download and verify the installer, then restart to apply the update."
+    : "This installation uses the manual update path.";
+  updateProgress.hidden = true;
+  updateDialog.showModal();
+}
+
+function maybeShowUpdate() {
+  if (autoPrompt && autoCheck.checked && pendingRelease && safeToPromptUpdate()) showUpdateDialog();
+}
+
+async function checkApplicationUpdate(automatic = false) {
+  if (updateChecking || updateBusy) return;
+  updateChecking = true;
+  checkUpdateButton.disabled = true;
+  sourceDownload.hidden = true;
+  installUpdate.hidden = true;
   releaseInstaller.hidden = true;
   checkedReleaseTag = "";
-  status.textContent = "Checking GitHub for updates…";
+  pendingRelease = null;
+  updateIndicator.hidden = true;
+  updateStatus.textContent = "Checking GitHub for updates…";
   try {
-    const token = updateToken.value.trim();
+    const token = automatic ? "" : updateToken.value.trim();
     const release = await requestJson("/api/update/check", token ? {
       method: "POST",
-      headers: { "X-RPCS-Update": "1" },
+      headers: updateHeaders,
       body: JSON.stringify({ token }),
     } : undefined);
     checkedReleaseTag = release.latest_version;
     document.querySelector("#open-releases").href = release.release_url;
     if (release.update_available) {
-      status.textContent = `Update available: ${release.release_name} (${release.latest_version}). Current version: ${release.current_version}.`;
+      pendingRelease = release;
+      autoPrompt = !automatic || autoCheck.checked;
+      updateIndicator.hidden = false;
+      updateStatus.textContent = `Update available: ${release.release_name} (${release.latest_version}). Current version: ${release.current_version}.`;
       if (release.installer_url) {
         releaseInstaller.href = release.installer_url;
         releaseInstaller.hidden = false;
+        installUpdate.hidden = !canInstallUpdate(release);
         updateToken.value = "";
       } else {
-        download.hidden = false;
+        sourceDownload.hidden = false;
       }
+      if (automatic) maybeShowUpdate();
+      else showUpdateDialog();
     } else {
       updateToken.value = "";
-      status.textContent = "No update is available. You have the latest release.";
+      updateStatus.textContent = "No update is available. You have the latest release.";
     }
-  } catch (error) { status.textContent = error.message; }
-  finally { button.disabled = false; }
-});
-document.querySelector("#download-update").addEventListener("click", async (event) => {
-  const button = event.currentTarget;
-  const status = document.querySelector("#update-status");
-  button.disabled = true;
-  status.textContent = "Downloading the latest release from GitHub…";
+  } catch (error) {
+    updateStatus.textContent = automatic ? "Automatic update check unavailable. Try again when online." : error.message;
+  } finally { updateChecking = false; checkUpdateButton.disabled = false; }
+}
+
+async function downloadSourceUpdate() {
+  sourceDownload.disabled = true;
+  updateStatus.textContent = "Downloading the latest release from GitHub…";
   try {
     const token = updateToken.value.trim();
     const result = await requestJson("/api/update/download", {
       method: "POST",
-      headers: { "X-RPCS-Update": "1" },
+      headers: updateHeaders,
       body: JSON.stringify({ tag: checkedReleaseTag, token }),
     });
-    status.textContent = `Latest release downloaded to ${result.file}. Copy this archive to USB or unpack it on the master after stopping RPCS.`;
-    button.hidden = true;
-  } catch (error) { status.textContent = error.message; }
-  finally { updateToken.value = ""; button.disabled = false; }
+    updateStatus.textContent = `Latest release downloaded to ${result.file}. Copy this archive to USB or unpack it on the master after stopping RPCS.`;
+    sourceDownload.hidden = true;
+  } catch (error) { updateStatus.textContent = error.message; }
+  finally { updateToken.value = ""; sourceDownload.disabled = false; }
+}
+
+checkUpdateButton.addEventListener("click", () => checkApplicationUpdate());
+sourceDownload.addEventListener("click", downloadSourceUpdate);
+installUpdate.addEventListener("click", showUpdateDialog);
+updateIndicator.addEventListener("click", showUpdateDialog);
+document.querySelector("#update-later").onclick = () => updateDialog.close();
+updateDialog.addEventListener("cancel", event => {
+  if (updateBusy) event.preventDefault();
 });
+document.querySelector("#update-cancel").onclick = async () => {
+  document.querySelector("#update-cancel").disabled = true;
+  updateDialogStatus.textContent = "Cancelling download…";
+  await window.pywebview.api.cancel_update();
+};
+
+updateApprove.onclick = async () => {
+  if (!pendingRelease || updateBusy || ["live", "rehearsal"].includes(masterMode)) return;
+  if (saveStatus.dataset.message === "Unsaved changes") {
+    updateDialogStatus.textContent = "Save your open song before installing the update.";
+    return;
+  }
+  if (!canInstallUpdate(pendingRelease)) {
+    if (pendingRelease.installer_url) releaseInstaller.click();
+    else {
+      updateDialog.close();
+      setMasterMode("settings");
+      showSettingsPanel("updates");
+      await downloadSourceUpdate();
+    }
+    updateDialog.close();
+    return;
+  }
+  const api = window.pywebview.api;
+  updateBusy = true;
+  updateApprove.disabled = true;
+  const later = document.querySelector("#update-later");
+  const cancel = document.querySelector("#update-cancel");
+  later.disabled = true;
+  cancel.hidden = false;
+  cancel.disabled = false;
+  updateProgress.hidden = false;
+  updateProgress.value = 0;
+  updateDialogStatus.textContent = "Downloading and verifying the update…";
+  let interval = setInterval(async () => {
+    try { updateProgress.value = await api.update_progress(); } catch { /* The download reports its final result. */ }
+  }, 250);
+  try {
+    const prepared = await api.prepare_update(pendingRelease.latest_version);
+    if (prepared.error) throw new Error(prepared.error);
+    clearInterval(interval);
+    updateProgress.value = 100;
+    cancel.hidden = true;
+    updateDialogStatus.textContent = "Starting the installer. RPCS will restart when it finishes.";
+    const launched = await api.launch_update();
+    if (launched.error) throw new Error(launched.error);
+    interval = null;
+    // The native helper closes this window and relaunches the installed app.
+  } catch (error) {
+    updateDialogStatus.textContent = error.message;
+    updateBusy = false;
+    updateApprove.disabled = false;
+    later.disabled = false;
+    cancel.hidden = true;
+    updateProgress.hidden = true;
+  } finally { if (interval !== null) clearInterval(interval); }
+};
+
+autoCheck.addEventListener("change", async () => {
+  autoCheck.disabled = true;
+  try {
+    await requestJson("/api/update/preferences", {method:"POST", headers:updateHeaders, body:JSON.stringify({automatic:autoCheck.checked})});
+    if (!autoCheck.checked) autoPrompt = false;
+  } catch (error) {
+    autoCheck.checked = !autoCheck.checked;
+    updateStatus.textContent = error.message;
+  } finally { autoCheck.disabled = false; }
+});
+
+let updaterStarted = false;
+async function startupUpdateCheck() {
+  if (updaterStarted || !localMaster) return;
+  updaterStarted = true;
+  try {
+    if (window.pywebview?.api?.update_support) {
+      const support = await window.pywebview.api.update_support();
+      nativeInstall = support.automatic_install;
+      if (support.result === "success") document.querySelector("#update-last-result").textContent = "Update installed successfully.";
+      else if (support.result === "failed") document.querySelector("#update-last-result").textContent = "The last update did not finish. You can try again.";
+    }
+    const preferences = await requestJson("/api/update/preferences", {headers:updateHeaders});
+    autoCheck.checked = preferences.automatic;
+    if (autoCheck.checked) await checkApplicationUpdate(true);
+  } catch { /* Startup and offline use must never depend on the update service. */ }
+}
+window.addEventListener("pywebviewready", () => {
+  if (updaterStarted && window.pywebview?.api?.update_support) {
+    window.pywebview.api.update_support().then(support => {
+      nativeInstall = support.automatic_install;
+      if (support.result === "success") document.querySelector("#update-last-result").textContent = "Update installed successfully.";
+      else if (support.result === "failed") document.querySelector("#update-last-result").textContent = "The last update did not finish. You can try again.";
+      installUpdate.hidden = !canInstallUpdate(pendingRelease);
+      if (updateDialog.open && !updateBusy && canInstallUpdate(pendingRelease)) {
+        updateApprove.textContent = "Update now";
+        updateDialogStatus.textContent = "RPCS will download and verify the installer, then restart to apply the update.";
+      }
+    });
+  } else startupUpdateCheck();
+});
+document.addEventListener("focusout", () => setTimeout(maybeShowUpdate, 0));
+setTimeout(startupUpdateCheck, 1200);
 function openLeaderNoteDialog(target, location = "Whole song") {
   const songId = target === preview ? activeSongId : target.dataset.songId;
   if (!songId) return;

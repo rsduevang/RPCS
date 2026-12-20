@@ -34,7 +34,11 @@ The desktop user data is separate from the installed program.
 
 The source server uses `data/songs/` by default. Override the defaults using `RPCS_HOST`, `RPCS_PORT` and `RPCS_DATA_DIR`. The desktop launcher copies a legacy source data folder only when its destination is empty. Source data is ignored by Git.
 
-Open **Settings → Application updates** when online to check GitHub for a release. On desktop, open the installer link. A source installation can download the archive for manual or USB transfer. Releases are public. The optional GitHub token is available if repository access is restricted.
+RPCS checks for public releases in the background when starting on the master computer. You can turn this off under **Settings → Application updates → Check for updates at startup** and check manually whenever you are online. A new release is offered in preparation workspaces, after leaving Live or Rehearsal.
+
+Approve **Update now** to download the installer and verify its SHA-256 digest. The installed desktop app then closes and starts the platform installation process. Windows may show an administrator prompt. On macOS, automatic replacement requires write access to the installed RPCS app's parent directory; a previous app bundle is retained as a rollback copy. Linux uses the system package installer through its graphical administrator prompt when available. The program opens again after the update attempt. Downloads can be cancelled before installation starts.
+
+If automatic installation is unavailable, use **Open installer download**. Source and Raspberry Pi master installations can download the archive for manual or USB transfer after stopping RPCS. Back up the data before applying a source update. The optional GitHub token is available if repository access is restricted. An unavailable internet connection does not prevent normal RPCS startup or performance.
 
 ## Connect the band
 

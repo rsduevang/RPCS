@@ -58,6 +58,7 @@
           </div>
           <div class="topbar-actions">
             <span id="app-version" class="version-badge">v0.1.0-dev</span>
+            <button id="update-available-indicator" class="button button-quiet" type="button" hidden>Update available</button>
             <button id="open-changelog" class="button button-quiet" type="button" data-i18n="What's new">What's new</button>
           </div>
         </header>
@@ -349,11 +350,13 @@
             </section>
       <section class="update-section" id="updates" hidden aria-labelledby="update-heading">
         <h3 id="update-heading">Application updates</h3>
-        <p>Check GitHub for the latest public RPCS release and open the installer for this computer.</p>
+        <p>Check GitHub for the latest public RPCS release. Updates are installed after your approval.</p>
+        <label id="auto-update-setting" class="settings-checkbox"><input id="auto-update-check" type="checkbox" checked> Check for updates at startup</label>
         <div class="update-actions">
           <a class="button button-quiet" id="open-releases" href="https://github.com/rsduevang/RPCS/releases/latest" target="_blank" rel="noopener noreferrer">Open GitHub releases</a>
           <button id="check-updates" class="button button-primary" type="button">Check for updates</button>
           <a class="button button-primary" id="open-update-installer" target="_blank" rel="noopener noreferrer" hidden>Open installer download</a>
+          <button id="install-update" class="button button-primary" type="button" hidden>Install update</button>
           <button id="download-update" class="button button-primary" type="button" hidden>Download source archive</button>
         </div>
         <details id="private-update-check" hidden>
@@ -361,7 +364,8 @@
           <p>Use a GitHub token with Contents read access to RPCS. The token is used on this computer and is not saved.</p>
           <label class="settings-field">GitHub access token <input id="update-token" type="password" maxlength="300" autocomplete="off"></label>
         </details>
-        <p id="update-status" role="status">Updates are not checked automatically.</p>
+        <p id="update-status" role="status"></p>
+        <p id="update-last-result" role="status"></p>
       <section id="transfer" class="update-section" aria-labelledby="transfer-heading">
         <h3 id="transfer-heading" data-i18n="Backup and USB transfer">Backup and USB transfer</h3>
         <div class="settings-group">
@@ -634,6 +638,18 @@
       <article id="slave-chart-preview" class="chart-preview slave-chart-preview" aria-live="polite"></article>
     </dialog>
 
+    <dialog id="update-dialog" class="app-dialog update-dialog" aria-labelledby="update-dialog-title">
+      <header class="dialog-header"><h2 id="update-dialog-title">Application update available</h2><button id="update-later" class="button button-quiet" type="button">Later</button></header>
+      <p id="update-dialog-version" data-i18n-protected></p>
+      <h3>Release notes</h3>
+      <pre id="update-release-notes" data-i18n-protected></pre>
+      <progress id="update-progress" max="100" value="0" hidden></progress>
+      <p id="update-dialog-status" role="status"></p>
+      <div class="dialog-actions">
+        <button id="update-cancel" class="button button-quiet" type="button" hidden>Cancel download</button>
+        <button id="update-approve" class="button button-primary" type="button">Update now</button>
+      </div>
+    </dialog>
     <dialog id="changelog-dialog" class="app-dialog changelog-dialog" aria-labelledby="changelog-title">
       <header class="dialog-header">
         <div>

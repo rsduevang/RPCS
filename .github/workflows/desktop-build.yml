@@ -33,6 +33,8 @@ jobs:
           test "$tag" = "v$(cat VERSION)"
           awk -v v="[${tag#v}]" '$1=="##" {if (copy) exit; copy=($2==v); next} copy' CHANGELOG.md > release.md
           test -s release.md
+          printf '\n## Versionshistorik (Dansk)\n' >> release.md
+          awk -v v="[${tag#v}]" '$1=="##" {if (copy) exit; copy=($2==v); next} copy' CHANGELOG.da.md >> release.md
           if gh release view "$tag" --json isDraft > existing.json; then
             jq -e '.isDraft' existing.json
           else
@@ -65,6 +67,9 @@ jobs:
 
       - name: Install desktop dependencies
         run: python -m pip install -r requirements-desktop.txt
+
+      - name: Verify release and update behavior on this platform
+        run: python -m unittest discover -s tests
 
       - name: Generate native application icons
         run: python scripts/generate_app_icons.py

@@ -192,6 +192,11 @@ def main() -> None:
             return save_transfer_archive(window, archive, rpcs.validate_song)
 
         window.expose(save_archive)
+        from native_update import NativeUpdater
+        updater = NativeUpdater(data_dir, window, rpcs.latest_github_release, rpcs.github_update_context)
+        window.expose(updater.update_support, updater.update_progress, updater.cancel_update,
+                      updater.prepare_update, updater.launch_update)
+        window.events.closed += updater.cancel_update
         remember_window(window, state_path, initial)
         webview.start(debug=False)
     except Exception:

@@ -2,6 +2,13 @@
 
 Her er de vigtigste ændringer i RPCS. Udgivelserne findes også på GitHub. Versionshistorikken kan læses lokalt på bandets netværk uden internet.
 
+## [0.6.1] - 2026-12-20
+
+### Nyt
+- Valgfri automatisk søgning efter nye offentlige udgivelser ved opstart, med godkendelse i forberedelsesvisninger og en gemt indstilling under Programopdateringer.
+- Godkendelse, status for hentning, annullering og kontrol med SHA-256 før installation via Windows, macOS eller Linux. Manuel hentning er fortsat tilgængelig, hvor automatisk installation ikke understøttes.
+- Engelske og danske versionsnoter i opdateringsdialogen for tosprogede udgivelser.
+
 ## [0.6.0] - 2026-12-20
 
 ### Nyt

@@ -772,17 +772,50 @@ def latest_github_release(token="") -> dict[str, object]:
     current_parts += [0] * (3 - len(current_parts))
     latest_parts += [0] * (3 - len(latest_parts))
     current_is_dev = "dev" in app_version().lower()
-    latest_is_dev = "dev" in tag.lower()
-    available = latest_parts > current_parts or (latest_parts == current_parts and current_is_dev and not latest_is_dev)
+    stable = bool(re.fullmatch(r"v?\d+(?:\.\d+){0,2}", tag)) and not release.get("draft") and not release.get("prerelease")
+    available = stable and (latest_parts > current_parts or (latest_parts == current_parts and current_is_dev))
+    installer_url = installer_for_platform(release, tag) if os.environ.get("RPCS_DESKTOP") == "1" or getattr(sys, "frozen", False) else ""
+    assets = release.get("assets")
+    asset = next((entry for entry in (assets if isinstance(assets, list) else []) if isinstance(entry, dict) and
+                  installer_url and entry.get("browser_download_url") == installer_url), {})
+    digest = asset.get("digest")
+    size = asset.get("size")
+    verified = isinstance(digest, str) and bool(re.fullmatch(r"sha256:[a-f0-9]{64}", digest)) and type(size) is int and 0 < size <= 1024**3
+    notes, _, danish_notes = str(release.get("body") or "").partition("\n## Versionshistorik (Dansk)\n")
     return {
         "current_version": app_version(),
         "latest_version": tag,
         "update_available": available,
         "release_url": f"{RELEASES_URL}/tag/{tag}",
-        "installer_url": installer_for_platform(release, tag) if os.environ.get("RPCS_DESKTOP") == "1" or getattr(sys, "frozen", False) else "",
+        "installer_url": installer_url,
+        "installer_digest": digest if verified else "",
+        "installer_size": size if verified else 0,
         "archive_url": archive,
         "release_name": str(release.get("name") or tag)[:160],
+        "release_notes": notes[:16000],
+        "release_notes_da": danish_notes[:16000],
     }
+
+
+def update_preferences():
+    try:
+        value = json.loads((DATA_DIR / "update-preferences.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        value = {}
+    return {"automatic": not isinstance(value, dict) or value.get("automatic") is not False}
+
+
+def save_update_preferences(automatic):
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    temp = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=DATA_DIR, delete=False) as file:
+            temp = file.name
+            json.dump({"automatic": automatic}, file)
+        os.replace(temp, DATA_DIR / "update-preferences.json")
+    finally:
+        if temp and os.path.exists(temp):
+            os.unlink(temp)
 
 
 def changelog(language="en") -> dict[str, object]:
@@ -1256,6 +1289,10 @@ class RPCSHandler(BaseHTTPRequestHandler):
         if path == "/api/update/check":
             self.check_for_updates()
             return
+        if path == "/api/update/preferences":
+            if self.local_update_request():
+                self.send_json(200, update_preferences())
+            return
         if path in ("/api/live", "/api/setlists"):
             query = parse_qs(request.query)
             screen_id = query.get("screen_id", [""])[0]
@@ -1377,6 +1414,21 @@ class RPCSHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         request = urlsplit(self.path)
+        if request.path == "/api/update/preferences":
+            if not self.local_update_request():
+                return
+            try:
+                automatic = self.read_json().get("automatic")
+                if type(automatic) is not bool:
+                    raise SongError("Invalid update preference.")
+                with UPDATE_LOCK:
+                    save_update_preferences(automatic)
+                self.send_json(200, update_preferences())
+            except SongError as exc:
+                self.send_json(400, {"error": str(exc)})
+            except OSError:
+                self.send_json(500, {"error": "Could not save update preference."})
+            return
         if request.path == "/api/update/check":
             if not self.local_update_request():
                 return

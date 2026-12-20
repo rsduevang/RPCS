@@ -2,6 +2,13 @@
 
 All notable changes to RPCS - Rehearsal, Performance & Chord System are recorded here. Published versions are also tagged and documented with GitHub Releases. This file is served locally so it remains available on the band's Wi-Fi without internet access.
 
+## [0.6.1] - 2026-12-20
+
+### Added
+- Optional automatic startup checks for newer public releases, with an update prompt in preparation workspaces and a persistent toggle under Application updates.
+- Native update approval, download progress, cancellation and SHA-256 verification before handing the installer to Windows, macOS or Linux. Manual downloads remain available when automatic installation is unsupported.
+- Release notes in English and Danish in the update dialog for bilingual releases.
+
 ## [0.6.0] - 2026-12-20
 
 ### Added
