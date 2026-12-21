@@ -4,7 +4,7 @@ Her er de vigtigste ændringer i RPCS. Udgivelserne findes også på GitHub. Ver
 
 ## [0.7.0] - 2026-12-21
 
-### Tilføjet
+### Nyt
 - Importér Moises-akkordark i PDF-format direkte fra menuen Importér fil. RPCS bevarer sangtekst, akkorder, afsnitsoverskrifter og toneart i en redigerbar ChordPro-kladde og markerer usikre akkordplaceringer.
 - Importér MusicXML-akkordark med den registrerede toneart, BPM, taktart og akkordtakter. Begge filformater fungerer offline og kan gennemgås samlet, før sangene gemmes.
 
