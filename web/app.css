@@ -416,7 +416,15 @@ body.master-mode-live .transport-actions .button { min-width: 92px; min-height: 
 body.master-mode-live .live-focus-chart { height: calc(100vh - 190px); min-height: 300px; }
 body.master-mode-live .live-focus-chart .chart-line { font-size: clamp(18px, 2.1vw, 24px); }
 body.master-mode-live .live-focus-chart .chart-chord { font-size: 14px; }
-body.master-mode-rehearsal .rehearsal-view { grid-template-columns: minmax(340px, .82fr) minmax(380px, 1.18fr); align-items: start; }
+body.master-mode-rehearsal .rehearsal-view { grid-template-columns: minmax(340px, 30%) minmax(0, 1fr); align-items: start; }
+.rehearsal-master, .rehearsal-chart-panel { min-width: 0; }
+.rehearsal-performance { display: grid; gap: 12px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.rehearsal-performance .rehearsal-master-header { align-items: center; }
+.rehearsal-performance .rehearsal-master-header > div { min-width: 0; overflow-wrap: anywhere; }
+.rehearsal-performance .scroll-actions { margin-left: 0; }
+.rehearsal-performance .stage-controls { position: static; padding: 0; }
+.rehearsal-performance .beatbuddy-controls { margin-bottom: 0; }
+.rehearsal-performance .beatbuddy-controls output { flex-basis: 100%; overflow-wrap: anywhere; }
 body.master-mode-rehearsal .rehearsal-master-chart { min-height: calc(100vh - 240px); max-height: none; }
 .live-set-context { margin: 4px 0 0; color: var(--quiet); font-size: 11px; }
 .live-join-box { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; margin: 0 0 12px; }
@@ -513,6 +521,12 @@ body.master-mode-live .topbar h2 { font-size: 20px; letter-spacing: 0; text-tran
 body.master-mode-live .live-focus { margin: 0; padding: 0; min-width: 0; }
 body.master-mode-live .live-focus-heading { gap: 12px; padding: 0; align-items: center; flex-wrap: wrap; }
 .live-focus-heading > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+.live-queue .live-focus-heading { display: grid; gap: 10px; margin-bottom: 4px; }
+.live-queue .transport-actions { width: 100%; }
+.live-queue .transport-actions .button { flex: 1; }
+.live-queue .scroll-actions { margin-left: 0; }
+.live-queue .stage-controls { position: static; }
+.live-queue .beatbuddy-controls output { flex-basis: 100%; overflow-wrap: anywhere; }
 .live-tools { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
 .live-tools summary { width: fit-content; min-height: 36px; padding: 8px 0; cursor: pointer; }
 .request-picker .letter-index, .request-picker .sort-control { display: none; }
@@ -699,8 +713,18 @@ body.master-mode-live #live-view:not([hidden]) { padding-top: 0; }
 #update-release-notes { max-height: 35vh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.5 "Segoe UI", sans-serif; color: var(--muted); }
 #update-progress { width: 100%; accent-color: var(--blue); }
 #update-dialog-status { font-size: 13px; color: var(--muted); }
-body.master-mode-live .live-focus-chart { height: calc(100dvh - 270px); min-height: 280px; overflow-y: auto; }
-body.master-mode-rehearsal .rehearsal-master-chart { height: 60dvh; min-height: 260px; overflow-y: auto; }
+body.master-mode-live .live-focus-chart { height: calc(100dvh - 127px); min-height: 280px; overflow-y: auto; }
+@media (min-width: 741px) {
+  .live-queue { max-height: calc(100dvh - 48px); overflow-y: auto; scrollbar-gutter: stable; }
+  #live-queue-list { max-height: min(31dvh, 360px); }
+}
+body.master-mode-rehearsal .rehearsal-master-chart { height: calc(100dvh - 310px); min-height: 260px; overflow-y: auto; }
+@media (min-width: 1051px) {
+  .rehearsal-master { max-height: calc(100dvh - 185px); overflow-y: auto; scrollbar-gutter: stable; }
+}
+@media (max-width: 1050px) {
+  body.master-mode-rehearsal .rehearsal-master-chart { height: 60dvh; }
+}
 #defaults .settings-checkbox input { width: 18px; height: 18px; accent-color: var(--blue); }
 @media (max-width: 740px) {
   body.master-mode-live .live-focus-chart { height: 52dvh; }

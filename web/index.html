@@ -133,6 +133,13 @@
         </section>
         <section id="live-view" class="master-view" aria-label="Live concert controls">
           <section class="live-queue" aria-label="Live set controls">
+            <div class="live-focus-heading">
+              <div><p class="eyebrow">Now playing</p><h3 id="live-focus-title">Waiting for a song</h3><p id="live-focus-meta"></p><p id="live-set-context" class="live-set-context"></p></div>
+              <div class="transport-actions">
+                <button id="previous-song" class="button button-quiet" type="button">↑ Previous</button>
+                <button id="next-song" class="button button-primary" type="button">Next ↓</button>
+              </div>
+            </div>
             <label class="live-setlist-control">Active set
               <select id="active-setlist"></select>
             </label>
@@ -147,24 +154,18 @@
             <button id="add-open-song" class="button button-quiet live-request" type="button" disabled>＋ Add request</button>
             <p id="live-request-status" class="live-request-status" role="status"></p>
             <span id="live-status" class="live-status" role="status">No active set</span>
-            <button id="exit-live" class="live-exit-shortcut" type="button"><kbd>Esc</kbd> <span>Exit Live</span></button>
-            <div class="live-session-info"></div>
-          </section>
-          <section class="live-focus" aria-label="Current live song">
-            <div class="live-focus-heading">
-              <div><p class="eyebrow">Now playing</p><h3 id="live-focus-title">Waiting for a song</h3><p id="live-focus-meta"></p><p id="live-set-context" class="live-set-context"></p></div>
-              <div class="transport-actions">
-                <button id="previous-song" class="button button-quiet" type="button">↑ Previous</button>
-                <button id="next-song" class="button button-primary" type="button">Next ↓</button>
-              </div>
-            </div>
-            <div data-autoscroll="live"></div>
+            <div data-scroll-actions="live"></div>
             <div data-beatbuddy="live" class="beatbuddy-controls" hidden></div>
             <details class="live-tools">
               <summary>Performance tools</summary>
               <div class="transpose-controls" data-transpose-panel="live"><button class="button button-quiet" data-transpose-direction="down" type="button" aria-label="Transpose down one semitone" disabled>−</button><output data-transpose-label>No song selected</output><button class="button button-quiet" data-transpose-direction="up" type="button" aria-label="Transpose up one semitone" disabled>+</button><button class="button button-quiet" data-transpose-direction="reset" type="button" disabled>Reset</button><span class="transpose-status" data-transpose-status role="status"></span></div>
               <div class="stage-controls" data-stage="live"></div>
             </details>
+            <button id="exit-live" class="live-exit-shortcut" type="button"><kbd>Esc</kbd> <span>Exit Live</span></button>
+            <div class="live-session-info"></div>
+          </section>
+          <section class="live-focus" aria-label="Current live song">
+            <div data-autoscroll="live"></div>
             <article id="live-focus-chart" class="chart-preview live-focus-chart"><div class="empty-preview">Select a song from the set list.</div></article>
           </section>
         </section>
@@ -189,6 +190,22 @@
             <label>Add current song to set list<select id="rehearsal-target-setlist"></select></label>
             <button id="rehearsal-add-to-setlist" class="button button-quiet" type="button">Add to set list</button>
           </div>
+          <section class="rehearsal-performance" aria-labelledby="rehearsal-performance-heading">
+            <div class="rehearsal-master-header">
+              <div><h3 id="rehearsal-performance-heading">Performance tools</h3><span id="rehearsal-chart-title" class="rehearsal-chart-title"></span></div>
+              <button id="edit-rehearsal-song" class="button button-quiet" type="button">Edit chart in Songs</button>
+            </div>
+            <div data-scroll-actions="rehearsal"></div>
+            <div class="transpose-controls" data-transpose-panel="rehearsal">
+              <button class="button button-quiet" data-transpose-direction="down" type="button" aria-label="Transpose down one semitone" disabled>−</button>
+              <output data-transpose-label>No song selected</output>
+              <button class="button button-quiet" data-transpose-direction="up" type="button" aria-label="Transpose up one semitone" disabled>+</button>
+              <button class="button button-quiet" data-transpose-direction="reset" type="button" disabled>Reset</button>
+              <span class="transpose-status" data-transpose-status role="status"></span>
+            </div>
+            <div class="stage-controls" data-stage="rehearsal"></div>
+            <div data-beatbuddy="rehearsal" class="beatbuddy-controls" hidden></div>
+          </section>
           <div class="rehearsal-roster-wrap">
             <p id="rehearsal-roster" class="rehearsal-roster">No musicians connected.</p>
           </div>
@@ -213,10 +230,7 @@
           </details>
           </section>
           <section class="rehearsal-chart-panel">
-            <div class="rehearsal-master-header"><div><p class="eyebrow">Play through together</p><h3>Current rehearsal song</h3><span id="rehearsal-chart-title" class="rehearsal-chart-title"></span></div><div class="transpose-controls" data-transpose-panel="rehearsal"><button class="button button-quiet" data-transpose-direction="down" type="button" aria-label="Transpose down one semitone" disabled>−</button><output data-transpose-label>No song selected</output><button class="button button-quiet" data-transpose-direction="up" type="button" aria-label="Transpose up one semitone" disabled>+</button><button class="button button-quiet" data-transpose-direction="reset" type="button" disabled>Reset</button><span class="transpose-status" data-transpose-status role="status"></span></div><button id="edit-rehearsal-song" class="button button-quiet" type="button">Edit chart in Songs</button></div>
-            <div class="stage-controls" data-stage="rehearsal"></div>
             <div data-autoscroll="rehearsal"></div>
-            <div data-beatbuddy="rehearsal" class="beatbuddy-controls" hidden></div>
             <article id="rehearsal-master-chart" class="chart-preview rehearsal-master-chart"><div class="empty-preview">Choose or add a song to the rehearsal.</div></article>
             <div id="rehearsal-note-menu" class="section-tag-menu" role="menu" aria-label="Add a note to this location" hidden>
               <button id="add-note-at-location" type="button" role="menuitem">Add note here</button>

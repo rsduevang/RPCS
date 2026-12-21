@@ -2,6 +2,11 @@
 
 All notable changes to RPCS - Rehearsal, Performance & Chord System are recorded here. Published versions are also tagged and documented with GitHub Releases. This file is served locally so it remains available on the band's Wi-Fi without internet access.
 
+## [0.8.1] - 2026-12-21
+
+### Changed
+- Live and Rehearsal now group song navigation, playback, transposition, footswitch and BeatBuddy controls in the left column. The right column reserves more space for the song, with BPM and elapsed time above the chart.
+
 ## [0.8.0] - 2026-12-21
 
 ### Added

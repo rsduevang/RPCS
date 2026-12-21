@@ -79,7 +79,8 @@ const TimedScroll = (() => {
       controller.pause.onclick = () => togglePause(controller);
       controller.reset.onclick = () => send(controller, "reset");
       actions.append(controller.start, controller.pause, controller.reset);
-      bar.append(actions, controller.status);
+      const actionHost = document.querySelector(`[data-scroll-actions="${mode}"]`) || bar;
+      actionHost.append(actions, controller.status);
     }
     controllers.set(chart, controller);
     updateControls(controller);

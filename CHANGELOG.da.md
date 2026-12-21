@@ -2,6 +2,11 @@
 
 Her er de vigtigste ændringer i RPCS. Udgivelserne findes også på GitHub. Versionshistorikken kan læses lokalt på bandets netværk uden internet.
 
+## [0.8.1] - 2026-12-21
+
+### Ændret
+- Live og Øve samler nu sangnavigation, afspilning, transponering, fodpedal og BeatBuddy-styring i venstre kolonne. Højre kolonne giver mere plads til sangen med BPM og afspillet tid over akkordarket.
+
 ## [0.8.0] - 2026-12-21
 
 ### Nyt
