@@ -28,6 +28,8 @@
 .participant-heading > button { padding: 8px 11px; }
 .song-status { margin: 0 0 12px; color: #9da6b4; font-size: 13px; }
 .member-display-settings { margin: 0 0 12px; color: #b6bfcd; font-size: 12px; }
+#personal-session-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+#personal-session-tools[hidden], #personal-back[hidden] { display: none; }
 .member-display-settings summary { width: fit-content; color: #a9c8f5; cursor: pointer; }
 .member-display-controls { display: flex; flex-wrap: wrap; gap: 12px; padding: 10px 0; }
 .member-display-controls label { display: grid; gap: 5px; color: #9da6b4; font-size: 11px; }

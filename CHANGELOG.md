@@ -2,6 +2,14 @@
 
 All notable changes to RPCS - Rehearsal, Performance & Chord System are recorded here. Published versions are also tagged and documented with GitHub Releases. This file is served locally so it remains available on the band's Wi-Fi without internet access.
 
+## [0.8.0] - 2026-12-21
+
+### Added
+- My profile provides an independent local musician workspace. Join another master from Connect, retain your own private notes, and review session charts and notes before adding them to your library.
+- Share selected songs, arrangements and setlists by file or a time-limited local Wi-Fi link. Choose whether to include your own private notes and review conflicts on the receiving computer.
+- BeatBuddy MIDI controls for wired and Bluetooth LE MIDI interfaces. Set folder/song numbers in Performance cues, choose the MIDI interface in Connect, and control the pedal in Live and Rehearsal. View transmitted commands, actual MIDI feedback when available and retry explicitly. Real-pedal and Yamaha MD-BT01 verification is pending.
+- Count-in now defaults to ascending beats, with a descending option and an adjustable preparation delay in Settings.
+
 ## [0.7.0] - 2026-12-21
 
 ### Added

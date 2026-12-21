@@ -14,7 +14,10 @@ const submitNoteButton = document.querySelector("#submit-note");
 const cancelNoteEditButton = document.querySelector("#cancel-note-edit");
 let liveMode = false;
 const noteEntry = document.querySelector(".note-entry");
-const sessionStorageKey = "rpcs.rehearsalSession";
+const personalMode = location.pathname === "/personal-session";
+const personalHost = new URLSearchParams(location.search).get("host") || "";
+const sessionStorageKey = personalMode ? "rpcs.personalSession." + personalHost : "rpcs.rehearsalSession";
+let localProfile = null;
 let sharedSongId = "";
 let token = "";
 let currentChartText = "";
@@ -34,18 +37,30 @@ let currentMemberId = "";
 let masterPalette = "stage-dark";
 const memberLighting = document.querySelector("#member-lighting");
 const memberChordDisplay = document.querySelector("#member-chord-display");
-const qrPin = new URLSearchParams(location.search).get("pin") || "";
-const timedScroll = TimedScroll.setupRemote(chart, () => `rpcs.member.${currentMemberId}.scroll`);
+let qrPin = new URLSearchParams(location.search).get("pin") || "";
+if (personalMode) {
+  try { qrPin = new URL(personalHost).searchParams.get("pin") || ""; } catch { /* Show the join error. */ }
+  document.querySelector("#personal-back").hidden = false;
+  document.querySelector("#personal-session-tools").hidden = false;
+}
+const timedScroll = TimedScroll.setupRemote(chart, () => `rpcs.member.${localProfile?.id || currentMemberId}.scroll`, personalMode ? () => request("transport") : undefined);
 
 if (/^\d{6}$/.test(qrPin)) joinForm.elements.pin.value = qrPin;
 
 async function loadBandMembers() {
   const previous = joinMember.value;
   try {
-    const response = await fetch("/api/settings", { cache: "no-store" });
-    if (!response.ok) throw new Error("Could not load band members.");
-    const band = await response.json();
-    window.RPCS?.setLanguage(band.language);
+    let band;
+    if (personalMode) {
+      band = await request("settings");
+      localProfile = band.local_profile?.member;
+      if (!localProfile) throw new Error("Set up My profile before joining from your own library.");
+    } else {
+      const response = await fetch("/api/settings", { cache: "no-store" });
+      if (!response.ok) throw new Error("Could not load band members.");
+      band = await response.json();
+      window.RPCS?.setLanguage(band.language);
+    }
     document.querySelector("#rehearsal-band-name").textContent = band.name || window.RPCS?.t("Band rehearsal") || "Band rehearsal";
     bandMembers = Array.isArray(band.members) ? band.members : [];
     joinMember.replaceChildren();
@@ -72,6 +87,11 @@ async function loadBandMembers() {
       joinMember.append(option);
     }
     if (bandMembers.some((member) => member.id === previous)) joinMember.value = previous;
+    else if (localProfile) {
+      const exact = bandMembers.find(member => member.id === localProfile.id);
+      const matching = bandMembers.filter(member => member.name.toLocaleLowerCase() === localProfile.name.toLocaleLowerCase() && member.instrument.toLocaleLowerCase() === localProfile.instrument.toLocaleLowerCase());
+      if (exact || matching.length === 1) joinMember.value = (exact || matching[0]).id;
+    }
     joinMember.disabled = false;
     joinForm.querySelector("button[type=submit]").disabled = false;
     if (!previous) joinMessage.textContent = qrPin
@@ -90,11 +110,11 @@ async function loadBandMembers() {
 }
 
 async function request(action, values = {}) {
-  const response = await fetch("/api/rehearsal", {
+  const response = await fetch(personalMode ? "/api/personal/session" : "/api/rehearsal", {
     method: "POST",
     signal: action === "state" ? AbortSignal.timeout?.(4500) : undefined,
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action, ...values }),
+    headers: { "Content-Type": "application/json", ...(personalMode ? {"X-RPCS-Personal": "1"} : {}) },
+    body: JSON.stringify({ action, ...values, ...(personalMode ? {link: personalHost} : {}) }),
   });
   const data = await response.json();
   if (!response.ok) throw Object.assign(new Error(data.error || "Disconnected"), {status: response.status});
@@ -122,13 +142,14 @@ function showSession(participant) {
 function loadMemberDisplayPreferences(memberId) {
   currentMemberId = memberId;
   let preferences = {};
-  try { preferences = JSON.parse(localStorage.getItem(`rpcs.memberDisplay.${memberId}`) || "{}"); } catch { /* Use defaults if stored settings are unavailable. */ }
+  try { preferences = JSON.parse(localStorage.getItem(`rpcs.memberDisplay.${localProfile?.id || memberId}`) || "{}"); } catch { /* Use defaults if stored settings are unavailable. */ }
   const fontSize = ["16", "18", "20", "24", "28", "32"].includes(String(preferences.fontSize || "")) ? String(preferences.fontSize) : "";
   const lineSpacing = ["0", "4", "8", "10", "14", "18", "24"].includes(String(preferences.lineSpacing ?? "")) ? String(preferences.lineSpacing) : "";
   document.querySelector("#member-font-size").value = fontSize;
   document.querySelector("#member-line-spacing").value = lineSpacing;
   memberLighting.value = ["stage-dark", "bright-room"].includes(preferences.lighting) ? preferences.lighting : "follow";
-  memberChordDisplay.value = ["follow", ...RPCSChartDisplay.valid].includes(preferences.chordDisplay) ? preferences.chordDisplay : "follow";
+  const format = preferences.chordDisplay || localProfile?.display || "follow";
+  memberChordDisplay.value = ["follow", ...RPCSChartDisplay.valid].includes(format) ? format : "follow";
   applyMemberDisplayPreferences(fontSize, lineSpacing);
 }
 
@@ -151,7 +172,7 @@ for (const selector of ["#member-font-size", "#member-line-spacing", "#member-li
       lighting: memberLighting.value,
       chordDisplay: memberChordDisplay.value,
     };
-    try { localStorage.setItem(`rpcs.memberDisplay.${currentMemberId}`, JSON.stringify(preferences)); } catch { /* Current settings remain active until this page is closed. */ }
+    try { localStorage.setItem(`rpcs.memberDisplay.${localProfile?.id || currentMemberId}`, JSON.stringify(preferences)); } catch { /* Current settings remain active until this page is closed. */ }
     applyMemberDisplayPreferences(preferences.fontSize, preferences.lineSpacing);
     if (selector === "#member-chord-display") renderCurrentChart(true);
   });
@@ -424,12 +445,14 @@ async function refreshSession() {
     const data = await request("state", { token, cache: offlineCharts.shouldRefresh(), cache_revision: offlineCharts.revision() });
     if (token !== requestedToken) return;
     offlineCharts.online(data);
+    if (personalMode) localProfile = data.local_profile || localProfile;
     window.RPCS?.setLanguage(data.language);
     masterPalette = data.lighting_palette || "stage-dark";
     liveMode = data.mode !== "rehearsal";
     document.body.classList.toggle("live-join-page", liveMode);
     noteEntry.hidden = liveMode;
     sharedSongId = data.song?.id;
+    document.querySelector("#personal-review-song").disabled = !data.library_song;
     const modeTitle = data.mode[0].toUpperCase() + data.mode.slice(1);
     document.querySelector(".screen-identity").textContent = window.RPCS?.t(modeTitle) || modeTitle;
     showSession(data.participant);
@@ -450,7 +473,7 @@ async function refreshSession() {
     document.querySelector("#song-status").textContent = data.song
       ? `${modeTitle}: ${data.song.title}${data.song.key ? ` · Key ${data.song.key}` : ""}`
       : "Waiting for the master to select a song…";
-    renderNotes(notes.filter((note) => note.participant_id === data.participant.id && note.created_by !== "band-leader"));
+    renderNotes(notes.filter((note) => note.participant_id === data.participant.id && note.created_by !== "band-leader" && !note.local_only));
   } catch (error) {
     timedScroll.offline();
     if (error.status !== 401) {
@@ -477,6 +500,7 @@ joinForm.addEventListener("submit", async (event) => {
   joinMessage.textContent = "Joining…";
   try {
     const data = await request("join", values);
+    if (personalMode) localProfile = data.local_profile || localProfile;
     token = data.token;
     try { localStorage.setItem(sessionStorageKey, token); } catch { /* Session remains in memory. */ }
     showSession(data.participant);
@@ -533,6 +557,26 @@ document.querySelector("#leave-session").addEventListener("click", () => {
   currentNotesKey = "";
   showJoin("You left the rehearsal session.");
 });
+document.querySelector("#personal-review-song").onclick = async () => {
+  const button = document.querySelector("#personal-review-song");
+  const status = document.querySelector("#personal-review-status");
+  button.disabled = true;
+  try {
+    const data = await request("review", {token, song_id: sharedSongId});
+    sessionStorage.setItem("rpcs.personalReview", JSON.stringify(data.archive));
+    await request("leave", {token});
+    localStorage.removeItem(sessionStorageKey);
+    location.href = "/?personal-review=1";
+  } catch (error) { status.textContent = error.message; button.disabled = false; }
+};
+document.querySelector("#personal-back").onclick = async event => {
+  event.preventDefault();
+  if (token) {
+    try { await request("leave", {token}); } catch { /* Return even when the host is offline. */ }
+    localStorage.removeItem(sessionStorageKey);
+  }
+  location.href = "/";
+};
 
 try { token = localStorage.getItem(sessionStorageKey) || ""; } catch { token = ""; }
 loadBandMembers();

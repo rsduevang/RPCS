@@ -64,6 +64,29 @@ MIDI accepts Standard MIDI format 0 and 1 files up to 16 MB. Check estimated cho
 
 For Moises, export a selectable-text chord PDF to include lyrics and section headings, or an uncompressed MusicXML chord chart to include measures and any encoded key, BPM and meter. Both files can be up to 16 MB. Review any placement warnings. A PDF without a recorded tempo leaves the BPM unset, and a MusicXML export without lyrics produces a chord-only chart.
 
+## Personal workspace and sharing
+
+In **Settings → My profile**, select an existing musician or create your own profile. Your computer keeps its own offline library, setlists and rehearsal notes. A home-copy archive restores the original band member identity on another device. The individual profile controls the chord format and defaults to your own notes when adding a cue.
+
+To join another host, enter its local join link in **Connect → Join another RPCS master**. Confirm your matching band profile and PIN. Matching local notes appear alongside the host's authorized chart. Select **Leave and review song and notes for my library** to compare and import the original chart and host notes. Existing arrangements are identified as conflicts, and you can keep your local version. Return to your library when finished.
+
+In **Settings → Application updates → Backup and USB transfer**, select songs or setlists under **Share songs and setlists**. Setlists include their songs automatically. Save a portable RPCS file or create a ten-minute Wi-Fi link. The recipient uses **Review shared songs** (or opens the portable archive) to review and choose changes. Public notes are included. Your own private notes require explicit consent. Anyone with the sharing link can retrieve that selected archive until it expires or is cancelled.
+
+## BeatBuddy MIDI
+
+1. Connect the BeatBuddy MIDI input to a wired MIDI interface, or attach a compatible Bluetooth LE MIDI adapter to the pedal's MIDI in/out connections. For a Yamaha MD-BT01, confirm the MIDI OUT connection supplies the required power and use the correct BeatBuddy MIDI breakout cable for your model.
+2. In **Connect → BeatBuddy MIDI**, select wired/system MIDI or Bluetooth LE MIDI, find the device, choose the pedal model and matching MIDI IN channel, and enable MIDI. Allow Bluetooth access if prompted. For wired feedback, connect the pedal MIDI OUT and choose the corresponding feedback input. The BLE path subscribes to MIDI notifications. Enable relevant feedback messages on the pedal.
+3. Open a song's **Performance cues** and enter its folder/song position, such as `3/4` for folder 3, song 4. Apply to the draft and save. Enable automatic mapping in Connect if desired. Mapped song selection sends bank and program changes only when the chart changes while the pedal is stopped. You can explicitly select a song in Live or Rehearsal.
+4. Use **Start drums**, **Stop drums** (outro), **Fill**, or **Next part**. The status shows a transmitted command and actual confirmation when matching MIDI feedback is received. The test command sends a MIDI active-sensing message without initiating drum playback. The Retry button resends the last command deliberately. On disconnection, reconnect and choose the command to send.
+
+The software uses the original BeatBuddy MIDI command table and the corresponding BeatBuddy 2 controls. Wired and BLE paths have simulated-message tests, and physical BeatBuddy and MD-BT01 verification is pending. Actual device feedback depends on its MIDI OUT settings and the command. The master has no internet dependency during MIDI use. For source installations, use Python 3.12 with `python-rtmidi` and `bleak` installed for wired and Bluetooth MIDI, respectively. Raspberry Pi source installations may require ALSA development packages for RtMidi and BlueZ for BLE, and a wired USB MIDI interface is a fallback if BLE discovery or pairing fails.
+
+MIDI references: [BeatBuddy MIDI controls](https://forum.singularsound.com/uploads/short-url/eNqoutx8xwWlF4Sdl47NUvLnv5.pdf), [Yamaha MD-BT01](https://usa.yamaha.com/musical-instruments/keyboards/products/accessories/md-bt01/).
+
+## Count-in settings
+
+Under **Settings → Default settings**, choose count-up (1, 2, 3, 4) or count-down (4, 3, 2, 1). The optional preparation delay (0–60 seconds) begins when Start is pressed for a song with a count-in. The master and connected musician screens display the preparation time, then the beat count, followed by the normal song timer and scrolling.
+
 The song editor stores standard ChordPro text. Select lyrics and right-click to wrap a section or choose **Apply to all matches**. The searchable **All ChordPro tags** menu contains the official directive catalogue and custom tags. RPCS preserves formatter directives that it does not render itself.
 
 Set the tempo directly in the **Tempo (BPM)** field in Song source and save the song. Use **Performance cues** to set count-in, tempo, tuning, capo, starting member and ending. Transpose the source with the plus/minus controls and save when ready. Live transposition changes the currently displayed chart for the performance.

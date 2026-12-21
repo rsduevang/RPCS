@@ -3,6 +3,7 @@ import sys
 from PyInstaller.utils.hooks import collect_all, collect_data_files
 
 webview_datas, webview_binaries, webview_hiddenimports = collect_all("webview")
+bleak_datas, bleak_binaries, bleak_hiddenimports = collect_all("bleak")
 desktop_datas = [
     ("web", "web"),
     ("examples/the-last-bus-home.pro", "examples"),
@@ -10,11 +11,12 @@ desktop_datas = [
     ("CHANGELOG.md", "."),
     ("CHANGELOG.da.md", "."),
     *webview_datas,
+    *bleak_datas,
     *collect_data_files("certifi"),
     *collect_data_files("pdfminer"),
 ]
-desktop_binaries = list(webview_binaries)
-desktop_hiddenimports = list(webview_hiddenimports) + ["app"]
+desktop_binaries = list(webview_binaries) + list(bleak_binaries)
+desktop_hiddenimports = list(webview_hiddenimports) + list(bleak_hiddenimports) + ["app", "rtmidi"]
 
 if sys.platform.startswith("linux"):
     qt_datas, qt_binaries, qt_hiddenimports = collect_all("PyQt6")
@@ -67,4 +69,5 @@ if sys.platform == "darwin":
         name="RPCS.app",
         bundle_identifier="dk.sulau.rpcs",
         icon="assets/rpcs.icns",
+        info_plist={"NSBluetoothAlwaysUsageDescription": "RPCS connects to your selected Bluetooth MIDI adapter to control BeatBuddy."},
     )

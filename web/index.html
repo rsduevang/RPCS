@@ -14,6 +14,7 @@
     <script src="/static/chart-display.js" defer></script>
     <script src="/static/presence.js" defer></script>
     <script src="/static/app.js" defer></script>
+    <script src="/static/beatbuddy.js" defer></script>
   </head>
   <body>
     <div class="app-shell">
@@ -95,6 +96,13 @@
             <img id="rehearsal-qr" class="rehearsal-qr" alt="QR code for the local rehearsal join page">
           </div>
 
+            <section class="pedal-setup" aria-labelledby="personal-join-heading">
+              <h3 id="personal-join-heading">Join another RPCS master</h3>
+              <p>Follow another musician's session while keeping your own library and notes on this computer.</p>
+              <label class="band-name-field">Host join link<input id="personal-join-link" type="url" placeholder="http://192.168.1.10:8000/rehearsal"></label>
+              <button id="personal-join" class="button button-primary" type="button">Join session</button>
+              <p id="personal-join-status" role="status"></p>
+            </section>
             <h3>Paired screens</h3>
             <p>Match the screen code before assigning a musician. Paired screens reconnect independently of PIN joining.</p>
             <div id="devices"></div>
@@ -107,6 +115,19 @@
                 <option value="ArrowUp,ArrowDown">↑ / ↓</option>
               </select></label>
               <p>Enable the footswitch in Live or Rehearsal. It turns off when you change modes.</p>
+            </section>
+            <section class="pedal-setup" id="beatbuddy-setup" aria-labelledby="beatbuddy-heading">
+              <h3 id="beatbuddy-heading">BeatBuddy MIDI</h3>
+              <p>Connect a wired MIDI interface or Bluetooth MIDI adapter. Select each song's folder and song number under Performance cues.</p>
+              <label class="band-name-field">Connection type<select id="bb-kind"><option value="wired">Wired or system MIDI</option><option value="bluetooth">Bluetooth LE MIDI</option></select></label>
+              <button id="bb-discover" class="button button-quiet" type="button">Find MIDI devices</button>
+              <label class="band-name-field">MIDI output<select id="bb-output"></select></label>
+              <label class="band-name-field" id="bb-input-field">MIDI feedback input<select id="bb-input"><option value="">None</option></select></label>
+              <label class="band-name-field">BeatBuddy model<select id="bb-model"><option value="original">BeatBuddy</option><option value="2">BeatBuddy 2</option></select></label>
+              <label class="band-name-field">MIDI channel<input id="bb-channel" type="number" min="1" max="16" value="1"></label>
+              <label class="settings-checkbox"><input id="bb-auto" type="checkbox"> Select mapped drum song when chart changes</label>
+              <div class="update-actions"><button id="bb-connect" class="button button-primary" type="button">Enable MIDI</button><button id="bb-disconnect" class="button button-quiet" type="button">Disable MIDI</button><button id="bb-test" class="button button-quiet" type="button">Test connection</button></div>
+              <p id="bb-setup-status" role="status">MIDI is disabled.</p>
             </section>
           </div>
         </section>
@@ -138,6 +159,7 @@
               </div>
             </div>
             <div data-autoscroll="live"></div>
+            <div data-beatbuddy="live" class="beatbuddy-controls" hidden></div>
             <details class="live-tools">
               <summary>Performance tools</summary>
               <div class="transpose-controls" data-transpose-panel="live"><button class="button button-quiet" data-transpose-direction="down" type="button" aria-label="Transpose down one semitone" disabled>−</button><output data-transpose-label>No song selected</output><button class="button button-quiet" data-transpose-direction="up" type="button" aria-label="Transpose up one semitone" disabled>+</button><button class="button button-quiet" data-transpose-direction="reset" type="button" disabled>Reset</button><span class="transpose-status" data-transpose-status role="status"></span></div>
@@ -194,6 +216,7 @@
             <div class="rehearsal-master-header"><div><p class="eyebrow">Play through together</p><h3>Current rehearsal song</h3><span id="rehearsal-chart-title" class="rehearsal-chart-title"></span></div><div class="transpose-controls" data-transpose-panel="rehearsal"><button class="button button-quiet" data-transpose-direction="down" type="button" aria-label="Transpose down one semitone" disabled>−</button><output data-transpose-label>No song selected</output><button class="button button-quiet" data-transpose-direction="up" type="button" aria-label="Transpose up one semitone" disabled>+</button><button class="button button-quiet" data-transpose-direction="reset" type="button" disabled>Reset</button><span class="transpose-status" data-transpose-status role="status"></span></div><button id="edit-rehearsal-song" class="button button-quiet" type="button">Edit chart in Songs</button></div>
             <div class="stage-controls" data-stage="rehearsal"></div>
             <div data-autoscroll="rehearsal"></div>
+            <div data-beatbuddy="rehearsal" class="beatbuddy-controls" hidden></div>
             <article id="rehearsal-master-chart" class="chart-preview rehearsal-master-chart"><div class="empty-preview">Choose or add a song to the rehearsal.</div></article>
             <div id="rehearsal-note-menu" class="section-tag-menu" role="menu" aria-label="Add a note to this location" hidden>
               <button id="add-note-at-location" type="button" role="menuitem">Add note here</button>
@@ -310,12 +333,25 @@
         </section>
         <section id="settings-view" class="master-view" hidden>
           <nav class="settings-nav" aria-label="Settings">
+            <button type="button" data-panel="profile">My profile</button>
             <button type="button" data-panel="defaults">Default settings</button>
             <button type="button" data-panel="musicians">Musicians</button>
             <button type="button" data-panel="roles">Roles</button>
             <button type="button" data-panel="updates">Application updates</button>
           </nav>
           <form id="band-settings-form">
+            <section id="profile" hidden>
+              <h3>My profile</h3>
+              <p>Use your own musician identity when practising, hosting or joining a session. Your library stays on this device.</p>
+              <label class="band-name-field">Musician profile<select id="personal-member"></select></label>
+              <label class="band-name-field">Name<input id="personal-name" maxlength="60"></label>
+              <label class="band-name-field">Band name<input id="personal-band" maxlength="100"></label>
+              <label class="band-name-field">Instrument or role<input id="personal-role" maxlength="60"></label>
+              <label class="settings-checkbox"><input type="checkbox" id="personal-vocals"> Sings vocals</label>
+              <label class="band-name-field">Chord display<select id="personal-display"><option value="follow">Follow band default</option><option value="chords">Full chords</option><option value="bass">Root note</option><option value="nashville">Nashville numbers</option><option value="chords-nashville">Full chords + Nashville numbers</option><option value="bass-nashville">Root notes + Nashville numbers</option></select></label>
+              <div class="update-actions"><button id="personal-save" class="button button-primary" type="button">Save my profile</button><button id="personal-clear" class="button button-quiet" type="button">Use band leader workspace</button></div>
+              <p id="personal-profile-status" role="status"></p>
+            </section>
             <section id="defaults">
               <h3>Default settings</h3>
         <label class="band-name-field">Band name<input id="band-name-input" maxlength="100" placeholder="Your band name"></label>
@@ -327,6 +363,8 @@
               <label class="band-name-field">Base scroll speed<input id="base-scroll-speed" type="number" min="0.01" max="5" step="0.01" value="0.2" required></label>
               <p class="settings-display-help">Scroll speed in pixels per second is base speed multiplied by the song's BPM.</p>
               <label class="settings-checkbox"><input id="bpm-pulse-enabled" type="checkbox" checked> Show blinking BPM indicator</label>
+              <label class="band-name-field">Count-in direction<select id="count-direction"><option value="ascending">Count up (1, 2, 3, 4)</option><option value="descending">Count down (4, 3, 2, 1)</option></select></label>
+              <label class="band-name-field">Preparation delay before count-in (seconds)<input id="count-delay" type="number" min="0" max="60" step="1" value="0" required></label>
             </section>
             <section id="musicians" hidden>
         <div class="members-heading">
@@ -386,6 +424,19 @@
         <p>Archives are readable files. Keep any archive with private notes on a trusted device or private storage.</p>
         <button id="transfer-export" class="button button-primary" type="button">Save archive</button>
           <p id="transfer-export-status" role="status"></p>
+        </div>
+        <div class="settings-group" id="personal-sharing">
+          <h4>Share songs and setlists</h4>
+          <p>Choose charts and sets to send. Shared band notes are included. Your own private notes are optional.</p>
+          <label class="settings-field">Songs <select id="personal-share-songs" multiple size="5"></select></label>
+          <label class="settings-field">Setlists <select id="personal-share-sets" multiple size="3"></select></label>
+          <label class="settings-checkbox"><input type="checkbox" id="personal-share-private"> Include my private notes</label>
+          <div class="update-actions"><button id="personal-share-file" class="button button-quiet" type="button">Save shared songs</button><button id="personal-share-link" class="button button-primary" type="button">Create Wi-Fi sharing link</button><button id="personal-share-cancel" class="button button-quiet" type="button" hidden>Cancel sharing</button></div>
+          <label class="settings-field" id="personal-share-link-field" hidden>Sharing link (valid for 10 minutes)<input id="personal-share-url" readonly></label>
+          <p id="personal-share-status" role="status"></p>
+          <h4>Receive shared songs</h4>
+          <label class="settings-field">Sharing link<input id="personal-receive-url" type="url"></label>
+          <button id="personal-receive" class="button button-quiet" type="button">Review shared songs</button>
         </div>
         <div class="settings-group">
           <h4>Review an archive</h4>

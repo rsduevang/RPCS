@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import base64
 import band_transfer
+import beatbuddy
 import connections
 import json
 import os
 import private_remote
+import personal
 from https_trust import create_context as github_update_context
 import re
 import io
@@ -54,6 +56,7 @@ METADATA_PATTERN = re.compile(
     r"^\s*\{\s*(title|t|artist|key)\s*:\s*([^}]*)\}\s*$", re.IGNORECASE
 )
 STATIC_FILES = {
+    "/static/beatbuddy.js": ("beatbuddy.js", "text/javascript; charset=utf-8"),
     "/static/stage.js": ("stage.js", "text/javascript; charset=utf-8"),
     "/static/autoscroll.js": ("autoscroll.js", "text/javascript; charset=utf-8"),
     "/static/stage.css": ("stage.css", "text/css; charset=utf-8"),
@@ -546,14 +549,23 @@ def remaining_count_in(transport, now):
     return 0
 
 
+def remaining_preparation(transport, now):
+    if transport["status"] == "counting":
+        return max(0, transport.get("prepare_until", now) - now)
+    if transport["status"] == "count_paused":
+        return transport.get("prepare_remaining", 0)
+    return 0
+
+
 def set_transport_tempo(transport, bpm, now):
-    remaining = remaining_count_in(transport, now) * transport["bpm"] / bpm
+    prepare = remaining_preparation(transport, now)
+    remaining = prepare + max(0, remaining_count_in(transport, now) - prepare) * transport["bpm"] / bpm
     if transport["status"] == "counting":
         transport["count_until"] = now + remaining
     elif transport["status"] == "count_paused":
         transport["count_remaining"] = remaining
-    phase = (-remaining * bpm / 60) % 1
-    transport.update(bpm=bpm, beat_started=now - phase * 60 / bpm)
+    phase = (-(remaining - prepare) * bpm / 60) % 1
+    transport.update(bpm=bpm, beat_started=now + prepare - phase * 60 / bpm)
 
 
 def sync_transport(state, now=None, *, reading=False):
@@ -596,7 +608,9 @@ def transport_payload(state, now=None):
             "bpm": transport["bpm"], "status": transport["status"],
             "elapsed": elapsed, "beat_phase": ((now - transport["beat_started"]) * transport["bpm"] / 60) % 1,
             "count_remaining": remaining_count_in(transport, now),
+            "prepare_remaining": remaining_preparation(transport, now),
             "count_in": transport["count_in"],
+            "count_direction": state["band"].get("count_direction", "ascending"),
             "reset_id": transport["reset_id"], "base_speed": scroll_speed(state["band"].get("scroll_speed")),
             "pulse": state["band"].get("bpm_pulse") is not False, "revision": state["revision"],
             "clock_id": TRANSPORT_BOOT, "sampled_at": now}
@@ -633,18 +647,20 @@ def transport_action(state, payload, now=None):
             transport["elapsed"] += max(0, now - transport["started"])
         if command == "start" and status == "stopped":
             if transport["elapsed"] == 0 and transport["count_in"]:
-                transport.update(status="counting", count_until=now + transport["count_in"] * 60 / transport["bpm"], beat_started=now)
+                delay = state["band"].get("count_delay", 0)
+                transport.update(status="counting", prepare_until=now + delay, count_until=now + delay + transport["count_in"] * 60 / transport["bpm"], beat_started=now + delay)
             else:
                 transport.update(status="running", started=now)
         elif command == "resume" and status == "count_paused":
             remaining = transport["count_remaining"]
-            phase = (-remaining * transport["bpm"] / 60) % 1
-            transport.update(status="counting", count_until=now + remaining, beat_started=now - phase * 60 / transport["bpm"])
+            prepare = transport.get("prepare_remaining", 0)
+            phase = (-(remaining - prepare) * transport["bpm"] / 60) % 1
+            transport.update(status="counting", count_until=now + remaining, prepare_until=now + prepare, beat_started=now + prepare - phase * 60 / transport["bpm"])
         elif command == "resume" and status == "paused":
             transport.update(status="running", started=now)
         elif command == "pause":
             if status == "counting":
-                transport.update(count_remaining=remaining_count_in(transport, now), status="count_paused")
+                transport.update(count_remaining=remaining_count_in(transport, now), prepare_remaining=remaining_preparation(transport, now), status="count_paused")
             elif status == "running":
                 transport["status"] = "paused"
         elif command == "stop":
@@ -939,6 +955,7 @@ def load_state() -> dict[str, object]:
                 members.append({"id": member_id, "name": name, "instrument": instrument, "sings": bool(member.get("sings", False)), "display": member.get("display") if member.get("display") in DISPLAY_CHOICES else "follow"})
     return {
         "view": value.get("view") or {"mode": "live", "selection": ""},
+        "personal_profile_id": value.get("personal_profile_id") if any(m["id"] == value.get("personal_profile_id") for m in members) else None,
         "jump": value.get("jump") if isinstance(value.get("jump"), dict) else None,
         "transport": value.get("transport") if isinstance(value.get("transport"), dict) else None,
         "devices": value.get("devices") or {},
@@ -967,6 +984,8 @@ def load_state() -> dict[str, object]:
             "musician_display": display_choice(band.get("musician_display")),
             "scroll_speed": scroll_speed(band.get("scroll_speed")),
             "bpm_pulse": band.get("bpm_pulse") is not False,
+            "count_direction": band.get("count_direction") if band.get("count_direction") in ("ascending", "descending") else "ascending",
+            "count_delay": band.get("count_delay") if type(band.get("count_delay")) is int and 0 <= band["count_delay"] <= 60 else 0,
         },
     }
 
@@ -1318,8 +1337,18 @@ class RPCSHandler(BaseHTTPRequestHandler):
     def do_GET(self):
         request = urlsplit(self.path)
         path = request.path
-        if path in ("/", "/index.html", "/api/rehearsal/master", "/api/rehearsal/qr.svg",
+        if path in ("/", "/index.html", "/personal-session", "/api/personal/profile", "/api/rehearsal/master", "/api/rehearsal/qr.svg",
                     "/api/update/check", "/api/demo-song") and not self.local_master():
+            return
+        if path == "/api/personal/profile":
+            self.send_json(200, personal.profile(load_state()))
+            return
+        if path.startswith("/api/personal/share/"):
+            archive = personal.read_share(path.rsplit("/", 1)[-1])
+            if archive is None:
+                self.send_json(404, {"error": "This sharing link has expired or was cancelled."})
+            else:
+                self.send_json(200, {"archive": archive})
             return
         if path == "/api/demo-song":
             try:
@@ -1446,7 +1475,7 @@ class RPCSHandler(BaseHTTPRequestHandler):
         if path == "/screen" or path.startswith("/screen/"):
             self.serve_static(WEB_DIR / "screen.html", "text/html; charset=utf-8")
             return
-        if path in ("/rehearsal", "/rehearsal/"):
+        if path in ("/rehearsal", "/rehearsal/", "/personal-session"):
             self.serve_static(WEB_DIR / "rehearsal.html", "text/html; charset=utf-8")
             return
         if path in STATIC_FILES:
@@ -1465,6 +1494,22 @@ class RPCSHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         request = urlsplit(self.path)
+        if request.path == "/api/beatbuddy":
+            if not self.local_master():
+                return
+            if self.headers.get("X-RPCS-MIDI") != "1":
+                self.send_json(403, {"error": "Open BeatBuddy controls from RPCS."})
+                return
+            self.beatbuddy_action()
+            return
+        if request.path.startswith("/api/personal/"):
+            if not self.local_master():
+                return
+            if self.headers.get("X-RPCS-Personal") != "1":
+                self.send_json(403, {"error": "Open the personal workspace tools in RPCS."})
+                return
+            self.personal_action(request.path)
+            return
         if request.path == "/api/update/preferences":
             if not self.local_update_request():
                 return
@@ -1775,9 +1820,15 @@ class RPCSHandler(BaseHTTPRequestHandler):
                 pulse = payload.get("bpm_pulse", state["band"]["bpm_pulse"])
                 if type(pulse) is not bool:
                     raise SongError("Invalid BPM indicator setting.")
+                count_direction = payload.get("count_direction", state["band"]["count_direction"])
+                if count_direction not in ("ascending", "descending"):
+                    raise SongError("Choose a count-in direction.")
+                count_delay = payload.get("count_delay", state["band"]["count_delay"])
+                if type(count_delay) is not int or not 0 <= count_delay <= 60:
+                    raise SongError("Enter a preparation delay from 0 to 60 seconds.")
                 state["band"] = {"name": name, "language": language, "members": members, "roles": list(roles.values()),
                                  "master_display": master_display, "musician_display": musician_display,
-                                 "scroll_speed": speed, "bpm_pulse": pulse}
+                                 "scroll_speed": speed, "bpm_pulse": pulse, "count_direction": count_direction, "count_delay": count_delay}
                 ids = {m["id"] for m in members}
                 state["devices"] = {key: device for key, device in state["devices"].items() if device.get("member") in ids}
                 session = state["rehearsal"]
@@ -1867,6 +1918,7 @@ class RPCSHandler(BaseHTTPRequestHandler):
                 if action in ("join", "state"):
                     connections.touch(participant["token"], f"{participant['name']} · {participant['instrument']}")
                     current_song = member_chart(state, participant["id"], followed_song(state))
+                    original = read_song(current_song["id"]) if current_song and state["view"]["mode"] in ("live", "rehearsal", "songs") else None
                     self.send_json(200, {
                         "token": participant["token"], "mode": state["view"]["mode"],
                         "participant": {k: participant.get(k) for k in ("id", "name", "instrument", "sings")},
@@ -1875,6 +1927,7 @@ class RPCSHandler(BaseHTTPRequestHandler):
                         "jump": state.get("jump"),
                         "transport": transport_payload(state),
                         "notes": notes_for_member(state, participant["id"], (current_song or {}).get("id")),
+                        **({"library_song": {"id": current_song["id"], "text": original[0], **original[1]}} if original and payload.get("personal") is True else {}),
                         **({"cached_charts": display_chart_cache(state, participant["id"], current_song)}
                            if payload.get("cache") is True or payload.get("cache_revision") != state["revision"] else {}),
                     })
@@ -2203,6 +2256,118 @@ class RPCSHandler(BaseHTTPRequestHandler):
             return
         self.send_json(201, {"id": song_id, "text": text, **metadata})
 
+    def beatbuddy_action(self):
+        try:
+            payload = self.read_json()
+            action = payload.get("action")
+            state = load_state()
+            mode = state["view"]["mode"]
+            current = active_song_id(state) if mode in ("live", "rehearsal") else None
+            song = read_song(current) if isinstance(current, str) else None
+            mapping = beatbuddy.song_mapping(song[0]) if song else None
+            controller = beatbuddy.controller
+            if action == "discover":
+                self.send_json(200, beatbuddy.discover(payload.get("kind")))
+                return
+            if action == "connect":
+                controller.connect(payload, current)
+            elif action == "disconnect":
+                controller.disconnect()
+            elif action == "sync":
+                controller.sync(current, mapping)
+            elif action == "test":
+                controller.send(action)
+            elif action in ("start", "stop", "fill", "transition", "select", "retry"):
+                if mode not in ("live", "rehearsal"):
+                    raise SongError("Open Live or Rehearsal to control BeatBuddy playback.")
+                controller.send(action, mapping, payload.get("part", 127))
+            elif action != "status":
+                raise SongError("Unknown BeatBuddy command.")
+            self.send_json(200, {**controller.status(), "mapping": mapping})
+        except ImportError:
+            self.send_json(503, {"error": "MIDI support is unavailable. Install python-rtmidi and bleak on this master."})
+        except ValueError as exc:
+            self.send_json(400, {"error": str(exc)})
+        except Exception:
+            self.send_json(503, {"error": "MIDI interface unavailable. Check your Bluetooth or wired connection."})
+
+    def personal_action(self, path):
+        try:
+            payload = self.read_json(band_transfer.MAX_BYTES)
+            if path == "/api/personal/profile":
+                with WRITE_LOCK:
+                    state = load_state()
+                    personal.select_profile(state, payload, DISPLAY_CHOICES)
+                    state["revision"] += 1
+                    save_state(state)
+                self.send_json(200, personal.profile(state))
+                return
+            if path == "/api/personal/export":
+                with WRITE_LOCK:
+                    state = load_state()
+                    archive = personal.selected_archive(band_snapshot(state), payload, personal.profile(state)["member"])
+                band_transfer.open_archive(archive, validate_song)
+                if payload.get("share") is True:
+                    token = personal.store_share(archive)
+                    self.send_json(200, {"link": local_join_url(self.headers.get("Host", ""), "/api/personal/share/" + token), "token": token})
+                else:
+                    self.send_json(200, {"archive": archive})
+                return
+            if path == "/api/personal/cancel":
+                personal.cancel_share(str(payload.get("token", "")))
+                self.send_json(200, {"cancelled": True})
+                return
+            if path == "/api/personal/receive":
+                status, result = personal.fetch_lan(payload.get("link"))
+                if status == 200:
+                    archive = band_transfer.open_archive(result.get("archive"), validate_song)
+                    band_transfer.require(archive["kind"] == "changes", "Choose a shared songs archive.")
+                self.send_json(status, result)
+                return
+            if path == "/api/personal/session":
+                action = payload.get("action")
+                link = payload.get("link")
+                if action == "settings":
+                    status, result = personal.fetch_lan(link, "/api/settings")
+                    if status == 200:
+                        result["local_profile"] = personal.profile(load_state())
+                    self.send_json(status, result)
+                    return
+                if action == "transport":
+                    status, result = personal.fetch_lan(link, "/api/transport")
+                    self.send_json(status, result)
+                    return
+                band_transfer.require(action in ("join", "state", "submit", "edit", "delete", "leave", "review"), "Unknown session action.")
+                values = {key: value for key, value in payload.items() if key != "link"}
+                values.update(action="state" if action == "review" else action, personal=True)
+                status, result = personal.fetch_lan(link, "/api/rehearsal", values)
+                if status != 200 or action not in ("join", "state", "review"):
+                    self.send_json(status, result)
+                    return
+                state = load_state()
+                member = personal.profile(state)["member"]
+                remote = result.get("library_song")
+                if action == "review":
+                    band_transfer.require(remote and remote.get("id") == payload.get("song_id"), "The host changed songs. Review the current song again.")
+                    archive = personal.session_archive(remote, result.get("notes", []), band_snapshot(state), member, song_metadata, validate_song)
+                    self.send_json(200, {"archive": archive})
+                    return
+                result["language"] = state["band"]["language"]
+                result["local_profile"] = member
+                if remote and member:
+                    songs = {entry["id"]: read_song(entry["id"])[0] for entry in list_songs()}
+                    match = personal.song_match(remote, songs, song_metadata)
+                    existing = {note["id"] for note in result.get("notes", [])}
+                    result["notes"].extend({**note, "song_id": remote["id"], "local_only": True}
+                                           for note in notes_for_member(state, member["id"], match) if note["id"] not in existing)
+                self.send_json(200, result)
+                return
+            self.send_json(404, {"error": "Not found."})
+        except (ValueError, KeyError, TypeError, RecursionError, UnicodeError) as exc:
+            self.send_json(400, {"error": str(exc) if isinstance(exc, ValueError) else "Invalid personal workspace data."})
+        except OSError:
+            self.send_json(500, {"error": "RPCS could not write the library. Check free space and try again."})
+
     def transfer_action(self, path):
         if self.headers.get("X-RPCS-Transfer") != "1":
             self.send_json(403, {"error": "Open the transfer tools from RPCS Settings."})
@@ -2232,6 +2397,8 @@ class RPCSHandler(BaseHTTPRequestHandler):
             if restore:
                 band_transfer.require(payload.get("confirmed") is True, "Confirm the replacement before restoring.")
                 snapshot = archive["content"]
+                if archive["kind"] == "home":
+                    state["personal_profile_id"] = archive["member_id"]
             else:
                 chosen = payload.get("selected")
                 band_transfer.require(isinstance(chosen, list) and all(isinstance(item, str) for item in chosen))

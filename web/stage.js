@@ -2,10 +2,10 @@
 const Stage = (() => {
   const fields = {
     count_in: "Count-in", tempo: "Tempo (BPM)", tuning: "Tuning",
-    capo: "Capo", starts: "Who starts", ending: "Ending"
+    capo: "Capo", starts: "Who starts", ending: "Ending", beatbuddy: "BeatBuddy folder/song"
   };
   const t = label => window.RPCS?.t(label) || label;
-  const cuePattern = /^\s*\{\s*(?:(tempo|capo|tuning)\s*:\s*|meta\s*:\s*rpcs_(count_in|starts|ending)\s+)([^{}]*)\}\s*$/i;
+  const cuePattern = /^\s*\{\s*(?:(tempo|capo|tuning)\s*:\s*|meta\s*:\s*rpcs_(count_in|starts|ending|beatbuddy)\s+)([^{}]*)\}\s*$/i;
 
   function readCues(text) {
     const values = {};
@@ -68,12 +68,20 @@ const Stage = (() => {
         input.max = "999";
         input.step = "any";
       }
+      if (key === "beatbuddy") {
+        input.placeholder = "1/1";
+        input.pattern = "[0-9]{1,5}/[0-9]{1,3}";
+        input.addEventListener("input", () => {
+          const [folder, song] = input.value.split("/").map(Number);
+          input.setCustomValidity(!input.value || (folder >= 1 && folder <= 16384 && song >= 1 && song <= 128) ? "" : t("Enter BeatBuddy folder 1–16384 and song 1–128."));
+        });
+      }
       label.append(name, input);
       document.querySelector("#cue-fields").append(label);
     }
     document.querySelector("#edit-cues").onclick = () => {
       const cues = readCues(chordproInput.value);
-      for (const input of form.querySelectorAll("input")) input.value = cues[input.name] || "";
+      for (const input of form.querySelectorAll("input")) { input.value = cues[input.name] || ""; input.setCustomValidity(""); }
       dialog.showModal();
     };
     document.querySelector("#cancel-cues").onclick = () => dialog.close();

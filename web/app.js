@@ -109,6 +109,14 @@ let lastRehearsalChartKey = "";
 let lastRehearsalRevision = -1;
 let returnToRehearsalAfterSave = false;
 let bandSettings = { name: "", members: [] };
+let personalProfile = null;
+const personalRequest = (action, values) => requestJson("/api/personal/" + action, {
+  method: "POST", body: JSON.stringify(values), headers: {"X-RPCS-Personal": "1"}
+});
+
+function masterChartDisplay() {
+  return personalProfile?.display && personalProfile.display !== "follow" ? personalProfile.display : bandSettings.master_display || "chords";
+}
 
 function parseMetadata(text) {
   const metadata = { title: "", artist: "", key: "" };
@@ -727,7 +735,7 @@ function showChartNotes(target, songId) {
   for (const note of chartNotes) {
     if (note.song_id !== songId) continue;
     const shared = note.visibility === "public" || note.participant_id === "all";
-    if (!shared && (target !== preview || note.created_by !== "band-leader")) continue;
+    if (!shared && (personalProfile ? note.participant_id !== personalProfile.id : target !== preview || note.created_by !== "band-leader")) continue;
     const item = document.createElement("aside");
     item.className = "chart-leader-note rehearsal-note-text";
     item.dataset.private = String(!shared);
@@ -747,7 +755,7 @@ function showChartNotes(target, songId) {
 function renderPreview(text) {
   Stage.updateSourceTempo(text);
   publishView();
-  const display = RPCSChartDisplay.convert(text, bandSettings.master_display || "chords");
+  const display = RPCSChartDisplay.convert(text, masterChartDisplay());
   const metadata = renderChartInto(preview, display.text, "Add ChordPro text to preview the chart.");
   RPCSChartDisplay.addWarning(preview, display.warning);
   updatePreviewNoteControls();
@@ -765,9 +773,9 @@ function renderPreview(text) {
 
 function renderMasterChart(target, song, emptyMessage, previousKey) {
   const text = song?.text || "";
-  const key = JSON.stringify([song?.id || "", bandSettings.master_display || "chords", text]);
+  const key = JSON.stringify([song?.id || "", masterChartDisplay(), personalProfile?.id, text]);
   if (key !== previousKey) {
-    const display = RPCSChartDisplay.convert(text, bandSettings.master_display || "chords");
+    const display = RPCSChartDisplay.convert(text, masterChartDisplay());
     const render = () => {
       renderChartInto(target, display.text, emptyMessage);
       RPCSChartDisplay.addWarning(target, display.warning);
@@ -1371,6 +1379,7 @@ function renderBandMembers(members) {
 async function loadBandSettings() {
   try {
     bandSettings = await requestJson("/api/settings");
+    personalProfile = (await requestJson("/api/personal/profile")).member;
     bandSettings.name ||= "";
     bandSettings.members ||= [];
     bandSettings.language ||= "en";
@@ -1379,6 +1388,8 @@ async function loadBandSettings() {
     document.querySelector("#musician-chord-display").value = bandSettings.musician_display || "chords";
     document.querySelector("#base-scroll-speed").value = bandSettings.scroll_speed ?? 0.2;
     document.querySelector("#bpm-pulse-enabled").checked = bandSettings.bpm_pulse !== false;
+    document.querySelector("#count-direction").value = bandSettings.count_direction || "ascending";
+    document.querySelector("#count-delay").value = bandSettings.count_delay ?? 0;
     if (chordproInput.value) renderPreview(chordproInput.value);
     window.RPCS?.setLanguage(bandSettings.language);
     bandNameLabel.textContent = bandSettings.name || window.RPCS?.t("Band setup") || "Band setup";
@@ -1387,6 +1398,7 @@ async function loadBandSettings() {
     renderRoles();
     renderBandMembers(bandSettings.members);
     renderLeaderNoteMembers();
+    renderPersonalProfile();
     return bandSettings;
   } catch (error) {
     document.querySelector("#band-settings-status").textContent = error.message;
@@ -1417,7 +1429,7 @@ async function saveBandSettings(event) {
   button.disabled = true;
   try {
     const lighting = defaultLighting.dataset.dirty ? defaultLighting.value : undefined;
-    bandSettings = await requestJson("/api/settings", { method: "POST", body: JSON.stringify({ name: document.querySelector("#band-name-input").value.trim(), language: document.querySelector("#band-language").value, members, roles, lighting, master_display: document.querySelector("#master-chord-display").value, musician_display: document.querySelector("#musician-chord-display").value, scroll_speed: Number(document.querySelector("#base-scroll-speed").value), bpm_pulse: document.querySelector("#bpm-pulse-enabled").checked }) });
+    bandSettings = await requestJson("/api/settings", { method: "POST", body: JSON.stringify({ name: document.querySelector("#band-name-input").value.trim(), language: document.querySelector("#band-language").value, members, roles, lighting, master_display: document.querySelector("#master-chord-display").value, musician_display: document.querySelector("#musician-chord-display").value, scroll_speed: Number(document.querySelector("#base-scroll-speed").value), bpm_pulse: document.querySelector("#bpm-pulse-enabled").checked, count_direction: document.querySelector("#count-direction").value, count_delay: Number(document.querySelector("#count-delay").value) }) });
     if (!bandSettings.roles) throw new Error("Restart the RPCS master to enable Roles, then save again.");
     delete defaultLighting.dataset.dirty;
     refreshLiveState();
@@ -2155,12 +2167,57 @@ function showSettingsPanel(id) {
     button.setAttribute("aria-pressed", String(selected));
     document.getElementById(button.dataset.panel).hidden = !selected;
   }
-  settingsView.querySelector(".settings-actions").hidden = id === "updates";
+  settingsView.querySelector(".settings-actions").hidden = ["updates", "profile"].includes(id);
 }
 for (const button of settingsView.querySelectorAll("[data-panel]")) {
   button.addEventListener("click", () => showSettingsPanel(button.dataset.panel));
 }
 showSettingsPanel("defaults");
+const profileField = name => document.querySelector("#personal-" + name);
+function fillPersonalProfile(member) {
+  profileField("name").value = member?.name || "";
+  profileField("band").value = bandSettings.name || "";
+  profileField("role").value = member?.instrument || "";
+  profileField("vocals").checked = !!member?.sings;
+  profileField("display").value = member?.display || "follow";
+}
+function renderPersonalProfile() {
+  const picker = profileField("member");
+  picker.replaceChildren(new Option(RPCS.t("Create a musician profile"), ""), ...bandSettings.members.map(person => new Option(person.name + " · " + person.instrument, person.id)));
+  picker.value = personalProfile?.id || "";
+  fillPersonalProfile(personalProfile);
+  profileField("profile-status").textContent = personalProfile ? personalProfile.name + " · " + personalProfile.instrument : RPCS.t("Band leader workspace is active.");
+  profileField("clear").disabled = !personalProfile;
+  const label = document.querySelector("#master-band-name");
+  if (personalProfile) label.textContent = [bandSettings.name, personalProfile.name, personalProfile.instrument].filter(Boolean).join(" · ");
+}
+profileField("member").onchange = () => fillPersonalProfile(bandSettings.members.find(person => person.id === profileField("member").value));
+async function savePersonalProfile(action) {
+  const save = profileField("save");
+  save.disabled = true;
+  try {
+    await personalRequest("profile", {action, member_id: profileField("member").value, name: profileField("name").value, band: profileField("band").value, instrument: profileField("role").value, sings: profileField("vocals").checked, display: profileField("display").value});
+    await loadBandSettings();
+    await refreshLiveState();
+    if (chordproInput.value) renderPreview(chordproInput.value);
+  } catch (error) { profileField("profile-status").textContent = RPCS.t(error.message); }
+  finally { save.disabled = false; }
+}
+profileField("save").onclick = () => savePersonalProfile("save");
+profileField("clear").onclick = () => savePersonalProfile("clear");
+profileField("join").onclick = () => {
+  const link = profileField("join-link").value.trim();
+  try {
+    const url = new URL(link);
+    if (url.protocol !== "http:" || url.username || url.password) throw new Error();
+    if (!personalProfile) {
+      profileField("join-status").textContent = RPCS.t("Set up My profile before joining from your own library.");
+      return;
+    }
+    if (saveStatus.dataset.message === "Unsaved changes" && !confirm(RPCS.t("Leave the editor and join another session?"))) return;
+    location.href = "/personal-session?host=" + encodeURIComponent(link);
+  } catch { profileField("join-status").textContent = RPCS.t("Enter a local RPCS link with an IP address and port."); }
+};
 defaultLighting.addEventListener("change", () => { defaultLighting.dataset.dirty = "true"; });
 settingsView.addEventListener("invalid", event => {
   const first = settingsView.querySelector(":invalid:not(form)");
@@ -2215,6 +2272,8 @@ function setupBandTransfer() {
     const selected = members.value;
     members.replaceChildren(new Option(t("Choose a musician"), ""), ...bandSettings.members.map(person => new Option(person.name, person.id)));
     if ([...members.options].some(option => option.value === selected)) members.value = selected;
+    profileField("share-songs").replaceChildren(...songs.map(song => new Option(song.title, song.id)));
+    profileField("share-sets").replaceChildren(...(liveState?.setlists || []).map(set => new Option(set.name, set.id)));
   }
   document.querySelector('[data-panel="updates"]').addEventListener("click", showFields);
   field("kind").addEventListener("change", showFields);
@@ -2285,6 +2344,62 @@ function setupBandTransfer() {
       previewArea.append(empty);
     }
     apply.hidden = !restore && !result.rows.length;
+  }
+  async function reviewArchive(archive) {
+    const result = await send("preview", { archive });
+    review = { archive, result };
+    renderReview(result);
+    return result;
+  }
+  let linkToken = "";
+  async function shareSongs(share) {
+    const shareStatus = profileField("share-status");
+    const includePrivate = profileField("share-private").checked;
+    if (includePrivate && !confirm(t("Include your private notes in the material you share?"))) return;
+    const chosen = name => [...profileField(name).selectedOptions].map(option => option.value);
+    try {
+      const result = await personalRequest("export", { song_ids: chosen("share-songs"), setlist_ids: chosen("share-sets"), include_private: includePrivate, share });
+      if (share) {
+        if (linkToken) await personalRequest("cancel", {token: linkToken});
+        linkToken = result.token;
+        profileField("share-url").value = result.link;
+        profileField("share-link-field").hidden = false;
+        profileField("share-cancel").hidden = false;
+        shareStatus.textContent = t("Copy this link to the recipient on the same Wi-Fi.");
+      } else shareStatus.textContent = await downloadArchive(result.archive);
+    } catch (error) { shareStatus.textContent = t(error.message); }
+  }
+  profileField("share-file").onclick = () => shareSongs(false);
+  profileField("share-link").onclick = () => shareSongs(true);
+  profileField("share-cancel").onclick = async () => {
+    try {
+      await personalRequest("cancel", {token: linkToken});
+      linkToken = "";
+      profileField("share-url").value = "";
+      profileField("share-link-field").hidden = true;
+      profileField("share-cancel").hidden = true;
+      profileField("share-status").textContent = t("Sharing cancelled.");
+    } catch (error) { profileField("share-status").textContent = t(error.message); }
+  };
+  profileField("receive").onclick = async () => {
+    try {
+      const result = await personalRequest("receive", {link: profileField("receive-url").value});
+      await reviewArchive(result.archive);
+      previewArea.scrollIntoView({block: "nearest"});
+    } catch (error) { status.textContent = t(error.message); }
+  };
+  if (new URLSearchParams(location.search).has("personal-review")) {
+    setTimeout(async () => {
+      try {
+        const archive = JSON.parse(sessionStorage.getItem("rpcs.personalReview") || "null");
+        if (!archive) return;
+        setMasterMode("settings");
+        showSettingsPanel("updates");
+        await reviewArchive(archive);
+        sessionStorage.removeItem("rpcs.personalReview");
+        history.replaceState(null, "", "/");
+      } catch (error) { status.textContent = t(error.message); }
+    }, 1000);
   }
   file.addEventListener("change", async () => {
     const selectedFile = file.files[0];
@@ -2588,6 +2703,7 @@ function openLeaderNoteDialog(target, location = "Whole song") {
   if (!songId) return;
   leaderNoteDialog.dataset.songId = songId;
   document.querySelector("#leader-note-form").reset();
+  if (personalProfile) leaderNoteMember.value = personalProfile.id;
   document.querySelector("#leader-note-status").textContent = "";
   const options = Array.from(target.querySelectorAll("[data-note-location]"), node => new Option(node.dataset.noteLocation, node.dataset.noteLocation));
   document.querySelector("#chart-locations").replaceChildren(new Option("Whole song", "Whole song"), ...options);

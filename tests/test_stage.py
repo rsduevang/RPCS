@@ -164,6 +164,9 @@ class StageTest(unittest.TestCase):
         first = app.transport_payload(state, 10)
         self.assertEqual(first["status"], "counting")
         self.assertEqual(first["count_remaining"], 2)
+        self.assertEqual(first["count_direction"], "ascending")
+        state["band"]["count_direction"] = "descending"
+        self.assertEqual(app.transport_payload(state, 10)["count_direction"], "descending")
         self.assertEqual(first["elapsed"], 0)
         self.assertEqual(app.transport_payload(state, 11)["count_remaining"], 1)
         app.transport_action(state, {**command, "command": "pause"}, 11)
@@ -180,3 +183,19 @@ class StageTest(unittest.TestCase):
         self.assertEqual(app.transport_payload(state, 23)["count_remaining"], 2)
         self.assertEqual(app.song_count_in("{meta: rpcs_count_in Four beats}"), 4)
         self.assertEqual(app.song_count_in("{meta: rpcs_count_in 0}"), 0)
+
+    @patch.object(app, "read_song", return_value=("{title: Test}\n{tempo: 120}\n{meta: rpcs_count_in 4}\n[G]Hello\n", {}))
+    def test_preparation_delay_and_pause(self, _read):
+        state = self.state
+        state.update(band={"scroll_speed": 0.2, "count_delay": 5}, revision=1)
+        command = {"mode": "live", "song_id": "a"}
+        app.transport_action(state, {**command, "command": "start"}, 10)
+        first = app.transport_payload(state, 10)
+        self.assertEqual((first["prepare_remaining"], first["count_remaining"]), (5, 7))
+        app.transport_action(state, {**command, "command": "pause"}, 12)
+        paused = app.transport_payload(state, 20)
+        self.assertEqual((paused["prepare_remaining"], paused["count_remaining"]), (3, 5))
+        app.transport_action(state, {**command, "command": "resume"}, 20)
+        count = app.transport_payload(state, 23)
+        self.assertEqual((count["prepare_remaining"], count["count_remaining"]), (0, 2))
+        self.assertEqual(app.transport_payload(state, 25.5)["elapsed"], .5)

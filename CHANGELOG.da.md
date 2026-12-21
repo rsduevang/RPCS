@@ -2,6 +2,14 @@
 
 Her er de vigtigste ændringer i RPCS. Udgivelserne findes også på GitHub. Versionshistorikken kan læses lokalt på bandets netværk uden internet.
 
+## [0.8.0] - 2026-12-21
+
+### Nyt
+- Min profil giver musikeren sit eget lokale arbejdsområde. Deltag hos en anden vært fra Forbind, behold dine private noter, og gennemgå sessionens akkordark og noter, før du tilføjer dem til dit bibliotek.
+- Del valgte sange, arrangementer og sætlister via fil eller et tidsbegrænset lokalt Wi-Fi-link. Vælg, om dine egne private noter skal medfølge, og gennemgå konflikter på modtagerens computer.
+- BeatBuddy MIDI-styring via kabel og Bluetooth LE MIDI. Vælg mappe og sangnummer under Spilleanvisninger, vælg MIDI-interface under Forbind, og styr pedalen i Live og Øve. Se sendte kommandoer og faktisk MIDI-feedback, når den er tilgængelig, og send en kommando igen efter behov. Afprøvning på den fysiske pedal og Yamaha MD-BT01 afventer.
+- Indtællingen tæller nu som standard op. Nedtælling og en justérbar forberedelsestid kan vælges i Indstillinger.
+
 ## [0.7.0] - 2026-12-21
 
 ### Nyt

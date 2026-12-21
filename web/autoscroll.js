@@ -173,6 +173,16 @@ const TimedScroll = (() => {
     else if (["paused", "count_paused"].includes(controller?.state?.status)) send(controller, "resume");
   }
 
+  function countInCue(state, since) {
+    const remaining = state.status === "counting" ? Math.max(0, state.count_remaining - since)
+      : state.status === "count_paused" ? state.count_remaining : 0;
+    const prepare = state.status === "counting" ? Math.max(0, (state.prepare_remaining || 0) - since)
+      : state.status === "count_paused" ? state.prepare_remaining || 0 : 0;
+    const beatsLeft = Math.max(0, Math.ceil((remaining - prepare) * state.bpm / 60 - 1e-8));
+    const number = beatsLeft && state.count_direction === "ascending" ? Math.max(1, state.count_in - beatsLeft + 1) : beatsLeft;
+    return {remaining, prepare, cue: prepare > 0 ? t("Get ready") + " · " + Math.ceil(prepare) + "s" : String(number)};
+  }
+
   function frame(now) {
     for (const controller of controllers.values()) {
       const {state, chart, prefs, remote} = controller;
@@ -185,11 +195,10 @@ const TimedScroll = (() => {
         continue;
       }
       const since = Math.max(0, (now - controller.received) / 1000);
-      const remaining = state.status === "counting" ? Math.max(0, state.count_remaining - since)
-        : state.status === "count_paused" ? state.count_remaining : 0;
-      const number = Math.max(0, Math.ceil(remaining * state.bpm / 60 - 1e-8));
-      controller.countdown.hidden = number === 0;
-      if (number && controller.countNumber.textContent !== String(number)) controller.countNumber.textContent = String(number);
+      const {remaining, prepare, cue} = countInCue(state, since);
+      controller.countdown.hidden = remaining === 0;
+      controller.countNumber.classList.toggle("preparation", prepare > 0);
+      if (remaining > 0 && controller.countNumber.textContent !== cue) controller.countNumber.textContent = cue;
       const running = state.status === "running" || (state.status === "counting" && remaining === 0);
       const runningTime = state.status === "running" ? since : state.status === "counting" ? Math.max(0, since - state.count_remaining) : 0;
       const elapsed = Math.floor(state.elapsed + runningTime);
@@ -198,7 +207,7 @@ const TimedScroll = (() => {
       const pulse = remote && prefs.pulse !== "follow" ? prefs.pulse === "on" : state.pulse;
       controller.dot.hidden = !pulse;
       const phase = (state.beat_phase + since * state.bpm / 60) % 1;
-      controller.dot.classList.toggle("beat-on", pulse && phase < 0.18);
+      controller.dot.classList.toggle("beat-on", pulse && prepare === 0 && phase < 0.18);
       if (!running || (remote && !prefs.enabled) || document.hidden) continue;
 
       // Preserve manual scroll/section jumps and subpixel progress.
@@ -294,7 +303,11 @@ const TimedScroll = (() => {
     if (previous && mode !== previous.mode) follow(previous.chart, null, "");
   }
 
-  function setupRemote(chart, preferencesKey) {
+  function setupRemote(chart, preferencesKey, requestTransport = async () => {
+    const response = await fetch("/api/transport", {cache: "no-store"});
+    if (!response.ok) throw new Error("Transport unavailable");
+    return response.json();
+  }) {
     const controller = create(chart, "remote");
     const settings = document.querySelector("[data-scroll-preferences]");
     settings.innerHTML = '<label><span>Follow autoscroll</span><input type="checkbox" data-scroll-enabled checked></label><label>Base scroll speed<input type="number" min="0.01" max="5" step="0.01" placeholder="Follow master" data-scroll-speed></label><label>BPM indicator<select data-scroll-pulse><option value="follow">Follow master</option><option value="on">On</option><option value="off">Off</option></select></label>';
@@ -328,9 +341,7 @@ const TimedScroll = (() => {
       polling = true;
       const currentSong = controller.state.song_id;
       try {
-        const response = await fetch("/api/transport", {cache: "no-store"});
-        if (!response.ok) throw new Error("Transport unavailable");
-        const data = await response.json();
+        const data = await requestTransport();
         if (controller.state?.song_id !== currentSong) return;
         if (data.transport?.song_id === currentSong) follow(chart, data.transport, currentSong);
         else controller.offline = true; // Wait for the next full chart update.
@@ -351,5 +362,5 @@ const TimedScroll = (() => {
   }
 
   requestAnimationFrame(frame);
-  return {setupMaster, modeChanged, follow, setupRemote};
+  return {setupMaster, modeChanged, follow, setupRemote, countInCue};
 })();
