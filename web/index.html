@@ -118,6 +118,8 @@
             </section>
             <section class="pedal-setup" id="beatbuddy-setup" aria-labelledby="beatbuddy-heading">
               <h3 id="beatbuddy-heading">BeatBuddy MIDI</h3>
+              <label class="settings-checkbox"><input id="bb-use" type="checkbox"> Use BeatBuddy</label>
+              <div id="bb-connection-settings" hidden>
               <p>Connect a wired MIDI interface or Bluetooth MIDI adapter. Select each song's folder and song number under Performance cues.</p>
               <label class="band-name-field">Connection type<select id="bb-kind"><option value="wired">Wired or system MIDI</option><option value="bluetooth">Bluetooth LE MIDI</option></select></label>
               <button id="bb-discover" class="button button-quiet" type="button">Find MIDI devices</button>
@@ -128,6 +130,7 @@
               <label class="settings-checkbox"><input id="bb-auto" type="checkbox"> Select mapped drum song when chart changes</label>
               <div class="update-actions"><button id="bb-connect" class="button button-primary" type="button">Enable MIDI</button><button id="bb-disconnect" class="button button-quiet" type="button">Disable MIDI</button><button id="bb-test" class="button button-quiet" type="button">Test connection</button></div>
               <p id="bb-setup-status" role="status">MIDI is disabled.</p>
+              </div>
             </section>
           </div>
         </section>

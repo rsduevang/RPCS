@@ -212,6 +212,7 @@ body.master-mode-live .live-focus-chart .chart-chord { font-size: 14px; }
 .beatbuddy-controls .button { min-height: 34px; }
 .beatbuddy-controls[hidden] { display: none; }
 #beatbuddy-setup .update-actions { margin-top: 12px; }
+#bb-connection-settings[hidden] { display: none; }
 #beatbuddy-setup input[type="number"] { width: 100px; }
 .connect-panel .rehearsal-invite { margin-bottom: 24px; }
 .device-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }

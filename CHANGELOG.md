@@ -2,6 +2,11 @@
 
 All notable changes to RPCS - Rehearsal, Performance & Chord System are recorded here. Published versions are also tagged and documented with GitHub Releases. This file is served locally so it remains available on the band's Wi-Fi without internet access.
 
+## [0.8.2] - 2026-12-21
+
+### Fixed
+- BeatBuddy is optional. The persistent Use BeatBuddy checkbox under Connect reveals its connection settings. Turning it off disconnects MIDI and hides the setup and performance controls. Live and Rehearsal show playback controls only while MIDI is connected.
+
 ## [0.8.1] - 2026-12-21
 
 ### Changed

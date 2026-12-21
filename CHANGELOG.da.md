@@ -2,6 +2,11 @@
 
 Her er de vigtigste ændringer i RPCS. Udgivelserne findes også på GitHub. Versionshistorikken kan læses lokalt på bandets netværk uden internet.
 
+## [0.8.2] - 2026-12-21
+
+### Rettet
+- BeatBuddy er valgfri. Afkrydsningsfeltet Brug BeatBuddy under Forbind viser forbindelsesindstillingerne og husker dit valg. Når funktionen slås fra, afbrydes MIDI, og opsætning samt afspilningsknapper skjules. Live og Øve viser kun afspilningsknapper, når MIDI er tilsluttet.
+
 ## [0.8.1] - 2026-12-21
 
 ### Ændret

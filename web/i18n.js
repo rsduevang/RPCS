@@ -48,6 +48,7 @@
     "Cancel an existing share before creating another one.": "Annullér en eksisterende deling, før du opretter en ny.",
     "The host changed songs. Review the current song again.": "Værten har skiftet sang. Gennemgå den aktuelle sang igen.",
     "BeatBuddy MIDI": "BeatBuddy MIDI",
+    "Use BeatBuddy": "Brug BeatBuddy",
     "Connect a wired MIDI interface or Bluetooth MIDI adapter. Select each song's folder and song number under Performance cues.": "Tilslut et MIDI-interface med kabel eller en Bluetooth MIDI-adapter. Vælg hver sangs mappe og sangnummer under Spilleanvisninger.",
     "Connection type": "Forbindelsestype",
     "Wired or system MIDI": "MIDI via kabel eller system",

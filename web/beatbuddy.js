@@ -9,10 +9,20 @@
   };
   let busy = false;
   let polling = false;
-  let configured = false;
+  let wasConnected = false;
   let latest = null;
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem("rpcs.beatbuddy.config") || "{}"); } catch { /* Defaults */ }
+  const useBeatBuddy = field("use");
+  useBeatBuddy.checked = saved.enabled === true || (saved.enabled === undefined && Boolean(saved.output));
+  function showSetup() {
+    field("connection-settings").hidden = !useBeatBuddy.checked;
+  }
+  function saveSettings(values) {
+    saved = {...saved, ...values};
+    try { localStorage.setItem("rpcs.beatbuddy.config", JSON.stringify(saved)); } catch { /* Optional local preferences */ }
+  }
+  showSetup();
   const mode = saved.kind === "bluetooth" ? "bluetooth" : "wired";
   field("kind").value = mode;
   field("channel").value = saved.channel || 1;
@@ -51,6 +61,12 @@
   showKind();
   function show(result) {
     latest = result;
+    if (result.connected && saved.enabled === undefined) {
+      useBeatBuddy.checked = true;
+      showSetup();
+    }
+    if (result.connected) wasConnected = true;
+    else if (!result.error) wasConnected = false;
     const connection = result.connected ? "MIDI connected" : "MIDI is disabled.";
     const parts = [t(connection)];
     if (result.mapping) parts.push("BeatBuddy " + result.mapping.join("/"));
@@ -61,14 +77,18 @@
     field("test").disabled = !result.connected || busy;
     field("disconnect").disabled = !result.connected || busy;
     for (const {panel, status, buttons} of panels) {
-      panel.hidden = !configured && !result.connected && !result.error;
+      panel.hidden = !useBeatBuddy.checked || (!result.connected && !(wasConnected && result.error));
       status.textContent = parts.join(" · ");
-      for (const [action, button] of Object.entries(buttons)) button.disabled = busy || !result.connected || (action === "select" && !result.mapping) || (action === "retry" && !result.last);
+      for (const [action, button] of Object.entries(buttons)) {
+        button.hidden = !result.connected;
+        button.disabled = busy || !result.connected || (action === "select" && !result.mapping) || (action === "retry" && !result.last);
+      }
     }
   }
   async function execute(action, values = {}, status = field("setup-status")) {
     if (busy) return;
     busy = true;
+    useBeatBuddy.disabled = true;
     let errorMessage = "";
     try { show(await send(action, values)); }
     catch (error) {
@@ -76,6 +96,7 @@
       try { show(await send("status")); } catch { /* Display original error. */ }
     } finally {
       busy = false;
+      useBeatBuddy.disabled = false;
       if (latest) show(latest);
       if (errorMessage) status.textContent = errorMessage;
     }
@@ -83,6 +104,7 @@
   field("discover").onclick = async () => {
     if (busy) return;
     busy = field("discover").disabled = true;
+    useBeatBuddy.disabled = true;
     field("setup-status").textContent = t("Looking for MIDI devices…");
     try {
       const kind = field("kind").value;
@@ -95,25 +117,44 @@
       }
       field("setup-status").textContent = t(result.outputs.length ? "Choose a MIDI output." : "No MIDI devices found.");
     } catch (error) { field("setup-status").textContent = error.message; }
-    finally { busy = field("discover").disabled = false; }
+    finally { busy = field("discover").disabled = useBeatBuddy.disabled = false; }
   };
   field("connect").onclick = async () => {
+    if (!useBeatBuddy.checked) return;
     const config = {kind: field("kind").value, output: field("output").value, input: field("input").value, channel: Number(field("channel").value), model: field("model").value, auto: field("auto").checked};
-    configured = true;
-    saved = config;
-    try { localStorage.setItem("rpcs.beatbuddy.config", JSON.stringify(config)); } catch { /* Optional local preferences */ }
+    saveSettings({...config, enabled: true});
     await execute("connect", config);
   };
-  field("disconnect").onclick = async () => { configured = false; await execute("disconnect"); };
+  field("disconnect").onclick = async () => { wasConnected = false; await execute("disconnect"); };
   field("test").onclick = () => execute("test");
+  useBeatBuddy.onchange = async () => {
+    saveSettings({enabled: useBeatBuddy.checked});
+    showSetup();
+    if (!useBeatBuddy.checked) {
+      wasConnected = false;
+      for (const {panel} of panels) panel.hidden = true;
+      await execute("disconnect");
+    } else if (latest) show(latest);
+  };
   async function poll() {
     if (busy || polling) return;
     polling = true;
     try {
       const performing = document.body.classList.contains("master-mode-live") || document.body.classList.contains("master-mode-rehearsal");
-      const result = await send(performing ? "sync" : "status");
+      const result = await send(performing && useBeatBuddy.checked ? "sync" : "status");
       if (!busy) show(result);
-    } catch (error) { if (configured) field("setup-status").textContent = error.message; }
+    } catch (error) {
+      if (useBeatBuddy.checked) {
+        field("setup-status").textContent = error.message;
+        if (wasConnected) {
+          for (const {panel, status, buttons} of panels) {
+            panel.hidden = false;
+            status.textContent = error.message;
+            for (const button of Object.values(buttons)) button.hidden = true;
+          }
+        }
+      }
+    }
     finally { polling = false; }
   }
   poll();
