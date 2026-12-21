@@ -2,6 +2,12 @@
 
 All notable changes to RPCS - Rehearsal, Performance & Chord System are recorded here. Published versions are also tagged and documented with GitHub Releases. This file is served locally so it remains available on the band's Wi-Fi without internet access.
 
+## [0.7.0] - 2026-12-21
+
+### Added
+- Import Moises chord-chart PDFs directly from the Import file menu. RPCS preserves lyrics, chords, section headings and key in an editable ChordPro draft and flags uncertain chord placement.
+- Import MusicXML chord charts with the recorded key, BPM, time signature and chord measures. Both file formats work offline and support batch review before saving.
+
 ## [0.6.3] - 2026-12-21
 
 ### Fixed

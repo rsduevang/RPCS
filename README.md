@@ -22,7 +22,7 @@ Musicians can join from a phone, tablet, laptop or Raspberry Pi using a browser 
 | Feature | What it does |
 |---|---|
 | Song library | Searchable ChordPro charts, section tags, song previews, transposition and tempo |
-| Song imports | ChordPro, OnSong, MIDI, OpenSong, OpenChords and pasted chord sheets, plus Chordie and LRCLIB search |
+| Song imports | ChordPro, OnSong, MIDI, OpenSong, OpenChords, Moises PDF, MusicXML and pasted chord sheets, plus Chordie and LRCLIB search |
 | Live performance | Focused set list and chart, previous/next, section jumps, on-the-spot requests and keyboard-style footswitches |
 | Musician screens | Full chords, root notes, Nashville numbers or combined displays, with independent spacing, font size and lighting |
 | Rehearsal | Shared band notes and private notes for each musician, attached to specific songs or lines |

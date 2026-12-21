@@ -54,13 +54,15 @@ Master controls are available on localhost. To sign in as a remote administrator
 
 Open **Songs → Import** to add material.
 
-- **Import file** accepts one or several ChordPro, OnSong, MIDI, OpenSong or OpenChords song files. OpenSong XML files can be extensionless. Review each draft and save it into the library.
+- **Import file** accepts one or several ChordPro, OnSong, MIDI, OpenSong, OpenChords, Moises PDF or MusicXML song files. OpenSong XML files can be extensionless. Review each draft and save it into the library.
 - **Paste song** converts chord rows, inline chords and headings into ChordPro. Review placement warnings and edit the chart before saving.
 - **Web chord chart** searches Chordie by artist or title and offers alternate chart versions, direct Chordie and GitHub Raw links, and a browser link to Ultimate Guitar. Use Paste song or Import file for material you have permission to reproduce. Direct automated Ultimate Guitar retrieval is not implemented.
 - **LRCLIB lyrics** searches for lyrics for one song or a list. A list can include keys and notes, such as `1. Example - Em (pause before chorus)`. When importing MIDI first, you can combine lyric search results with the current MIDI chord suggestions.
 - **Demo song** opens an original sample chart for exploring section jumps, cues and display settings.
 
 MIDI accepts Standard MIDI format 0 and 1 files up to 16 MB. Check estimated chords and lyric timing by ear. The MIDI details show tempo, meter, tracks and sample note timing. Online searches need internet, while file imports, paste conversion and saved charts work offline. Imports create new drafts and require an explicit save. Duplicates are rejected by the normal library.
+
+For Moises, export a selectable-text chord PDF to include lyrics and section headings, or an uncompressed MusicXML chord chart to include measures and any encoded key, BPM and meter. Both files can be up to 16 MB. Review any placement warnings. A PDF without a recorded tempo leaves the BPM unset, and a MusicXML export without lyrics produces a chord-only chart.
 
 The song editor stores standard ChordPro text. Select lyrics and right-click to wrap a section or choose **Apply to all matches**. The searchable **All ChordPro tags** menu contains the official directive catalogue and custom tags. RPCS preserves formatter directives that it does not render itself.
 

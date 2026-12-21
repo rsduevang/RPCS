@@ -1689,23 +1689,27 @@ function normalizeImportedChordPro(text) {
 
 async function decodeImportFile(file) {
   const extension = file.name.includes(".") ? file.name.split(".").pop().toLowerCase() : "";
-  const bytes = new Uint8Array(await file.slice(0, 512).arrayBuffer());
+  const bytes = new Uint8Array(await file.slice(0, 2048).arrayBuffer());
   const isMidi = ["mid", "midi"].includes(extension) || String.fromCharCode(...bytes.slice(0, 4)) === "MThd";
   const encoding = bytes[0] === 255 && bytes[1] === 254 ? "utf-16le" : bytes[0] === 254 && bytes[1] === 255 ? "utf-16be" : "utf-8";
   const sample = new TextDecoder(encoding).decode(bytes).trimStart();
-  const isXml = ["xml", "ost"].includes(extension) || /^<\?xml\b|^<song\b/i.test(sample);
+  const isPdf = extension === "pdf" || sample.startsWith("%PDF-");
+  const isMusicXml = extension === "musicxml" || /<score-(?:partwise|timewise)\b/i.test(sample);
+  const isXml = !isMusicXml && (["xml", "ost"].includes(extension) || /^<\?xml\b|^<song\b/i.test(sample));
   const isOnSong = extension === "onsong";
-  if (!isMidi && !isXml && !isOnSong && !["pro", "chopro", "cho", "txt", "chordpro", "crd", ""].includes(extension)) {
+  if (!isMidi && !isPdf && !isMusicXml && !isXml && !isOnSong && !["pro", "chopro", "cho", "txt", "chordpro", "crd", ""].includes(extension)) {
     throw new Error(RPCS.t("Unsupported song file format."));
   }
-  if (file.size > (isMidi ? 16 * 1024 * 1024 : 256 * 1024)) {
-    throw new Error(RPCS.t(isMidi ? "MIDI files must be 16 MB or smaller." : "ChordPro files must be 256 KB or smaller."));
+  const largeFile = isMidi || isPdf || isMusicXml;
+  if (file.size > (largeFile ? 16 * 1024 * 1024 : 256 * 1024)) {
+    throw new Error(RPCS.t(largeFile ? "Choose a chord chart file up to 16 MB." : "ChordPro files must be 256 KB or smaller."));
   }
   let text;
   let info;
+  let warnings = [];
   let summary = "ChordPro draft loaded. Review it, then save it to the library.";
-  if (isMidi || isXml) {
-    const route = isMidi ? "import-midi" : "import-opensong";
+  if (isMidi || isPdf || isMusicXml || isXml) {
+    const route = isPdf ? "import-moises-pdf" : isMusicXml ? "import-musicxml" : isMidi ? "import-midi" : "import-opensong";
     const response = await fetch("/api/" + route + "?filename=" + encodeURIComponent(file.name), {
       method: "POST", headers: {"Content-Type": "application/octet-stream"}, body: file
     });
@@ -1713,7 +1717,8 @@ async function decodeImportFile(file) {
     if (!response.ok) throw new Error(result.error);
     text = result.text;
     info = result.info;
-    summary = isMidi ? "MIDI chart draft. Review and edit before saving." : "OpenSong chart draft. Review before saving.";
+    warnings = result.warnings || [];
+    summary = isPdf ? "Moises PDF draft. Review before saving." : isMusicXml ? "MusicXML chart draft. Review before saving." : isMidi ? "MIDI chart draft. Review and edit before saving." : "OpenSong chart draft. Review before saving.";
   } else {
     text = new TextDecoder(encoding).decode(await file.arrayBuffer()).replace(/\r\n?/g, "\n");
     if (!text.trim() || text.includes("\u0000")) throw new Error(RPCS.t("The selected file is empty or invalid."));
@@ -1726,7 +1731,7 @@ async function decodeImportFile(file) {
       text = "{title: " + title + "}\n" + text;
     }
   }
-  return {text: normalizeImportedChordPro(text), info, summary};
+  return {text: normalizeImportedChordPro(text), info, warnings, summary};
 }
 
 function showMidiImportDetails(info) {
@@ -1753,6 +1758,7 @@ async function importSongFile(file) {
     const draft = await decodeImportFile(file);
     showMidiImportDetails(draft.info);
     openImportDraft(draft.text, draft.summary);
+    if (draft.warnings.length) validationMessage.textContent = draft.warnings.map(RPCS.t).join(" ");
   } catch (error) {
     setSaveStatus("Could not import file: " + error.message, "error");
   }
@@ -3033,7 +3039,7 @@ function setupFileBatchImport() {
     queue.disabled = saving;
     previewArea.dataset.lighting = document.documentElement.dataset.lighting;
     renderChartInto(previewArea, source.value, "Choose a song file to preview.");
-    status.textContent = item?.error || (item?.saved ? "Saved" : "");
+    status.textContent = item?.error || (item?.saved ? RPCS.t("Saved") : (item?.warnings || []).map(RPCS.t).join(" "));
   }
 
   async function loadCurrent() {
@@ -3049,6 +3055,7 @@ function setupFileBatchImport() {
     try {
       const draft = await decodeImportFile(item.file);
       item.text = draft.text;
+      item.warnings = draft.warnings;
       item.title = parseMetadata(item.text).title || item.file.name;
     } catch (error) {
       item.error = error.message;
@@ -3075,7 +3082,7 @@ function setupFileBatchImport() {
     item.title = parseMetadata(source.value).title || item.file.name;
     item.edited = true;
     item.error = "";
-    status.textContent = "";
+    status.textContent = (item.warnings || []).map(RPCS.t).join(" ");
     renderChartInto(previewArea, item.text, "Choose a song file to preview.");
   };
   ui("save").onclick = async () => {

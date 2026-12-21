@@ -1565,6 +1565,28 @@ class RPCSHandler(BaseHTTPRequestHandler):
             except ValueError as exc:
                 self.send_json(400, {"error": str(exc)})
             return
+        if request.path in ("/api/import-moises-pdf", "/api/import-musicxml"):
+            if not self.local_master():
+                return
+            from moises_import import MAX_IMPORT_BYTES, import_moises_pdf, import_musicxml
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if not 0 < length <= MAX_IMPORT_BYTES:
+                    raise SongError("Choose a chord chart file up to 16 MB.")
+                raw = self.rfile.read(length)
+                if len(raw) != length:
+                    raise SongError("Chart upload was incomplete.")
+                from urllib.parse import parse_qs
+                filename = parse_qs(request.query).get("filename", ["Imported song"])[0]
+                importer = import_moises_pdf if request.path.endswith("pdf") else import_musicxml
+                result = importer(raw, Path(filename).name)
+                result["text"], _ = validate_song(result["text"])
+                self.send_json(200, result)
+            except ImportError:
+                self.send_json(503, {"error": "PDF import requires the pdfminer.six package. Install RPCS dependencies."})
+            except ValueError as exc:
+                self.send_json(400, {"error": str(exc)})
+            return
         if request.path != "/api/rehearsal" and not self.local_master():
             return
         if request.path == "/api/update/download":

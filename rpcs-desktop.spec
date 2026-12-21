@@ -11,6 +11,7 @@ desktop_datas = [
     ("CHANGELOG.da.md", "."),
     *webview_datas,
     *collect_data_files("certifi"),
+    *collect_data_files("pdfminer"),
 ]
 desktop_binaries = list(webview_binaries)
 desktop_hiddenimports = list(webview_hiddenimports) + ["app"]
