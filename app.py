@@ -1398,6 +1398,8 @@ class RPCSHandler(BaseHTTPRequestHandler):
                 "song_ids": rehearsal["song_ids"],
                 "current_song_id": rehearsal["current_song_id"],
                 "song": rehearsal_song(state),
+                "mode": state["view"]["mode"],
+                "revision": state["revision"],
                 "transport": transport_payload(state),
             })
             return
@@ -2067,6 +2069,11 @@ class RPCSHandler(BaseHTTPRequestHandler):
                 active = next((item for item in setlists if item.get("id") == state.get("active_setlist_id")), None)
                 if action == "transpose":
                     target_song_id = active_song_id(state)
+                    mode = state["view"]["mode"]
+                    if (mode not in ("live", "rehearsal") or
+                            payload.get("mode", mode) != mode or
+                            payload.get("song_id", target_song_id) != target_song_id):
+                        raise SongError("The current song changed. Try again.")
                     if not isinstance(target_song_id, str) or read_song(target_song_id) is None:
                         raise SongError("Select a current song before transposing.")
                     direction = payload.get("direction")

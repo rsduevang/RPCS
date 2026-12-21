@@ -72,6 +72,8 @@ button { color: inherit; }
 .transpose-controls .button { min-width: 34px; min-height: 34px; padding: 0 9px; }
 .transpose-controls [data-transpose-label] { white-space: nowrap; }
 .transpose-controls button:disabled { opacity: .42; cursor: not-allowed; }
+.transpose-status { flex: 1 1 100%; color: var(--orange); font-size: 11px; }
+.transpose-status:empty { display: none; }
 .live-focus-heading h3 { margin: 0; font-size: clamp(18px, 2.4vw, 28px); }
 .live-focus-heading #live-focus-meta { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
 .live-focus-chart { height: calc(100vh - 265px); min-height: 320px; border-color: #343943; background: #15171b; }

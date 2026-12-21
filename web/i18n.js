@@ -885,6 +885,8 @@
     [/^Move (.+) down$/, "Flyt $1 ned"],
     [/^(\d+) BPM · (.+) · (\d+) ticks per beat · (.+) note events · (.+)$/, "$1 BPM · $2 · $3 trin pr. slag · $4 tonehændelser · $5"],
     [/^(.+): ([\d.,\s]+) notes$/, "$1 · $2 toner"],
+    [/^Key (.+) · ([+-]\d+) semitones?$/, (_, key, step) => "Toneart " + key + " · " + step + (Math.abs(Number(step)) === 1 ? " halvtone" : " halvtoner")],
+    [/^No key listed · ([+-]\d+) semitones?$/, (_, step) => "Ingen toneart angivet · " + step + (Math.abs(Number(step)) === 1 ? " halvtone" : " halvtoner")],
     [/^Key (.+)$/, "Toneart $1"],
     [/^(.+) · Key ([A-G][#b]?(?:m)?)$/, "$1 · Toneart $2"],
     [/^(.+) · vocals$/, "$1 · vokal"],

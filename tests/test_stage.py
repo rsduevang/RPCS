@@ -81,6 +81,42 @@ class StageTest(unittest.TestCase):
         self.assertEqual(self.state["rehearsal"]["current_song_id"], "c")
         self.assertEqual(self.state["current_song_id"], "a")
 
+    def test_rehearsal_transpose_targets_selected_song_and_rejects_stale_click(self):
+        state = self.state
+        state["view"]["mode"] = "rehearsal"
+        state["revision"] = 1
+        state["rehearsal"]["current_song_id"] = "c"
+        live_text = "{title: Live}\n{key: G}\n[G]Live song\n"
+        rehearsal_text = "{title: Rehearsal}\n{key: Em}\n[Em13]Rehearsal song [B7/D#]line\n"
+        songs = {"a": (live_text, app.song_metadata(live_text)), "c": (rehearsal_text, app.song_metadata(rehearsal_text))}
+        handler = Mock()
+        handler.read_json.return_value = {"action": "transpose", "direction": "up", "mode": "rehearsal", "song_id": "c"}
+        request = SimpleNamespace(path="/api/live")
+        with patch.object(app, "load_state", return_value=state), \
+                patch.object(app, "read_song", side_effect=songs.get), \
+                patch.object(app, "save_state") as save, \
+                patch.object(app, "live_state", return_value={}), \
+                patch.object(app, "write_song") as write:
+            app.RPCSHandler.post_action(handler, request)
+            self.assertEqual(state["transpose_song_id"], "c")
+            self.assertEqual(state["transpose_semitones"], 1)
+            self.assertEqual(state["current_song_id"], "a")
+            self.assertEqual(app.rehearsal_song(state)["key"], "Fm")
+            self.assertIn("[Fm13]Rehearsal song [C7/E]line", app.rehearsal_song(state)["text"])
+            self.assertEqual(app.transpose_song({"id":"a", "text":live_text, "key":"G"}, state)["text"], live_text)
+            save.assert_called_once_with(state)
+            write.assert_not_called()
+            handler.read_json.return_value = {"action": "transpose", "direction": "up", "mode": "live", "song_id": "a"}
+            handler.send_json.reset_mock()
+            save.reset_mock()
+            app.RPCSHandler.post_action(handler, request)
+            handler.send_json.assert_called_once_with(400, {"error":"The current song changed. Try again."})
+            save.assert_not_called()
+            handler.read_json.return_value = {"action": "transpose", "direction": "reset", "mode": "rehearsal", "song_id": "c"}
+            app.RPCSHandler.post_action(handler, request)
+            self.assertEqual(app.rehearsal_song(state)["text"], rehearsal_text)
+            write.assert_not_called()
+
     @patch.object(app, "read_song", return_value=("{title: Test}\n{tempo: 108}\n[G]Hello\n", {}))
     def test_autoscroll_clock_and_song_changes(self, _read):
         state = self.state

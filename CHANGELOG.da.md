@@ -2,6 +2,11 @@
 
 Her er de vigtigste ændringer i RPCS. Udgivelserne findes også på GitHub. Versionshistorikken kan læses lokalt på bandets netværk uden internet.
 
+## [0.6.3] - 2026-12-21
+
+### Rettet
+- Halvtonetrin og nulstilling i Øve anvendes på den valgte øvesang og opdaterer akkordarket med det samme. Toneart og transponering vises for den korrekte arbejdsvisning, og tilsluttede musikerskærme følger den midlertidige transponering.
+
 ## [0.6.2] - 2026-12-20
 
 ### Rettet

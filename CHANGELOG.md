@@ -2,6 +2,11 @@
 
 All notable changes to RPCS - Rehearsal, Performance & Chord System are recorded here. Published versions are also tagged and documented with GitHub Releases. This file is served locally so it remains available on the band's Wi-Fi without internet access.
 
+## [0.6.3] - 2026-12-21
+
+### Fixed
+- Rehearsal semitone and reset controls apply to the selected rehearsal song and update the chart immediately. The current key and semitone offset are scoped to the correct workspace, and connected musician charts follow the temporary transposition.
+
 ## [0.6.2] - 2026-12-20
 
 ### Fixed

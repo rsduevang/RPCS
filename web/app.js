@@ -106,6 +106,7 @@ let pickerRequestPending = false;
 let requestFeedbackTimer;
 let lastLiveChartKey = "";
 let lastRehearsalChartKey = "";
+let lastRehearsalRevision = -1;
 let returnToRehearsalAfterSave = false;
 let bandSettings = { name: "", members: [] };
 
@@ -780,8 +781,7 @@ function renderMasterChart(target, song, emptyMessage, previousKey) {
   return key;
 }
 
-function updateMasterCharts(liveSong, rehearsalSong) {
-  const song = liveSong;
+function updateLiveChart(song, mode) {
   const title = song?.title || "Waiting for a song";
   liveFocusTitle.textContent = title;
   liveFocusMeta.textContent = [song?.artist, song?.key ? `Key ${song.key}` : ""].filter(Boolean).join(" · ");
@@ -791,25 +791,37 @@ function updateMasterCharts(liveSong, rehearsalSong) {
     ? `Set ${position.current || "—"} of ${position.total} · Next: ${next}`
     : "No active set list";
   lastLiveChartKey = renderMasterChart(liveFocusChart, song, "Select a song from the set list.", lastLiveChartKey);
-  if (rehearsalSong !== undefined) {
-    rehearsalChartTitle.textContent = rehearsalSong
-      ? `${rehearsalSong.title}${rehearsalSong.key ? ` · Key ${rehearsalSong.key}` : ""}`
-      : "";
-    lastRehearsalChartKey = renderMasterChart(rehearsalMasterChart, rehearsalSong, "Choose or add a song to the rehearsal.", lastRehearsalChartKey);
-  }
+  renderTransposeControls("live", song, mode === "live");
 }
 
-function renderTransposeControls(data) {
-  const song = data.song;
-  const semitones = song && song.id === data.transpose_song_id ? Number(data.transpose_semitones) || 0 : 0;
+function updateRehearsalChart(song, mode, revision) {
+  if (revision < lastRehearsalRevision) return false;
+  lastRehearsalRevision = revision;
+  rehearsalChartTitle.textContent = song ? `${song.title}${song.key ? ` · Key ${song.key}` : ""}` : "";
+  lastRehearsalChartKey = renderMasterChart(rehearsalMasterChart, song, "Choose or add a song to the rehearsal.", lastRehearsalChartKey);
+  renderTransposeControls("rehearsal", song, mode === "rehearsal");
+  return true;
+}
+
+function updateTransposeButtons(panel) {
+  const semitones = Number(panel.dataset.semitones) || 0;
+  const disabled = !panel.dataset.songId || panel.dataset.ready !== "true" || panel.dataset.busy === "true";
+  panel.querySelector('[data-transpose-direction="down"]').disabled = disabled || semitones <= -11;
+  panel.querySelector('[data-transpose-direction="up"]').disabled = disabled || semitones >= 11;
+  panel.querySelector('[data-transpose-direction="reset"]').disabled = disabled || semitones === 0;
+}
+
+function renderTransposeControls(mode, song, ready) {
+  const panel = document.querySelector(`[data-transpose-panel="${mode}"]`);
+  const semitones = Number(song?.transpose_semitones) || 0;
+  if (panel.dataset.songId !== (song?.id || "")) panel.querySelector("[data-transpose-status]").textContent = "";
+  panel.dataset.songId = song?.id || "";
+  panel.dataset.semitones = String(semitones);
+  panel.dataset.ready = String(ready);
   let label = song ? (song.key ? `Key ${song.key}` : "No key listed") : "No song selected";
   if (semitones) label += ` · ${semitones > 0 ? "+" : ""}${semitones} ${Math.abs(semitones) === 1 ? "semitone" : "semitones"}`;
-  for (const panel of document.querySelectorAll("[data-transpose-panel]")) {
-    panel.querySelector("[data-transpose-label]").textContent = label;
-    panel.querySelector('[data-transpose-direction="down"]').disabled = !song || semitones <= -11;
-    panel.querySelector('[data-transpose-direction="up"]').disabled = !song || semitones >= 11;
-    panel.querySelector('[data-transpose-direction="reset"]').disabled = !song || semitones === 0;
-  }
+  panel.querySelector("[data-transpose-label]").textContent = label;
+  updateTransposeButtons(panel);
 }
 
 document.querySelector("#preview-role").addEventListener("change", syncSlavePreview);
@@ -1054,8 +1066,8 @@ function renderLiveQueue(ids, currentId) {
 }
 
 function renderLiveState(data) {
+  if (liveState && data.revision < liveState.revision) return;
   liveState = data;
-  renderTransposeControls(data);
   const setlists = data.setlists || [];
   activeSetlistSelect.replaceChildren();
   if (!setlists.length) {
@@ -1090,7 +1102,12 @@ function renderLiveState(data) {
   renderSongOrder(liveSongSelect, active?.song_ids || [], data.current_song_id,
     "move-song-up", "move-song-down", "remove-set-song");
   renderLiveQueue(active?.song_ids || [], data.current_song_id);
-  updateMasterCharts(data.gig_song);
+  updateLiveChart(data.gig_song, data.mode);
+  if (data.mode === "rehearsal") {
+    if (updateRehearsalChart(data.song, data.mode, data.revision) && masterMode === "rehearsal") {
+      TimedScroll.follow(rehearsalMasterChart, data.transport, data.song?.id);
+    }
+  }
   if (masterMode === "live") TimedScroll.follow(liveFocusChart, data.mode === "live" ? data.transport : null, data.gig_song?.id);
   for (const id of ["previous-song", "next-song"]) document.querySelector(`#${id}`).disabled = !active?.song_ids.length;
   document.querySelector("#new-setlist").disabled = false;
@@ -1440,6 +1457,7 @@ function renderLeaderNoteMembers() {
 async function refreshRehearsalMaster() {
   try {
     const data = await requestJson("/api/rehearsal/master");
+    if (data.revision < lastRehearsalRevision) return;
     rehearsalToggle.dataset.enabled = String(data.active);
     rehearsalToggle.textContent = data.active ? "Stop joining" : "Enable joining";
     renderDevices(data.devices || []);
@@ -1454,7 +1472,7 @@ async function refreshRehearsalMaster() {
       syncSlavePreview();
       for (const target of [liveFocusChart, rehearsalMasterChart]) showChartNotes(target, target.dataset.songId);
     }
-    updateMasterCharts(liveState?.gig_song, data.song);
+    updateRehearsalChart(data.song, data.mode, data.revision);
     if (masterMode === "rehearsal") TimedScroll.follow(rehearsalMasterChart, data.transport, data.song?.id);
     const hasRehearsalSong = Boolean(rehearsalSongSelect.value);
     openLeaderNoteButton.disabled = !hasRehearsalSong;
@@ -1496,10 +1514,26 @@ async function sendLiveAction(action, values = {}) {
 }
 
 for (const panel of document.querySelectorAll("[data-transpose-panel]")) {
-  panel.addEventListener("click", (event) => {
+  panel.addEventListener("click", async (event) => {
     const button = event.target.closest("[data-transpose-direction]");
     if (!button || button.disabled) return;
-    sendLiveAction("transpose", { direction: button.dataset.transposeDirection });
+    const mode = panel.dataset.transposePanel;
+    const song_id = panel.dataset.songId;
+    if (mode !== masterMode || !song_id) return;
+    panel.dataset.busy = "true";
+    panel.querySelector("[data-transpose-status]").textContent = "";
+    updateTransposeButtons(panel);
+    try {
+      const result = await requestJson("/api/live", {method:"POST", body:JSON.stringify({
+        action:"transpose", direction:button.dataset.transposeDirection, mode, song_id,
+      })});
+      renderLiveState(result);
+    } catch (error) {
+      panel.querySelector("[data-transpose-status]").textContent = error.message;
+    } finally {
+      delete panel.dataset.busy;
+      updateTransposeButtons(panel);
+    }
   });
 }
 
