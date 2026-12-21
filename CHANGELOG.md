@@ -2,6 +2,11 @@
 
 All notable changes to RPCS - Rehearsal, Performance & Chord System are recorded here. Published versions are also tagged and documented with GitHub Releases. This file is served locally so it remains available on the band's Wi-Fi without internet access.
 
+## [0.8.3] - 2026-12-21
+
+### Fixed
+- The Live Now playing area keeps a fixed height as songs change. Previous and Next remain equal-width across the left column and the active set and setlist remain in the same position, including when artist or key metadata is missing.
+
 ## [0.8.2] - 2026-12-21
 
 ### Fixed

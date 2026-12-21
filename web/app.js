@@ -792,12 +792,18 @@ function renderMasterChart(target, song, emptyMessage, previousKey) {
 function updateLiveChart(song, mode) {
   const title = song?.title || "Waiting for a song";
   liveFocusTitle.textContent = title;
-  liveFocusMeta.textContent = [song?.artist, song?.key ? `Key ${song.key}` : ""].filter(Boolean).join(" · ");
+  liveFocusTitle.title = title;
+  const metadata = [song?.artist, song?.key ? `Key ${song.key}` : ""].filter(Boolean).join(" · ");
+  liveFocusMeta.textContent = metadata;
+  liveFocusMeta.title = metadata;
   const position = liveState?.set_position;
   const next = liveState?.next_song?.title || "End of set";
-  document.querySelector("#live-set-context").textContent = position?.total
+  const context = document.querySelector("#live-set-context");
+  const setContext = position?.total
     ? `Set ${position.current || "—"} of ${position.total} · Next: ${next}`
     : "No active set list";
+  context.textContent = setContext;
+  context.title = setContext;
   lastLiveChartKey = renderMasterChart(liveFocusChart, song, "Select a song from the set list.", lastLiveChartKey);
   renderTransposeControls("live", song, mode === "live");
 }

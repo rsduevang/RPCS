@@ -522,9 +522,12 @@ body.master-mode-live .topbar h2 { font-size: 20px; letter-spacing: 0; text-tran
 body.master-mode-live .live-focus { margin: 0; padding: 0; min-width: 0; }
 body.master-mode-live .live-focus-heading { gap: 12px; padding: 0; align-items: center; flex-wrap: wrap; }
 .live-focus-heading > div:first-child { min-width: 0; overflow-wrap: anywhere; }
-.live-queue .live-focus-heading { display: grid; gap: 10px; margin-bottom: 4px; }
-.live-queue .transport-actions { width: 100%; }
-.live-queue .transport-actions .button { flex: 1; }
+.live-queue .live-focus-heading { display: grid; grid-template-columns: minmax(0, 1fr); justify-content: stretch; gap: 10px; margin-bottom: 4px; }
+.live-queue #live-focus-title { line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.live-queue #live-focus-meta { line-height: 1.3; height: 2.6em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.live-queue #live-set-context { line-height: 1.3; height: 1.3em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.live-queue .transport-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+body.master-mode-live .live-queue .transport-actions .button { min-width: 0; width: 100%; }
 .live-queue .scroll-actions { margin-left: 0; }
 .live-queue .stage-controls { position: static; }
 .live-queue .beatbuddy-controls output { flex-basis: 100%; overflow-wrap: anywhere; }

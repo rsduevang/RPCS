@@ -2,6 +2,11 @@
 
 Her er de vigtigste ændringer i RPCS. Udgivelserne findes også på GitHub. Versionshistorikken kan læses lokalt på bandets netværk uden internet.
 
+## [0.8.3] - 2026-12-21
+
+### Rettet
+- Området Spiller nu i Live bevarer sin højde ved sangskift. Forrige og Næste har samme bredde i venstre kolonne, og den aktive sætliste samt sanglisten bevarer deres placering, også når kunstner eller toneart mangler.
+
 ## [0.8.2] - 2026-12-21
 
 ### Rettet
