@@ -7,7 +7,7 @@ import threading
 import webbrowser
 from pathlib import Path
 
-from desktop import default_data_dir
+from desktop import LauncherServer, default_data_dir
 
 
 def launch():
@@ -19,7 +19,7 @@ def launch():
     import app
 
     # Ask the OS for an unused port so we never open another local service.
-    with app.ThreadingHTTPServer(("127.0.0.1", 0), app.RPCSHandler) as server:
+    with LauncherServer(("127.0.0.1", 0), app.RPCSHandler) as server:
         port = server.server_port
         os.environ["RPCS_PORT"] = str(port)
         app.initialize_library()

@@ -6,10 +6,20 @@ import json
 import logging
 import os
 import shutil
+import socketserver
+from http.server import ThreadingHTTPServer
 import sys
 import threading
 import tempfile
 from pathlib import Path
+
+
+class LauncherServer(ThreadingHTTPServer):
+    def server_bind(self):
+        # HTTPServer normally resolves the hostname synchronously. The launchers
+        # use numeric addresses and only need the port assigned by the OS.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
 
 def default_data_dir() -> Path:
@@ -196,11 +206,11 @@ def run_desktop(data_dir):
     rpcs.initialize_library()
     logging.info("Binding server on preferred port %s", preferred_port)
     try:
-        server = rpcs.ThreadingHTTPServer((os.environ["RPCS_HOST"], preferred_port), rpcs.RPCSHandler)
+        server = LauncherServer((os.environ["RPCS_HOST"], preferred_port), rpcs.RPCSHandler)
     except OSError:
         # A second RPCS instance should still be usable; its join URL is built
         # with this actual port, so phones and tablets can still connect.
-        server = rpcs.ThreadingHTTPServer((os.environ["RPCS_HOST"], 0), rpcs.RPCSHandler)
+        server = LauncherServer((os.environ["RPCS_HOST"], 0), rpcs.RPCSHandler)
     os.environ["RPCS_PORT"] = str(server.server_address[1])
     rpcs.connections.discover(server)
     server_thread = threading.Thread(target=server.serve_forever, daemon=True)

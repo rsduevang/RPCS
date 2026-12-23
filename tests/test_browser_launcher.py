@@ -4,9 +4,28 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
+
+from desktop import LauncherServer
 
 
 class BrowserLauncherTests(unittest.TestCase):
+    def test_numeric_bind_without_reverse_dns(self):
+        with patch("socket.getfqdn", side_effect=AssertionError("unexpected reverse DNS")):
+            with LauncherServer(("127.0.0.1", 0), None) as server:
+                self.assertEqual(server.server_name, "127.0.0.1")
+                self.assertGreater(server.server_port, 0)
+                self.assertEqual(server.server_port, server.socket.getsockname()[1])
+
+    def run_child(self, directory, code):
+        diagnostic = "import faulthandler; faulthandler.dump_traceback_later(10)\n"
+        try:
+            return subprocess.run(
+                [sys.executable, "-u", "-c", diagnostic + code], capture_output=True,
+                text=True, timeout=15, env=dict(os.environ, RPCS_DATA_DIR=str(directory)))
+        except subprocess.TimeoutExpired as error:
+            self.fail(f"Launcher timed out. stdout={error.stdout!r} stderr={error.stderr!r}")
+
     def run_launcher(self, directory):
         # Replace only the OS browser. A real HTTP request must succeed before open.
         code = """
@@ -24,8 +43,7 @@ try:
 except KeyboardInterrupt:
     pass
 """
-        return subprocess.run([sys.executable, "-c", code], capture_output=True,
-                              text=True, timeout=15, env=dict(os.environ, RPCS_DATA_DIR=str(directory)))
+        return self.run_child(directory, code)
 
     def test_browser_after_readiness_and_existing_library(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -44,7 +62,6 @@ except KeyboardInterrupt:
         with tempfile.TemporaryDirectory() as folder:
             invalid = Path(folder) / "file"
             invalid.touch()
-            result = subprocess.run([sys.executable, "browser_launcher.py"], capture_output=True,
-                                    text=True, timeout=15, env=dict(os.environ, RPCS_DATA_DIR=str(invalid)))
+            result = self.run_child(invalid, "import runpy; runpy.run_path('browser_launcher.py', run_name='__main__')")
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("RPCS startup failed", result.stderr)
