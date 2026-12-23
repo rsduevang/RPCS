@@ -49,7 +49,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(startsWith(github.ref, 'refs/heads/feature/macos-') && github.event_name == 'push' && '["macos-15"]' || '["windows-latest","macos-15","ubuntu-22.04"]') }}
+        os: ${{ fromJSON(startsWith(github.ref, 'refs/heads/feature/macos-') && github.event_name == 'push' && '["macos-26"]' || '["windows-latest","macos-15","ubuntu-22.04"]') }}
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -167,8 +167,8 @@ jobs:
           chmod 755 "$root/usr/bin/rpcs"
           dpkg-deb --build --root-owner-group "$root" "artifacts/rpcs_${version}_amd64.deb"
 
-      - name: Keep manually requested test builds
-        if: github.event_name == 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/')
+      - name: Keep installers for manual and Mac feature builds
+        if: (github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/feature/macos-')) && !startsWith(github.ref, 'refs/tags/')
         uses: actions/upload-artifact@v4
         with:
           name: RPCS-${{ runner.os }}-${{ runner.arch }}
