@@ -2,7 +2,7 @@
 
 Her er de vigtigste ændringer i RPCS. Udgivelserne findes også på GitHub. Versionshistorikken kan læses lokalt på bandets netværk uden internet.
 
-## [0.8.4] - Ikke udgivet
+## [0.8.4] - Unreleased
 
 - Et lokalt Python-script åbner skrivebordsappens bibliotek i en browser. På Mac registrerer loggen hvert trin i opstarten. Automatiske test åbner både nye og eksisterende biblioteker i den byggede app og kopien fra DMG-filen.
 
