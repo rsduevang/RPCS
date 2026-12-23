@@ -49,7 +49,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(startsWith(github.ref, 'refs/heads/feature/macos-') && github.event_name == 'push' && '["macos-26"]' || '["windows-latest","macos-15","ubuntu-22.04"]') }}
+        os: ${{ fromJSON(startsWith(github.ref, 'refs/heads/feature/macos-') && github.event_name == 'push' && '["xcode-27"]' || '["windows-latest","macos-15","ubuntu-22.04"]') }}
     steps:
       - name: Check out source
         uses: actions/checkout@v4
