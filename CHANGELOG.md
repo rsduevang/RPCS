@@ -2,6 +2,10 @@
 
 All notable changes to RPCS - Rehearsal, Performance & Chord System are recorded here. Published versions are also tagged and documented with GitHub Releases. This file is served locally so it remains available on the band's Wi-Fi without internet access.
 
+## [0.8.4] - Unreleased
+
+- A local Python launcher opens the desktop library in a browser. Mac startup logs now record each launch stage. Automated checks exercise fresh and existing libraries in both the build and the DMG copy.
+
 ## [0.8.3] - 2026-12-21
 
 ### Fixed

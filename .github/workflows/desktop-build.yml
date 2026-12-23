@@ -42,14 +42,14 @@ jobs:
           fi
 
   package:
-    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+    if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/heads/feature/macos-')
     needs: prepare
     name: Package ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-15, ubuntu-22.04]
+        os: ${{ fromJSON(startsWith(github.ref, 'refs/heads/feature/macos-') && github.event_name == 'push' && '["macos-15"]' || '["windows-latest","macos-15","ubuntu-22.04"]') }}
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -105,6 +105,31 @@ jobs:
             test "$attempt" -lt 3 || exit 1
             sleep 5
           done
+
+      - name: Test local and DMG-installed macOS bundles
+        if: runner.os == 'macOS'
+        timeout-minutes: 9
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          python scripts/smoke_macos.py dist/RPCS.app smoke-logs/local
+          mount="$RUNNER_TEMP/rpcs-mount"
+          installed="$RUNNER_TEMP/RPCS.app"
+          hdiutil attach -readonly -nobrowse -mountpoint "$mount" "artifacts/RPCS-macOS-${RUNNER_ARCH}.dmg"
+          trap 'hdiutil detach "$mount"' EXIT
+          ditto "$mount/RPCS.app" "$installed"
+          python scripts/smoke_macos.py "$installed" smoke-logs/installed
+
+      - name: Save macOS startup diagnostics
+        if: failure() && runner.os == 'macOS'
+        uses: actions/upload-artifact@v4
+        with:
+          name: macOS-startup-logs
+          path: |
+            smoke-logs/
+            ~/Library/Logs/RPCS/startup.log
+          retention-days: 7
 
       - name: Package Linux app
         if: runner.os == 'Linux'

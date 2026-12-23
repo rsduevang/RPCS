@@ -151,12 +151,35 @@ def save_transfer_archive(window, archive, validate_song):
 
 
 def main() -> None:
-    data_dir = prepare_data_dir()
+    if sys.platform == "darwin":
+        # Capture failures before the library and its log directory exist.
+        logs = Path.home() / "Library" / "Logs" / "RPCS"
+        try:
+            logs.mkdir(parents=True, exist_ok=True)
+            logging.basicConfig(filename=logs / "startup.log", level=logging.INFO,
+                                format="%(asctime)s %(levelname)s %(message)s")
+            logging.info("Preparing RPCS data directory")
+        except OSError:
+            pass
+    try:
+        data_dir = prepare_data_dir()
+    except Exception:
+        logging.exception("Could not prepare RPCS data directory")
+        raise
     logging.basicConfig(
-        filename=data_dir / "desktop.log",
+        filename=data_dir / "desktop.log", force=True,
         level=logging.INFO,
         format="%(asctime)s %(levelname)s %(message)s",
     )
+    logging.info("RPCS data directory ready: %s", data_dir)
+    try:
+        run_desktop(data_dir)
+    except Exception:
+        logging.exception("RPCS desktop startup failed")
+        raise
+
+
+def run_desktop(data_dir):
     os.environ.setdefault("RPCS_HOST", "0.0.0.0")
     os.environ["RPCS_DESKTOP"] = "1"
     preferred_port = int(os.environ.get("RPCS_PORT", "8000"))
@@ -164,10 +187,14 @@ def main() -> None:
     if sys.platform.startswith("linux"):
         os.environ.setdefault("PYWEBVIEW_GUI", "qt")
 
+    logging.info("Importing webview")
     import webview
+    logging.info("Importing RPCS server")
     import app as rpcs
 
+    logging.info("Initializing library")
     rpcs.initialize_library()
+    logging.info("Binding server on preferred port %s", preferred_port)
     try:
         server = rpcs.ThreadingHTTPServer((os.environ["RPCS_HOST"], preferred_port), rpcs.RPCSHandler)
     except OSError:
@@ -182,7 +209,9 @@ def main() -> None:
 
     try:
         state_path = data_dir / "window.json"
+        logging.info("Reading display geometry")
         initial = window_options(state_path, webview.screens)
+        logging.info("Creating desktop window")
         window = webview.create_window(
             "RPCS - Rehearsal, Performance & Chord System",
             f"http://127.0.0.1:{server.server_address[1]}",
@@ -198,6 +227,14 @@ def main() -> None:
                       updater.prepare_update, updater.launch_update)
         window.events.closed += updater.cancel_update
         remember_window(window, state_path, initial)
+        def shown():
+            logging.info("RPCS window shown")
+
+        def loaded():
+            logging.info("RPCS page loaded")
+
+        window.events.shown += shown
+        window.events.loaded += loaded
         webview.start(debug=False)
     except Exception:
         logging.exception("RPCS desktop window failed to start")
