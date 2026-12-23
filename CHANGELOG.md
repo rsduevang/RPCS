@@ -4,6 +4,7 @@ All notable changes to RPCS - Rehearsal, Performance & Chord System are recorded
 
 ## [0.8.4] - Unreleased
 
+### Added
 - A local Python launcher opens the desktop library in a browser. Mac startup logs now record each launch stage. Automated checks exercise fresh and existing libraries in both the build and the DMG copy.
 
 ## [0.8.3] - 2026-12-21
